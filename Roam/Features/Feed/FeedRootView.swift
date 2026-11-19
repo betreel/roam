@@ -28,8 +28,6 @@ struct FeedRootView: View {
             .accessibilityLabel("Friends and requests")
             .tapID("open-friends")
             .floatingBubble(Circle())
-            // Just the picture, no glass ring around it.
-            ProfileAvatarButton()
             // The beta's bug button, always right-most.
             BugReportButton()
         }

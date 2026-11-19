@@ -165,6 +165,7 @@ struct FindPeopleView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var requests: FollowListModel?
+    @State private var friends: FollowListModel?
     @FocusState private var focused: Bool
 
     private var hasQuery: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -172,7 +173,10 @@ struct FindPeopleView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                if !hasQuery { requestsRow }
+                if !hasQuery {
+                    requestsRow
+                    friendsSection
+                }
                 AccountSearchResults(query: query)
             }
             .padding(.horizontal, Theme.Spacing.l)
@@ -201,9 +205,41 @@ struct FindPeopleView: View {
         .task {
             guard let me = session.userID else { return }
             if requests == nil { requests = FollowListModel(userID: me, segment: .requests, service: services.social) }
-            await requests?.load(query: "")
+            if friends == nil { friends = FollowListModel(userID: me, segment: .friends, service: services.social) }
+            async let pending: Void = requests?.load(query: "") ?? ()
+            async let current: Void = friends?.load(query: "") ?? ()
+            _ = await (pending, current)
         }
         .screenIdentifier("find-people")
+    }
+
+    /// Before you search, under your requests: everyone you're friends with, each opening their profile.
+    @ViewBuilder private var friendsSection: some View {
+        if let friends, friends.hasLoaded {
+            let rows = friends.rows.filter { $0.friendState == .friends && !$0.isSelf }
+            VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                Text("Friends").font(.roamTitle(.title3)).accessibilityAddTraits(.isHeader)
+                if rows.isEmpty {
+                    Text("Search for people you know to add them.").font(.subheadline).foregroundStyle(Roam.inkMuted)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(rows) { row in
+                            MemberRowView(member: row.member, subtitle: nil, followState: nil,
+                                          onOpen: { router.push(.member(row.id)) }, onToggleFollow: {})
+                            if row.id != rows.last?.id { RowSeparator() }
+                        }
+                        if friends.nextCursor != nil {
+                            PaginationFooter(isLoading: friends.loadingMore, errorMessage: friends.pageError, hasMore: true) {
+                                Task { await friends.loadMore() }
+                            }
+                        }
+                    }
+                    .roamCard(padding: Theme.Spacing.m)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("friends-list")
+        }
     }
 
     /// Before you search: your friend requests, each with its own Accept. There's no separate requests page.
@@ -217,7 +253,7 @@ struct FindPeopleView: View {
                         MemberRowView(member: row.member, subtitle: row.friendState == .received ? "Wants to be friends" : nil,
                                       followState: FollowButtonState(row.friendState, pending: requests.pendingFollow.contains(row.id)),
                                       onOpen: { router.push(.member(row.id)) },
-                                      onToggleFollow: { Task { await requests.apply(row.friendState.primaryAction, to: row) } })
+                                      onToggleFollow: { Task { await requests.apply(row.friendState.primaryAction, to: row); await friends?.load(query: "") } })
                         if row.id != pending.last?.id { RowSeparator() }
                     }
                 }

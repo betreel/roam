@@ -1,6 +1,7 @@
 import SwiftUI
 
-struct TripInvitationsView: View {
+/// Trip invitations waiting for you, at the top of Trips: one card of rows, each with Accept and ×. Nothing when there are none.
+struct TripInvitationsCard: View {
     @Environment(AppServices.self) private var services
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
@@ -10,38 +11,26 @@ struct TripInvitationsView: View {
     @State private var error: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                if let error { Text(error).font(.footnote).foregroundStyle(Roam.signal) }
-                switch phase {
-                case .idle, .loading: SkeletonList(rows: 3)
-                case .failed(let message):
-                    InlineRetryView(message: message) { Task { await load() } }
-                case .loaded(let invitations):
-                    if invitations.isEmpty {
-                        EmptyStateView(systemImage: "airplane", title: "No trip invitations",
-                                       message: "Invitations from friends appear here.")
-                    } else {
-                        // One card of standard rows, with the usual lines between them, like Sent to you and Lists.
-                        VStack(spacing: 0) {
-                            ForEach(invitations) { invitation in
-                                row(invitation)
-                                if invitation.id != invitations.last?.id { RowSeparator() }
-                            }
-                        }
-                        .roamCard(padding: Theme.Spacing.m)
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            if let error { Text(error).font(.footnote).foregroundStyle(Roam.signal) }
+            if case .failed(let message) = phase {
+                InlineRetryView(message: message) { Task { await load() } }
+            } else if let invitations = phase.value, !invitations.isEmpty {
+                Text("Invitations").font(.roamTitle(.title3)).accessibilityAddTraits(.isHeader)
+                // One card of standard rows, with the usual lines between them, like Sent to you and Lists.
+                VStack(spacing: 0) {
+                    ForEach(invitations) { invitation in
+                        row(invitation)
+                        if invitation.id != invitations.last?.id { RowSeparator() }
                     }
                 }
+                .roamCard(padding: Theme.Spacing.m)
             }
-            .padding(Theme.Spacing.l)
         }
-        .contentMargins(.bottom, RoamTabBar.reservedHeight, for: .scrollContent)
-        .background(Roam.paper)
-        .navigationTitle("Trip invitations")
-        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("trip-invitations")
         .task { await load() }
-        .refreshable { await load() }
-        .screenIdentifier("trip-invitations")
+        .onChange(of: library.revision) { _, _ in Task { await load() } }
     }
 
     /// Their picture, the trip's name, who it's from and when, then Accept and a small × to decline.

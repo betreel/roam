@@ -175,7 +175,7 @@ struct RouteDestinationView: View {
         case .findPeople:
             FindPeopleView()
         case .ownProfile:
-            ProfileRootView()
+            OwnProfileView()
         case .trip(let id):
             TripDetailView(tripID: id)
         case .placeGroup(let title, let subtitle, let ids):
@@ -194,16 +194,16 @@ struct RouteDestinationView: View {
             CountryPageView(code: area.countryCode ?? "", region: area)
         case .passport(let ownerID, let name):
             PassportView(ownerID: ownerID, name: name)
-        case .passportCountry(let ownerID, let country):
-            PassportCountryView(ownerID: ownerID, country: country)
         case .passportCity(let ownerID, let city):
             PassportCityView(ownerID: ownerID, city: city)
         case .lists:
             PlaceListsView()
         case .receivedShares:
             ReceivedSharesView()
-        case .tripInvitations:
-            TripInvitationsView()
+        case .trips:
+            TripsView()
+        case .wishlist:
+            WishlistView()
         case .list(let id):
             PlaceListDetailView(listID: id)
         case .taste:
@@ -229,7 +229,7 @@ struct RouteDestinationView: View {
         case .experience(let id):
             PlaceBrowserView(startID: id)
         case .member(let id):
-            ProfileView(userID: id)
+            ProfileGlobeView(userID: id)
         case .memberList(let id, let kind):
             PersonalListsView(ownerID: id, initialKind: kind)
         case .gallery(let experienceID, let visitID):

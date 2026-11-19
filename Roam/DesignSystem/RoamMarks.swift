@@ -60,72 +60,31 @@ struct StatusMark: View {
     let color: Color
     let label: String
     var size: CGFloat = 24
+    /// The symbol's colour: white on the state colours; on a home's ink circle, the paper colour so it shows in dark mode.
+    var glyph: Color = .white
+
+    /// A home's house: ink with the symbol in paper, so it reads in light and dark mode.
+    static let home = StatusMark(symbol: "house.fill", color: Roam.home, label: "Home", glyph: Roam.paper)
 
     init(state: PlaceState, size: CGFloat = 24) {
         self.init(symbol: state.markerSymbol, color: state.markerColor, label: state.title, size: size)
     }
 
     /// A mark of its own, like a home's black house.
-    init(symbol: String, color: Color, label: String, size: CGFloat = 24) {
+    init(symbol: String, color: Color, label: String, size: CGFloat = 24, glyph: Color = .white) {
         self.symbol = symbol
         self.color = color
         self.label = label
         self.size = size
+        self.glyph = glyph
     }
 
     var body: some View {
         Circle().fill(color)
-            .overlay(Image(systemName: symbol).font(.system(size: size * 0.46, weight: .bold)).foregroundStyle(.white))
+            .overlay(Image(systemName: symbol).font(.system(size: size * 0.46, weight: .bold)).foregroundStyle(glyph))
             .frame(width: size, height: size)
             .accessibilityElement()
             .accessibilityLabel(label)
-    }
-}
-
-/// The signed-in member's avatar, opening their profile from any tab's navigation bar.
-struct ProfileAvatarButton: View {
-    /// The picture's size; the system toolbar draws its own glass circle around it, so its copy passes a smaller one.
-    /// The same size on every tab.
-    static let standardSize: CGFloat = 40
-    var size: CGFloat = standardSize
-    @Environment(AppRouter.self) private var router
-    @Environment(SessionStore.self) private var session
-
-    var body: some View {
-        // Your profile picture (or initials) opens your profile and settings.
-        Button { router.push(.ownProfile) } label: {
-            if let me = session.profile?.summary {
-                // A thin white ring and soft shadow, like your picture by the comment field.
-                AvatarView(member: me, size: size)
-                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                    .shadow(color: .black.opacity(0.12), radius: 6, y: 1)
-            } else {
-                Image(systemName: "person.crop.circle")
-                    .font(.system(size: size * 0.6, weight: .regular))
-                    .foregroundStyle(Roam.ink)
-                    .frame(width: size, height: size)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Profile and settings")
-        .tapID("open-profile")
-    }
-}
-
-/// Your profile picture at the top right of each tab, always in a glass circle of its own (on iOS 26 a spacer keeps it out
-/// of any group of buttons beside it), so it looks the same on Discover, Friends and My Places.
-struct SettingsToolbarItem: ToolbarContent {
-    var body: some ToolbarContent {
-        if #available(iOS 26.0, *) {
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-        }
-        if #available(iOS 26.0, *) {
-            // Just the picture: the toolbar's own glass ring is hidden.
-            ToolbarItem(placement: .topBarTrailing) { ProfileAvatarButton() }
-                .sharedBackgroundVisibility(.hidden)
-        } else {
-            ToolbarItem(placement: .topBarTrailing) { ProfileAvatarButton() }
-        }
     }
 }
 

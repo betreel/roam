@@ -877,73 +877,16 @@ struct PlanTripSheet: View {
 
 // MARK: - Passport
 
-/// Every country and city someone has been to. Friends see the whole passport, but open only the places
-/// shared with them.
-struct PassportSection: View {
-    let ownerID: UUID
-    let countries: [PassportCountry]
-    var isSelf: Bool
-    var onMarkCity: (() -> Void)?
-
-    @Environment(AppRouter.self) private var router
-
-    var body: some View {
-        let cityCount = countries.map(\.cities.count).reduce(0, +)
-        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            HStack(spacing: Theme.Spacing.l) {
-                stat(countries.count, countries.count == 1 ? "country" : "countries")
-                stat(cityCount, cityCount == 1 ? "city" : "cities")
-                Spacer()
-            }
-            if countries.isEmpty {
-                Text(isSelf ? "Log a place or mark a city you've been to and it gets stamped here." : "No stamps yet.")
-                    .font(.subheadline).foregroundStyle(Roam.inkMuted)
-            } else {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Spacing.s), GridItem(.flexible(), spacing: Theme.Spacing.s)], spacing: Theme.Spacing.s) {
-                    ForEach(countries) { country in
-                        Button { router.push(PassportCountry.route(ownerID: ownerID, country: country)) } label: { stamp(country) }
-                            .buttonStyle(.plain)
-                            .tapID("passport-\(country.code)")
-                    }
-                }
-            }
-            if let onMarkCity {
-                Button(action: onMarkCity) { PillLabel(title: "Add a city you've been to", systemImage: "plus") }
-                    .buttonStyle(PillButtonStyle(tint: PlaceState.visited.markerColor))
-                    .tapID("mark-city")
-            }
-        }
-    }
-
-    private func stat(_ value: Int, _ label: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text("\(value)").font(.roamTitle()).monospacedDigit()
-            Text(label).font(.subheadline).foregroundStyle(Roam.inkMuted)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func stamp(_ country: PassportCountry) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            Text(TripTitle.flag(country.code) ?? "🌐").font(.system(size: 30))
-            Text(country.name).font(.headline).foregroundStyle(Roam.ink).lineLimit(1)
-            Text("\(country.cities.count) \(country.cities.count == 1 ? "city" : "cities")").font(.footnote).foregroundStyle(Roam.inkMuted)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Theme.Spacing.m)
-        .background(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).fill(Theme.raisedCard))
-        .shadow(color: .black.opacity(0.07), radius: 10, y: 2)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Someone's passport on its own screen, opened from their profile.
+/// Someone's passport, opened from their profile: laid out like a trip to several countries, one card per country with its
+/// photo on top (opening the country's page) and the cities been to there as rows under it, homes first. On someone else's
+/// passport each city opens with their spots.
 struct PassportView: View {
     let ownerID: UUID
     let name: String
 
     @Environment(AppServices.self) private var services
     @Environment(SessionStore.self) private var session
+    @Environment(AppRouter.self) private var router
     @State private var countries: LoadPhase<[PassportCountry]> = .idle
     @State private var marking = false
 
@@ -951,16 +894,27 @@ struct PassportView: View {
 
     var body: some View {
         ScrollView {
-            Group {
+            VStack(alignment: .leading, spacing: Theme.Spacing.l) {
                 switch countries {
                 case .idle, .loading: SkeletonList(rows: 4)
                 case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
                 case .loaded(let value):
-                    PassportSection(ownerID: ownerID, countries: value, isSelf: isSelf, onMarkCity: isSelf ? { marking = true } : nil)
+                    stats(value)
+                    if value.isEmpty {
+                        Text(isSelf ? "Log a place or mark a city you've been to and it gets stamped here." : "No stamps yet.")
+                            .font(.subheadline).foregroundStyle(Roam.inkMuted)
+                    }
+                    ForEach(value) { country in countryCard(country) }
+                    if isSelf {
+                        Button { marking = true } label: { PillLabel(title: "Add a city you've been to", systemImage: "plus") }
+                            .buttonStyle(PillButtonStyle(tint: PlaceState.visited.markerColor))
+                            .tapID("mark-city")
+                    }
                 }
             }
             .padding(Theme.Spacing.l)
         }
+        .contentMargins(.bottom, RoamTabBar.reservedHeight, for: .scrollContent)
         .background(Roam.paper)
         .navigationTitle(isSelf ? "Your passport" : "\(name)'s passport")
         .navigationBarTitleDisplayMode(.inline)
@@ -974,49 +928,63 @@ struct PassportView: View {
         .screenIdentifier("passport")
     }
 
+    /// "16 countries · 26 cities".
+    private func stats(_ countries: [PassportCountry]) -> some View {
+        let cityCount = countries.map(\.cities.count).reduce(0, +)
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text("\(countries.count)").font(.roamTitle()).monospacedDigit()
+            Text(countries.count == 1 ? "country" : "countries").foregroundStyle(Roam.inkMuted)
+            Text("·").foregroundStyle(Roam.inkMuted)
+            Text("\(cityCount)").font(.roamTitle()).monospacedDigit()
+            Text(cityCount == 1 ? "city" : "cities").foregroundStyle(Roam.inkMuted)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The tight margin round a country's photo in its card, as on a trip's page.
+    private static let photoMargin: CGFloat = 6
+
+    private func countryCard(_ country: PassportCountry) -> some View {
+        let cities = country.cities.filter(\.isHome) + country.cities.filter { !$0.isHome }
+        return VStack(alignment: .leading, spacing: 0) {
+            Button { router.push(.country(country.code)) } label: {
+                CountryCoverCard(code: country.code, title: country.title, subtitle: cities.isEmpty ? placesLine(country.otherPlaceCount) : "",
+                                 cornerRadius: Theme.cornerRadius - Self.photoMargin)
+            }
+            .buttonStyle(.plain)
+            .tapID("passport-\(country.code)")
+            .padding(Self.photoMargin)
+            if !cities.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(cities) { city in
+                        CityRow(city: city.city, mark: city.isHome ? StatusMark.home
+                                                                   : StatusMark(state: .visited),
+                                subtitle: placesLine(city.placeCount)) {
+                            router.push(.city(city.city, ownerID: isSelf ? nil : ownerID))
+                        }
+                        .accessibilityIdentifier("passport-city-\(city.city.name)")
+                        if city.id != cities.last?.id { RowSeparator() }
+                    }
+                }
+                .padding(.horizontal, Theme.Spacing.m)
+                .padding(.bottom, Theme.Spacing.s)
+            }
+            if !cities.isEmpty, country.otherPlaceCount > 0 {
+                Text("Plus \(placesLine(country.otherPlaceCount)) outside a city.").font(.footnote).foregroundStyle(Roam.inkMuted)
+                    .padding(.horizontal, Theme.Spacing.m)
+                    .padding(.bottom, Theme.Spacing.m)
+            }
+        }
+        .roamCard(padding: 0)
+    }
+
+    private func placesLine(_ count: Int) -> String {
+        count == 0 ? "" : count == 1 ? "1 place" : "\(count) places"
+    }
+
     private func load() async {
         do { countries = .loaded(try await services.plans.passport(ownerID: ownerID)) }
         catch { if countries.value == nil { countries = .failed(error.roamMessage) } }
-    }
-}
-
-extension PassportCountry {
-    /// A country always opens its own page, listing its cities, even when there's just one.
-    static func route(ownerID: UUID, country: PassportCountry) -> AppRoute {
-        .passportCountry(ownerID: ownerID, country: country)
-    }
-}
-
-/// The cities in one country of someone's passport, as photo cards: homes first, then the places travelled to.
-/// Each opens the city's page.
-struct PassportCountryView: View {
-    let ownerID: UUID
-    let country: PassportCountry
-
-    @Environment(AppRouter.self) private var router
-    @Environment(SessionStore.self) private var session
-
-    var body: some View {
-        let cities = country.cities.filter(\.isHome) + country.cities.filter { !$0.isHome }
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                ForEach(cities) { city in
-                    Button { router.push(.city(city.city, ownerID: ownerID)) } label: {
-                        CityPhotoCard(destination: city.city, isHome: city.isHome).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .tapID("passport-city-\(city.city.name)")
-                }
-                if country.otherPlaceCount > 0 {
-                    Text("Plus \(country.otherPlaceCount) \(country.otherPlaceCount == 1 ? "place" : "places") outside a city.").font(.footnote).foregroundStyle(Roam.inkMuted)
-                }
-            }
-            .padding(Theme.Spacing.l)
-        }
-        .background(Roam.paper)
-        .navigationTitle(country.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .screenIdentifier("passport-country")
     }
 }
 

@@ -149,10 +149,6 @@ struct ForYouRootView: View {
             // No + here: places are logged from their own card.
             searchField
             if !searchActive {
-                // Your profile on the far right, the same on every tab.
-                // The same glass circle the system toolbar gives your picture on My Places.
-                // Just the picture, no glass ring around it.
-                ProfileAvatarButton()
                 // The beta's bug button, always right-most.
                 BugReportButton()
             }

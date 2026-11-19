@@ -1,155 +1,29 @@
 import MapKit
 import SwiftUI
 
-/// My Places in two parts, coloured like the place states they hold: Saved (with upcoming trips) on the left, Been (with
-/// past trips) on the right.
-enum MyPlacesTab: String, CaseIterable, Identifiable {
-    case saved
-    case been
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .been: return "Been"
-        case .saved: return "Saved"
-        }
-    }
-
-    var state: PlaceState {
-        switch self {
-        case .been: return .visited
-        case .saved: return .wishlist
-        }
-    }
-}
-
-/// A segmented control: one track, with the chosen segment's pill sliding across in its place-state colour.
-struct MyPlacesTabPicker: View {
-    @Binding var tab: MyPlacesTab
-    @Namespace private var pill
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(MyPlacesTab.allCases) { option in
-                let selected = option == tab
-                Button {
-                    withAnimation(.spring(duration: 0.3)) { tab = option }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: option.state.markerSymbol).font(.caption.weight(.bold))
-                        Text(option.title).font(.subheadline.weight(.semibold))
-                    }
-                    .foregroundStyle(selected ? .white : Roam.ink)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 32)
-                    .background {
-                        if selected {
-                            Capsule().fill(option.state.markerColor)
-                                .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
-                                .matchedGeometryEffect(id: "pill", in: pill)
-                        }
-                    }
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .tapID("myplaces-tab-\(option.rawValue)")
-            }
-        }
-        .padding(3)
-        .background(Capsule().fill(Color.gray.opacity(0.18)))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Show places")
-    }
-}
-
-// MARK: - Been
-
-/// Where you've been: the passport, your home spots, then past trips.
-struct BeenTab: View {
-    let model: MyPlacesModel
-    var onAddHome: () -> Void
-
-    @Environment(AppRouter.self) private var router
-
-    var body: some View {
-        let countries = model.passport
-        let cityCount = countries.map(\.cities.count).reduce(0, +)
-        VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-            HomeCitiesCard(model: model, onAdd: onAddHome)
-            PastTripsCard(model: model)
-            VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(countries.count)").font(.roamTitle()).monospacedDigit()
-                    Text(countries.count == 1 ? "country" : "countries").foregroundStyle(Roam.inkMuted)
-                    Text("·").foregroundStyle(Roam.inkMuted)
-                    Text("\(cityCount)").font(.roamTitle()).monospacedDigit()
-                    Text(cityCount == 1 ? "city" : "cities").foregroundStyle(Roam.inkMuted)
-                }
-                .accessibilityElement(children: .combine)
-                CountryCards(count: countries.count) {
-                    ForEach(countries) { country in
-                        Button { router.push(.country(country.code)) } label: {
-                            if countries.count < CountryCardsLayout.gridFrom {
-                                CountryCoverCard(code: country.code, title: country.title, subtitle: beenLine(country))
-                            } else {
-                                tile(country)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .tapID("passport-\(country.code)")
-                    }
-                }
-            }
-        }
-    }
-
-    private static let tileHeight: CGFloat = 150
-
-    /// "3 cities · 12 places" you've been to there.
-    private func beenLine(_ country: PassportCountry) -> String {
-        let cities = country.cities.count, places = country.placeCount
-        return [cities > 0 ? (cities == 1 ? "1 city" : "\(cities) cities") : nil,
-                places > 0 ? (places == 1 ? "1 place" : "\(places) places") : nil].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    /// A country you've been to, pictured by the Wikipedia photo of the city you've been to most there (a country's own
-    /// article leads with its flag). Away-from-home cities come first, so a home country shows somewhere you travelled.
-    private func tile(_ country: PassportCountry) -> some View {
-        let cover = country.cities.sorted { ($0.isHome ? 1 : 0, -$0.placeCount) < ($1.isHome ? 1 : 0, -$1.placeCount) }.first?.city
-        return ZStack(alignment: .bottomLeading) {
-            // The country's own Google photo, the same one its page leads with.
-            AreaPhoto(name: country.name, countryCode: country.code, coordinate: cover?.coordinate ?? CLLocationCoordinate2D(),
-                      symbol: "globe", height: Self.tileHeight)
-            LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
-                .allowsHitTesting(false)
-            Text(country.title).font(.headline).foregroundStyle(.white).lineLimit(1)
-                .padding(Theme.Spacing.m)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Your home cities, each opening its spots. Shown at the top of Been and Saved.
+/// Someone's home cities, each opening its city page. On your own profile a long press removes one.
 struct HomeCitiesCard: View {
-    let model: MyPlacesModel
-    var onAdd: (() -> Void)?
+    let homes: [Destination]
+    /// Whose homes these are, when they're someone else's: their spots show on the city page.
+    var ownerID: UUID?
+    var onRemove: ((Destination) -> Void)?
 
     @Environment(AppRouter.self) private var router
 
     var body: some View {
         // No prompt to set a home here; it's set from a city's page.
-        if !model.homeCities.isEmpty {
+        if !homes.isEmpty {
             // The same rows as everywhere else: the city's photo with a black house mark, its name, the same lines.
             VStack(spacing: 0) {
-                ForEach(model.homeCities) { city in
-                    CityRow(city: city, mark: StatusMark(symbol: "house.fill", color: Roam.home, label: "Home")) { router.push(.city(city)) }
-                        .contextMenu { Button("Remove home city", role: .destructive) { Task { await model.setHome(city, present: false) } } }
-                        .accessibilityIdentifier("home-city-\(city.name)")
-                    if city.id != model.homeCities.last?.id { RowSeparator() }
+                ForEach(homes) { city in
+                    CityRow(city: city, mark: StatusMark.home) {
+                        router.push(.city(city, ownerID: ownerID))
+                    }
+                    .contextMenu {
+                        if let onRemove { Button("Remove home city", role: .destructive) { onRemove(city) } }
+                    }
+                    .accessibilityIdentifier("home-city-\(city.name)")
+                    if city.id != homes.last?.id { RowSeparator() }
                 }
             }
             .roamCard(padding: Theme.Spacing.m)
@@ -157,14 +31,14 @@ struct HomeCitiesCard: View {
     }
 }
 
-/// Your past trips, newest first, one row each with the green been mark: all one card, and nothing when there are none.
+/// Past trips, newest first, one row each with the green been mark: all one card, and nothing when there are none.
 struct PastTripsCard: View {
-    let model: MyPlacesModel
+    let trips: [TripSummary]
+    var details: [UUID: TripDetail] = [:]
 
-    private var trips: [TripSummary] {
+    private var past: [TripSummary] {
         let today = MyTimeline.today()
-        let past = model.trips.filter { $0.phase(today: today) == .past }
-        return past.sorted { a, b in
+        return trips.filter { $0.phase(today: today) == .past }.sorted { a, b in
             guard let first = a.endDate ?? a.startDate else { return false }
             guard let second = b.endDate ?? b.startDate else { return true }
             return first > second
@@ -172,11 +46,11 @@ struct PastTripsCard: View {
     }
 
     var body: some View {
-        let trips = trips
+        let trips = past
         if !trips.isEmpty {
             VStack(spacing: 0) {
                 ForEach(trips) { trip in
-                    TripRow(trip: trip, cover: model.tripDetails[trip.id]?.places.first?.experience,
+                    TripRow(trip: trip, cover: details[trip.id]?.places.first?.experience,
                             subtitle: MyTimeline.range(trip.startDate, trip.endDate) ?? "", state: .visited)
                     if trip.id != trips.last?.id { RowSeparator() }
                 }
@@ -186,18 +60,16 @@ struct PastTripsCard: View {
     }
 }
 
-/// Your upcoming trips, one row each like your homes, with + New trip as the last row: all one card.
+/// Upcoming trips, soonest first, one row each, with + New trip as the last row: all one card.
 struct UpcomingTripsCard: View {
-    let model: MyPlacesModel
+    let trips: [TripSummary]
+    var details: [UUID: TripDetail] = [:]
     var onNewTrip: () -> Void
 
-    @Environment(AppRouter.self) private var router
-
-    private var trips: [TripSummary] {
+    private var upcoming: [TripSummary] {
         let today = MyTimeline.today()
-        let upcoming = model.trips.filter { $0.phase(today: today) != .past }
-        // Soonest first; every trip has dates, so none should be missing one.
-        return upcoming.sorted { a, b in
+        // Every trip has dates, so none should be missing one.
+        return trips.filter { $0.phase(today: today) != .past }.sorted { a, b in
             guard let first = a.startDate else { return false }
             guard let second = b.startDate else { return true }
             return first < second
@@ -205,6 +77,7 @@ struct UpcomingTripsCard: View {
     }
 
     var body: some View {
+        let trips = upcoming
         if trips.isEmpty {
             // No trips ahead: just the button.
             newTripButton
@@ -212,7 +85,7 @@ struct UpcomingTripsCard: View {
             // The same trip rows as a country's page, then + New trip across the bottom of the card.
             VStack(spacing: 0) {
                 ForEach(trips) { trip in
-                    TripRow(trip: trip, cover: model.tripDetails[trip.id]?.places.first?.experience,
+                    TripRow(trip: trip, cover: details[trip.id]?.places.first?.experience,
                             subtitle: MyTimeline.range(trip.startDate, trip.endDate) ?? "")
                     // Lines only between trips; the button below needs none.
                     if trip.id != trips.last?.id { RowSeparator() }
@@ -239,12 +112,106 @@ struct UpcomingTripsCard: View {
     }
 }
 
-// MARK: - Saved
+/// Your trips: invitations waiting for you, then upcoming trips (with + New trip), then past ones.
+struct TripsView: View {
+    @Environment(AppServices.self) private var services
+    @Environment(SessionStore.self) private var session
+    @Environment(LibraryStore.self) private var library
+    @State private var trips: LoadPhase<[TripSummary]> = .idle
+    @State private var details: [UUID: TripDetail] = [:]
+    @State private var creating = false
 
-/// Your wishlist as country photo tiles, and your own lists.
-struct SavedTab: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                TripInvitationsCard()
+                switch trips {
+                case .idle, .loading: SkeletonList(rows: 3)
+                case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
+                case .loaded(let value):
+                    section("Upcoming") { UpcomingTripsCard(trips: value, details: details, onNewTrip: { creating = true }) }
+                    let today = MyTimeline.today()
+                    if value.contains(where: { $0.phase(today: today) == .past }) {
+                        section("Past") { PastTripsCard(trips: value, details: details) }
+                    }
+                }
+            }
+            .padding(Theme.Spacing.l)
+        }
+        .contentMargins(.bottom, RoamTabBar.reservedHeight, for: .scrollContent)
+        .background(Roam.paper)
+        .navigationTitle("Trips")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $creating) {
+            TripEditorSheet(draft: TripDraft()) { _ in Task { await load() } }.presentationBackground(Roam.paper)
+        }
+        .task { await load() }
+        .refreshable { await load() }
+        .onChange(of: library.revision) { _, _ in Task { await load() } }
+        .screenIdentifier("trips")
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            Text(title).font(.roamTitle(.title3)).accessibilityAddTraits(.isHeader)
+            content()
+        }
+    }
+
+    private func load() async {
+        let span = Log.span("load.trips"); defer { span.end() }
+        if trips.value == nil { trips = .loading }
+        do {
+            let loaded = try await services.plans.myTrips()
+            var found: [UUID: TripDetail] = [:]
+            for trip in loaded { found[trip.id] = try? await services.plans.trip(id: trip.id) }
+            details = found
+            trips = .loaded(loaded)
+        } catch {
+            if trips.value == nil { trips = .failed(session.handle(error)) }
+        }
+    }
+}
+
+// MARK: - Wishlist
+
+/// Your wishlist, opened from Lists: the countries you've saved places, cities, states or the whole of, as photo cards.
+struct WishlistView: View {
+    @Environment(AppServices.self) private var services
+    @Environment(SessionStore.self) private var session
+    @Environment(LibraryStore.self) private var library
+    @State private var model: MyPlacesModel?
+
+    var body: some View {
+        ScrollView {
+            Group {
+                if let model, model.hasLoaded {
+                    WishlistCountries(model: model)
+                } else if let error = model?.error {
+                    InlineRetryView(message: error) { Task { await model?.load() } }
+                } else {
+                    SkeletonList(rows: 3)
+                }
+            }
+            .padding(Theme.Spacing.l)
+        }
+        .contentMargins(.bottom, RoamTabBar.reservedHeight, for: .scrollContent)
+        .background(Roam.paper)
+        .navigationTitle("Wishlist")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            if model == nil, let me = session.userID { model = MyPlacesModel(services: services, ownerID: me, isSelf: true) }
+            await model?.load()
+        }
+        .refreshable { await model?.load() }
+        .onChange(of: library.revision) { _, _ in Task { await model?.load() } }
+        .screenIdentifier("wishlist")
+    }
+}
+
+/// The wishlist's countries, one photo card each (a two-across grid from ten); each opens its country page.
+private struct WishlistCountries: View {
     let model: MyPlacesModel
-    var onNewTrip: () -> Void = {}
 
     @Environment(AppRouter.self) private var router
 
@@ -261,33 +228,16 @@ struct SavedTab: View {
         }
     }
 
-    // Saved places by country, with recommendations and lists in their own pages.
     var body: some View {
         // Saved places, whole saved cities and states, and whole saved countries, by country.
-        // Been wins: a country you've been to is on Been, not here (places saved in it are on its page).
-        let beenCodes = Set(model.passport.map { $0.code.uppercased() })
         let groups = PlaceGroups(model.travelWishlist, extraCities: model.savedCities).countries
-            .filter { !beenCodes.contains($0.code.uppercased()) }
         let groupCodes = Set(groups.map { $0.code.uppercased() })
         let regions = Dictionary(grouping: model.savedRegions) { $0.countryCode.uppercased() }
         let wholes = (model.savedCountries.map { $0.uppercased() } + model.savedRegions.map { $0.countryCode.uppercased() })
-            .uniqued().filter { !groupCodes.contains($0) && !beenCodes.contains($0) }
+            .uniqued().filter { !groupCodes.contains($0) }
         let countries: [SavedCountry] = groups.map { .group($0, regions: regions[$0.code.uppercased()] ?? []) }
             + wholes.map { .whole(code: $0, regions: regions[$0] ?? []) }
-        // The same space between cards as Been.
         VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-            HomeCitiesCard(model: model)
-            UpcomingTripsCard(model: model, onNewTrip: onNewTrip)
-            VStack(spacing: 0) {
-                SocialNavigationRow(title: "Trip invitations", symbol: "airplane") { router.push(.tripInvitations) }
-                    .accessibilityIdentifier("open-trip-invitations")
-                RowSeparator()
-                SocialNavigationRow(title: "Sent to you", symbol: "paperplane") { router.push(.receivedShares) }
-                    .accessibilityIdentifier("open-received-shares")
-                RowSeparator()
-                SocialNavigationRow(title: "Lists", symbol: "list.bullet") { router.push(.lists) }
-            }
-            .roamCard(padding: Theme.Spacing.m)
             if countries.isEmpty {
                 Text("Save places you want to go. When you're ready, plan a trip from them.").font(.subheadline).foregroundStyle(Roam.inkMuted)
             } else {
@@ -375,6 +325,7 @@ struct SavedTab: View {
         .tapID("wishlist-country-\(country.code)")
     }
 }
+
 
 
 enum CountryCardsLayout {

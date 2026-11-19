@@ -10,7 +10,7 @@ enum AppTab: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .forYou: return "Discover"
         case .friends: return "Friends"
-        case .myPlaces: return "My Places"
+        case .myPlaces: return "Profile"
         }
     }
 
@@ -18,7 +18,7 @@ enum AppTab: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .forYou: return "safari"
         case .friends: return "person.2"
-        case .myPlaces: return "mappin.and.ellipse"
+        case .myPlaces: return "person.crop.circle"
         }
     }
 }
@@ -57,11 +57,11 @@ enum AppRoute: Hashable, Sendable {
     /// A state or province: its name, its code in `region` ("ON"), its country and middle.
     case region(Destination)
     case passport(ownerID: UUID, name: String)
-    case passportCountry(ownerID: UUID, country: PassportCountry)
     case passportCity(ownerID: UUID, city: PassportCity)
     case lists
     case receivedShares
-    case tripInvitations
+    case trips
+    case wishlist
     case list(UUID)
     case taste
     case member(UUID)
@@ -194,12 +194,12 @@ final class AppRouter {
         let names = ["experience": "experience-detail", "city": "city-page", "cityAt": "city-page", "country": "country-page",
                      "region": "country-page", "member": "profile-root", "ownProfile": "profile-root", "trip": "trip-detail",
                      "list": "place-list-detail", "lists": "place-lists", "receivedShares": "received-shares",
-                     "tripInvitations": "trip-invitations", "taste": "taste-editor", "settings": "settings",
+                     "trips": "trips", "wishlist": "wishlist", "taste": "taste-editor", "settings": "settings",
                      "editProfile": "edit-profile", "activity": "log-post", "notifications": "notifications",
                      "followGraph": "follow-list", "memberList": "member-lists", "sharedWants": "shared-wants",
                      "globe": "expanded-globe", "travelFilter": "expanded-globe", "newThisYear": "new-this-year-list",
                      "gallery": "visit-gallery", "visitPhoto": "visit-gallery", "passport": "passport",
-                     "passportCountry": "passport-country", "passportCity": "passport-city", "homeCity": "home-city",
+                     "passportCity": "passport-city", "homeCity": "home-city",
                      "wishlistCountry": "wishlist-country", "placeGroup": "place-group", "findPeople": "find-people",
                      "safetyList": "safety", "reportHistory": "report-history", "help": "help", "deleteAccount": "delete-account"]
         return names[route.logName] ?? route.logName

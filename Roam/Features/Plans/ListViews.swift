@@ -19,16 +19,16 @@ struct PlaceListsView: View {
                 case .idle, .loading: SkeletonList(rows: 3)
                 case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
                 case .loaded(let value):
-                    if !value.isEmpty {
-                        VStack(spacing: 0) {
-                            ForEach(value) { list in
-                                ListRow(list: list) { router.push(.list(list.id)) }
-                                    .accessibilityIdentifier("list-\(list.title)")
-                                if list.id != value.last?.id { RowSeparator() }
-                            }
+                    // Your wishlist is always the first list.
+                    VStack(spacing: 0) {
+                        wishlistRow
+                        ForEach(value) { list in
+                            RowSeparator()
+                            ListRow(list: list) { router.push(.list(list.id)) }
+                                .accessibilityIdentifier("list-\(list.title)")
                         }
-                        .roamCard(padding: Theme.Spacing.m)
                     }
+                    .roamCard(padding: Theme.Spacing.m)
                     newListBubble
                 }
                 if !received.isEmpty {
@@ -59,6 +59,32 @@ struct PlaceListsView: View {
         .task { await load() }
         .refreshable { await load() }
         .screenIdentifier("place-lists")
+    }
+
+    /// Everything you've saved, by country: the same row as a list, with the saved bookmark.
+    private var wishlistRow: some View {
+        Button { router.push(.wishlist) } label: {
+            HStack(spacing: Theme.Spacing.m) {
+                Image(systemName: "bookmark.fill")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
+                    .background(PlaceState.wishlist.markerColor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: -2) {
+                    Text("Wishlist").font(.headline)
+                    Text("Places, cities and countries you've saved").font(.footnote).foregroundStyle(Roam.inkMuted).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Roam.inkMuted)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(Roam.ink)
+            .padding(.vertical, Theme.Spacing.s)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .tapID("list-wishlist")
     }
 
     /// The standard full-width bubble, in the list colour.

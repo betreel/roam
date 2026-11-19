@@ -76,7 +76,7 @@ struct RootView: View {
                         switch services.options.initialRoute {
                         case "search": router.selectedTab = .forYou
                         case "explore": router.openExplore()
-                        case "profile": router.push(.ownProfile)
+                        case "profile": router.selectedTab = .myPlaces
                         case "settings": router.push(.settings)
                         case "help-support": router.push(.settings); router.push(.help(.support))
                         case "help-privacy": router.push(.settings); router.push(.help(.privacy))
