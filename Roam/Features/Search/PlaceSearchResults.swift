@@ -121,7 +121,9 @@ final class PlaceSearch {
         (model?.hits ?? []).filter { scope.contains($0.candidate.coordinate, country: $0.candidate.countryCode, region: $0.candidate.region) }
     }
 
-    func run(_ query: String, services: AppServices, scope: PlaceSearchScope = .world) async {
+    /// `citiesOnly` asks for towns and cities alone, for a search that shows nothing else (setup's home city, before
+    /// the profile exists and Roam's own places can be searched).
+    func run(_ query: String, services: AppServices, scope: PlaceSearchScope = .world, citiesOnly: Bool = false) async {
         self.scope = scope
         generation += 1
         let current = generation
@@ -143,6 +145,13 @@ final class PlaceSearch {
         case .world: cityQuery = query
         case .city(let city): cityQuery = [query, city.region ?? city.countryName].compactMap { $0 }.joined(separator: ", ")
         case .area(let name, _, _, _): cityQuery = "\(query), \(name)"
+        }
+        if citiesOnly {
+            let cityHits = (try? await services.places.searchDestinations(query: cityQuery)) ?? []
+            guard !Task.isCancelled else { return }
+            foundCities = Array(cityHits.prefix(5))
+            foundRegions = []; foundCountries = []; foundOnRoam = []
+            return
         }
         async let found = services.places.searchDestinations(query: cityQuery)
         async let areas = services.places.searchRegions(query: query)
