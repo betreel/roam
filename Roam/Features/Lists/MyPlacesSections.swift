@@ -1117,6 +1117,8 @@ struct DateRangeRow: View {
     /// home's text and height; nil keeps the larger grey pills of a form.
     var tint: Color?
     @State private var picking: String?
+    /// The pills sit in the lower half of the screen, so the calendar opens above them.
+    @State private var pillLow = false
 
     var body: some View {
         HStack(spacing: Theme.Spacing.s) {
@@ -1148,7 +1150,13 @@ struct DateRangeRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel(date.wrappedValue == nil ? "Select \(title.lowercased()) date" : "\(title) date")
         .tapID("date-\(title.lowercased())")
-        .popover(isPresented: Binding(get: { picking == title }, set: { if !$0 { picking = nil } })) {
+        // Above or below the pill, whichever has room, never beside it: beside the End pill the calendar was cut off at
+        // the screen's edge.
+        .onGeometryChange(for: Bool.self) { proxy in
+            proxy.frame(in: .global).midY > (UIScreen.main.bounds.height / 2)
+        } action: { pillLow = $0 }
+        .popover(isPresented: Binding(get: { picking == title }, set: { if !$0 { picking = nil } }),
+                 attachmentAnchor: .rect(.bounds), arrowEdge: pillLow ? .bottom : .top) {
             CalendarPopover(title: title, value: date.wrappedValue, fallback: minimum ?? Calendar.current.startOfDay(for: Date()),
                             earliest: minimum, identifier: "date-\(title.lowercased())",
                             onPick: { date.wrappedValue = $0; picking = nil },
