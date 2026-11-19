@@ -27,6 +27,8 @@ struct TripInvitationsCard: View {
                 .roamCard(padding: Theme.Spacing.m)
             }
         }
+        // Its own gap below, so with no invitations Trips starts at Upcoming.
+        .padding(.bottom, phase.value?.isEmpty == false || error != nil ? Theme.Spacing.xl : 0)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("trip-invitations")
         .task { await load() }

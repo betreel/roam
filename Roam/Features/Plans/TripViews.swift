@@ -385,6 +385,7 @@ struct TripDetailView: View {
                     .buttonStyle(.plain)
                     .tapID("trip-country-\(code)")
                     .listRowInsets(EdgeInsets(top: Self.groupMargin, leading: Self.groupMargin, bottom: Self.groupMargin, trailing: Self.groupMargin))
+                    .listRowSeparator(.hidden)
                     .swipeActions {
                         if own, value.summary.countries.contains(where: { $0.uppercased() == code }) {
                             Button("Delete", role: .destructive) { removeCountry(code) }.tint(.red)
@@ -394,10 +395,10 @@ struct TripDetailView: View {
                         CityRow(city: city, state: .planned) { router.push(.city(city)) }
                             .listRowInsets(EdgeInsets(top: 0, leading: Theme.Spacing.m, bottom: 0, trailing: Theme.Spacing.m))
                             .swipeActions { if own { Button("Delete", role: .destructive) { removeCity(city) }.tint(.red) } }
+                            .cityRowLine(isLast: city.id == here.last?.id)
                     }
                 }
                 .listRowBackground(Roam.paperRaised)
-                .listRowSeparator(.hidden)
             }
         } else {
             Section {
@@ -617,10 +618,12 @@ struct TripEditorSheet: View {
                                 Button("Remove", role: .destructive) { countries.removeAll { $0.uppercased() == code } }
                             }
                         }
-                    ForEach(cities.filter { $0.countryCode?.uppercased() == code }) { city in
+                    let here = cities.filter { $0.countryCode?.uppercased() == code }
+                    ForEach(here) { city in
                         CityRow(city: city, state: .planned) {}
                             .allowsHitTesting(false)
                             .listRowBackground(Roam.paperRaised)
+                            .cityRowLine(isLast: city.id == here.last?.id)
                             .swipeActions {
                                 Button("Remove", role: .destructive) { cities.removeAll { $0.id == city.id } }
                             }
@@ -804,3 +807,14 @@ extension View {
     }
 }
 
+
+private extension View {
+    /// A city row's line under it in a trip's country card: the same line as every other card's rows (`RowSeparator`),
+    /// starting past the photo, in a colour that shows in dark mode too. None under the last city or above the first.
+    func cityRowLine(isLast: Bool) -> some View {
+        self.listRowSeparator(.hidden, edges: .top)
+            .listRowSeparator(isLast ? .hidden : .visible, edges: .bottom)
+            .listRowSeparatorTint(Roam.fill)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 48 + Theme.Spacing.m }
+    }
+}

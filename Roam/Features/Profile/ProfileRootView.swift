@@ -120,8 +120,8 @@ struct OwnProfileView: View {
 }
 
 /// Anyone's profile: a satellite globe of their places, with a swipe-up card over it. The card leads with who they are
-/// (photo, name, handle), then their homes, a card of rows (Friends, Passport, Trips, Lists, Sent to you; only the ones
-/// that are theirs to show), then their activity. Your own is the Profile tab.
+/// (photo, name, handle, with the edit icon or friendship button beside the name), then a card of rows (Friends, Passport,
+/// Trips, Lists, Sent to you; only the ones that are theirs to show), their homes, then their activity. Your own is the Profile tab.
 struct ProfileGlobeView: View {
     let userID: UUID
     var isTabRoot = false
@@ -147,8 +147,9 @@ struct ProfileGlobeView: View {
                          onRefresh: { await reload() }, floatsWhenPeeking: true,
                          floatingBottomMargin: RoamTabBar.margin, floatingSideMargin: RoamTabBar.sideMargin,
                          collapsesHeaderOnScroll: true, floatingHeight: RoamTabBar.height, peekOpacity: 0,
-                         // Tapping the header flips between halfway and fully up.
-                         headerTapToggles: detent != .peek,
+                         // Tapping the lowered bubble brings the card halfway. Higher up the header holds buttons (edit, the
+                         // friendship button), so a tap there is theirs and dragging moves the card.
+                         headerTapToggles: detent == .peek,
                          scrollToTopToken: isTabRoot ? router.scrollToTopRequests[.myPlaces] ?? 0 : 0) {
             globe
         } header: {
@@ -263,29 +264,65 @@ struct ProfileGlobeView: View {
 
     // MARK: Card
 
-    /// Who it is, there at every height: their picture, name and handle. Lowered to a bubble, just the picture and name.
+    /// Who it is, there at every height: their picture, name and handle, with the edit icon beside your own. Lowered to a
+    /// bubble, it's the picture and name centred under a small grab pill, so it's clear it swipes up.
     @ViewBuilder private var header: some View {
         let member = profile?.profile.value?.member
-        let peeking = detent == .peek
-        HStack(spacing: Theme.Spacing.m) {
-            if let member {
-                AvatarView(member: member, size: peeking ? 36 : 56)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(member.displayName).font(peeking ? .headline : .roamTitle()).foregroundStyle(peeking ? .white : Roam.ink)
-                        .lineLimit(1)
-                    if !peeking {
-                        Text("@\(member.handle)").font(.subheadline).foregroundStyle(Roam.inkMuted).lineLimit(1)
+        if detent == .peek {
+            VStack(spacing: 6) {
+                Capsule().fill(.white.opacity(0.45)).frame(width: 36, height: 5).accessibilityHidden(true)
+                HStack(spacing: Theme.Spacing.s) {
+                    if let member {
+                        AvatarView(member: member, size: 30)
+                        Text(member.displayName).font(.headline).foregroundStyle(.white).lineLimit(1)
                     }
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-            } else {
-                Circle().fill(Roam.fill).frame(width: peeking ? 36 : 56, height: peeking ? 36 : 56)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity)
+        } else {
+            HStack(spacing: Theme.Spacing.m) {
+                if let member {
+                    AvatarView(member: member, size: 56)
+                    // The handle tucked close under the name; the edit icon level with the name, not the pair.
+                    VStack(alignment: .leading, spacing: -4) {
+                        HStack(spacing: Theme.Spacing.s) {
+                            Text(member.displayName).font(.roamTitle()).foregroundStyle(Roam.ink).lineLimit(1)
+                                .accessibilityAddTraits(.isHeader)
+                            if isSelf {
+                                Button { router.push(.editProfile) } label: {
+                                    Image(systemName: "square.and.pencil").font(.title3).foregroundStyle(Roam.ink)
+                                        .frame(width: 36, height: 32).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Edit profile")
+                                .tapID("profile-edit")
+                            } else if let value = profile?.profile.value, let model = profile {
+                                // Their friendship button on the same line as their name.
+                                FollowButton(state: FollowButtonState(value.relationship.friendState, pending: model.followPending),
+                                             name: value.member.displayName) {
+                                    Task { if await model.toggleFollow() { changes.markFeedStale() } }
+                                }
+                                .fixedSize()
+                            }
+                        }
+                        HStack(spacing: Theme.Spacing.xs) {
+                            Text("@\(member.handle)").lineLimit(1)
+                            if profile?.profile.value?.relationship.isMuted == true {
+                                Text("·")
+                                Label("Muted", systemImage: "speaker.slash").labelStyle(.titleAndIcon)
+                                    .accessibilityIdentifier("profile-muted")
+                            }
+                        }
+                        .font(.subheadline).foregroundStyle(Roam.inkMuted)
+                    }
+                } else {
+                    Circle().fill(Roam.fill).frame(width: 56, height: 56)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, peeking ? Theme.Spacing.m : 0)
-        .frame(maxWidth: .infinity, minHeight: peeking ? RoamTabBar.height : nil, alignment: .leading)
     }
 
     @ViewBuilder private var content: some View {
@@ -298,24 +335,19 @@ struct ProfileGlobeView: View {
                                primaryTitle: "Try again", primaryAction: { Task { await reload() } })
             case .loaded(let value):
                 VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                        if !value.bio.isEmpty { Text(value.bio).font(.body).foregroundStyle(Roam.ink) }
-                        if value.relationship.isSelf {
-                            Button { router.push(.editProfile) } label: { PillLabel(title: "Edit profile", systemImage: "pencil") }
-                                .buttonStyle(PillButtonStyle())
-                                .tapID("profile-edit")
-                        } else {
-                            relationshipActions(value, model: profile)
-                        }
-                        if let error = profile.actionError {
-                            InlineRetryView(message: error, retryTitle: "Dismiss") { profile.actionError = nil }
+                    if !value.bio.isEmpty || profile.actionError != nil {
+                        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                            if !value.bio.isEmpty { Text(value.bio).font(.body).foregroundStyle(Roam.ink) }
+                            if let error = profile.actionError {
+                                InlineRetryView(message: error, retryTitle: "Dismiss") { profile.actionError = nil }
+                            }
                         }
                     }
+                    rows(value, model: profile)
                     if let places {
                         HomeCitiesCard(homes: places.homeCities, ownerID: isSelf ? nil : userID,
                                        onRemove: isSelf ? { city in Task { await places.setHome(city, present: false) } } : nil)
                     }
-                    rows(value, model: profile)
                     ProfileActivitySection(value: value, activity: profile.activity)
                 }
             }
@@ -324,42 +356,29 @@ struct ProfileGlobeView: View {
         }
     }
 
-    private func relationshipActions(_ value: PublicProfile, model: ProfileModel) -> some View {
-        let relationship = value.relationship
-        return HStack(spacing: Theme.Spacing.m) {
-            FollowButton(state: FollowButtonState(relationship.friendState, pending: model.followPending), name: value.member.displayName) {
-                Task { if await model.toggleFollow() { changes.markFeedStale() } }
-            }
-            if relationship.isMuted {
-                Label("Muted", systemImage: "speaker.slash").font(.footnote).foregroundStyle(Roam.inkMuted)
-                    .accessibilityIdentifier("profile-muted")
-            }
-        }
-    }
-
     /// Friends, Passport, then (your own) Trips, Lists and Sent to you; on someone else's, the lists they've shared with you.
     private func rows(_ value: PublicProfile, model: ProfileModel) -> some View {
         VStack(spacing: 0) {
-            SocialNavigationRow(title: "Friends", symbol: "person.2") {
+            SocialNavigationRow(title: "Friends", symbol: "person.2.fill", tint: Roam.ink) {
                 // Your own friends are on Add friends, under your requests; anyone else's are a plain list.
                 router.push(value.relationship.isSelf ? .findPeople : .followGraph(userID, .friends))
             }
             .accessibilityIdentifier("profile-friends")
             RowSeparator()
             // Anyone's passport opens; it only counts the logs you're allowed to see.
-            SocialNavigationRow(title: "Passport", symbol: "book.closed") {
+            SocialNavigationRow(title: "Passport", symbol: "book.closed.fill", tint: PlaceState.visited.markerColor) {
                 router.push(.passport(ownerID: userID, name: value.member.displayName))
             }
             .accessibilityIdentifier("profile-passport")
             if value.relationship.isSelf {
                 RowSeparator()
-                SocialNavigationRow(title: "Trips", symbol: "airplane") { router.push(.trips) }
+                SocialNavigationRow(title: "Trips", symbol: PlaceState.planned.markerSymbol, tint: PlaceState.planned.markerColor) { router.push(.trips) }
                     .accessibilityIdentifier("profile-trips")
                 RowSeparator()
-                SocialNavigationRow(title: "Lists", symbol: "list.bullet") { router.push(.lists) }
+                SocialNavigationRow(title: "Lists", symbol: "list.bullet", tint: PlaceState.wishlist.markerColor) { router.push(.lists) }
                     .accessibilityIdentifier("profile-lists")
                 RowSeparator()
-                SocialNavigationRow(title: "Sent to you", symbol: "paperplane") { router.push(.receivedShares) }
+                SocialNavigationRow(title: "Sent to you", symbol: "paperplane", tint: .indigo) { router.push(.receivedShares) }
                     .accessibilityIdentifier("open-received-shares")
             } else {
                 ForEach(model.sharedLists) { list in

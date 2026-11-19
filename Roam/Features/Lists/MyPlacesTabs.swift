@@ -123,7 +123,7 @@ struct TripsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+            VStack(alignment: .leading, spacing: 0) {
                 TripInvitationsCard()
                 switch trips {
                 case .idle, .loading: SkeletonList(rows: 3)
@@ -132,7 +132,7 @@ struct TripsView: View {
                     section("Upcoming") { UpcomingTripsCard(trips: value, details: details, onNewTrip: { creating = true }) }
                     let today = MyTimeline.today()
                     if value.contains(where: { $0.phase(today: today) == .past }) {
-                        section("Past") { PastTripsCard(trips: value, details: details) }
+                        section("Past") { PastTripsCard(trips: value, details: details) }.padding(.top, Theme.Spacing.xl)
                     }
                 }
             }

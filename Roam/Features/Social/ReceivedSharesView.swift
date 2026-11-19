@@ -8,6 +8,8 @@ struct SocialNavigationRow: View {
     /// A city someone sent: its photo, like a city card.
     var city: Destination? = nil
     var member: MemberSummary? = nil
+    /// The colour faint behind the symbol in that colour, like the round action buttons; otherwise the symbol on grey.
+    var tint: Color? = nil
     let action: () -> Void
 
     var body: some View {
@@ -20,6 +22,14 @@ struct SocialNavigationRow: View {
                                    coordinate: place.coordinate, symbol: place.iconName, size: 48)
                 } else if let city {
                     CityThumbnail(destination: city, size: 48)
+                } else if let tint {
+                    // Like the round action buttons: the colour faint behind, the symbol in the colour.
+                    Image(systemName: symbol)
+                        .font(.headline)
+                        .foregroundStyle(tint)
+                        .frame(width: 48, height: 48)
+                        .background(tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+                        .accessibilityHidden(true)
                 } else {
                     Image(systemName: symbol)
                         .font(.headline)
