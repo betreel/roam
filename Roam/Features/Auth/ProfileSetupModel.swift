@@ -41,6 +41,9 @@ final class ProfileSetupModel {
     var homeCities: [Destination] = []
     var suggestions: LoadPhase<[MemberRow]> = .idle
     var following: Set<UUID> = []
+    /// Requests already sent by an earlier try at finishing, so trying again doesn't send them twice. They stay in
+    /// `following`, so their rows keep showing "Requested" while setup closes.
+    private var requested: Set<UUID> = []
     /// Your answers to the preference questions (each optional).
     var taste = TasteProfile.empty
     var busy = false
@@ -234,9 +237,9 @@ final class ProfileSetupModel {
         error = nil
         defer { busy = false }
         do {
-            for id in following {
+            for id in following.subtracting(requested) {
                 _ = try await services.social.friendAction(userID: id, action: .request)
-                following.remove(id)
+                requested.insert(id)
             }
             let completed = try await services.profiles.setSetupCheckpoint(.complete)
             profile = completed
