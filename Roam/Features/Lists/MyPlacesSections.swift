@@ -1131,7 +1131,11 @@ struct DateRangeRow: View {
     }
 
     private func button(_ title: String, date: Binding<Date?>, from minimum: Date?) -> some View {
-        Button { picking = title } label: {
+        Button {
+            // The keyboard would squash the calendar (a trip's name field, say), so it goes away first.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            picking = title
+        } label: {
             Label(date.wrappedValue?.formatted(date: .abbreviated, time: .omitted) ?? title, systemImage: "calendar")
                 .font(.subheadline.weight(.semibold))
                 .imageScale(.small)
