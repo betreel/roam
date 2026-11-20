@@ -383,7 +383,7 @@ struct ProfileGlobeView: View {
             } else {
                 ForEach(model.sharedLists) { list in
                     RowSeparator()
-                    SocialNavigationRow(title: list.title, symbol: "list.bullet") { router.push(.list(list.id)) }
+                    SocialNavigationRow(title: list.title, symbol: "list.bullet", tint: PlaceState.wishlist.markerColor) { router.push(.list(list.id)) }
                 }
             }
         }

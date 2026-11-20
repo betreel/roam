@@ -89,8 +89,8 @@ Real Sign in with Apple (token exchange, reauthentication and revocation) needs 
   - Ranking uses comparisons, and the score is stored out of 10.
   - Cities can be logged too, with the places you went there.
   - Countries and states ask "Where in Norway?".
-- **Friends** are two-way friend requests. Friend profile pages are switched off for now (`MemberProfiles.available` in
-  `AppRouter.swift`), so names and avatars don't open anything.
+- **Friends** are two-way friend requests. Any name or picture opens that person's profile: their globe with a card of
+  who they are, their friends, passport and shared lists, homes and activity. Your own profile is the Profile tab.
 - **Scores** are hidden app-wide (`Score.isShown == false`), except friends' stars and your own on a place page, shown
   out of 5. Google's rating is shown separately as `★ 4.6 (1.2K)`.
 - **Photos:** your own photos come first. After that, a place uses Google, then a map with a pin. Cities, states and
@@ -98,8 +98,7 @@ Real Sign in with Apple (token exchange, reauthentication and revocation) needs 
 - **Set aside, not deleted:**
   - custom lists (backend only)
   - sending places (the Send button is greyed out)
-  - friend profile pages and the screens they open (their travel profile, passport, lists, "new this year" and your
-    shared wishlist): the code is all here, switched off by `MemberProfiles.available`
+  - a friend's travel profile, "new this year" and your shared wishlist: the code is all here, with nothing opening it
 - **Removed:** the Explore tab.
 
 ### Screens
@@ -135,7 +134,9 @@ Migrations from `20261101…` on in `supabase/migrations/` are each named for wh
 | Tab bar, routes | `Roam/App/MainTabView.swift`, `Roam/App/AppRouter.swift` |
 | Swipe-up card | `Roam/DesignSystem/GlobeSheetLayout.swift` |
 | Standard rows, date row | `Roam/Features/Lists/MyPlacesSections.swift` |
-| Photo cards, My Places tabs | `Roam/Features/Lists/MyPlacesTabs.swift` |
+| Photo cards, home and trip cards, Trips and Wishlist pages | `Roam/Features/Lists/MyPlacesTabs.swift` |
+| Profile tab and anyone's profile (globe and card) | `Roam/Features/Profile/ProfileRootView.swift` |
+| Passport | `Roam/Features/Lists/MyPlacesSections.swift` (`PassportView`) |
 | Photos, gallery, Wikipedia | `Roam/Places/PlaceBackground.swift` |
 | Discover / city / country | `Roam/Features/ForYou/` |
 | Suggestions: reason lines, order, taste lean | `Roam/Domain/Suggestions.swift` |

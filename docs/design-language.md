@@ -137,7 +137,7 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
   brings the row back as glass floating on the fade, never on a solid band.
 - **Glass over maps:** `floatingBubble(_:tint:)` gives Liquid Glass on iOS 26 and frosted material before it.
 - **Swipe-up cards:** `GlobeSheetLayout`, modelled on the Apple Maps sheet, is the only one: every card over a map
-  (My Places, city, place, country and state pages) uses it, so they all drag the same way. Never write another drag
+  (Profile, city, place, country and state pages) uses it, so they all drag the same way. Never write another drag
   for a card. The card follows the finger, then pops to the nearest of its three heights; its width, glass and dark
   bubble look blend as it moves. It has three heights:
   1. **Peek:** a floating bubble, most see-through.
@@ -152,11 +152,13 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
 
 ## Other shared pieces
 
-- **Feeling picker** (`FeelingSlider`): a grey track with a raised pill, like My Places' Saved/Been selector. The pill
+- **Feeling picker** (`FeelingSlider`): a grey track with a raised pill. The pill
   is red, white or green for Didn't like, Neutral or Liked it. New logs start at Neutral.
 - **Photo gallery** (`PlaceGallery`): swipeable pages with white dots in a dark capsule at the bottom. No counter and
   no arrows.
-- **Segmented selector** (My Places): one track with the chosen segment's pill sliding across in its state colour.
+- **Coloured row icons** (Profile's rows): `SocialNavigationRow(…, tint:)` puts the symbol in a colour on that colour at
+  0.15 opacity, the same colours as the round action buttons: Passport green, Trips blue, Lists yellow, Sent to you indigo
+  (as Send), Friends ink (as Home).
 - **Loading:** `SkeletonCards` where photo cards will appear, `SkeletonResults` (places or people) for search results, `SkeletonList` where other rows will. A placeholder has the shape of what replaces it. Errors use
   `InlineRetryView` with Try again.
 - **Reason lines:** a suggestion's card says why in a few words, built by `SuggestionReason` from the server's facts

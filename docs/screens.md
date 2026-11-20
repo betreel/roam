@@ -29,10 +29,10 @@ when you change a screen. `docs/design-language.md` covers how they look.
 
 - **Keyboard:** scrolling any page or list puts it away; on a log, tapping anywhere off the note does too.
 
-- **Tab bar:** Roam's own floating glass bar with Discover, Friends and My Places. Tapping a tab always goes back to its
-  home page, scrolled to the top. On screens with a full-screen map (city, place, My Places), the bar steps aside until
+- **Tab bar:** Roam's own floating glass bar with Discover, Friends and Profile. Tapping a tab always goes back to its
+  home page, scrolled to the top. On screens with a full-screen map (city, place, Profile), the bar steps aside until
   the card is fully up.
-- **Profile:** your profile picture in a glass circle at the top right of each tab opens your profile and settings.
+- **Profile:** your profile and Settings are on the Profile tab; there's no picture at the top of the other tabs.
 - **Bug button (beta):** a red circle with a bug is the right-most button at the top of every page. That covers the
   tab pages, everything pushed on them, welcome, sign-in and setup. It snaps the screen, then opens **Report a bug**
   (its title top left, level with the ×):
@@ -43,7 +43,7 @@ when you change a screen. `docs/design-language.md` covers how they look.
   - **Send**, at the bottom.
 
   Signed out, it's words only. The report is saved with the steps that led to it (see `docs/telemetry.md`).
-- **Swipe-up cards** (city, place, My Places) have three heights:
+- **Swipe-up cards** (city, place, Profile) have three heights:
   - **Peek:** a short bubble.
   - **Half.**
   - **Full**, which shows the tab bar.
@@ -53,8 +53,7 @@ when you change a screen. `docs/design-language.md` covers how they look.
 - **Back:** a back button at the top left of pushed pages. Opening a place or city from another map stays on the same
   map (see City page), so there's no slide.
 - **Search:** there are exactly three, and every search field is one of them (`RoamSearchField`).
-  1. **Worldwide places** (Discover, My Places, Log a place, onboarding, city pickers): your places (My Places only),
-     countries, states, cities, then everything Apple Maps knows, places near you first. No filters. A city picker keeps
+  1. **Worldwide places** (Discover, Log a place, onboarding, city pickers): countries, states, cities, then everything Apple Maps knows, places near you first. No filters. A city picker keeps
      only the cities; onboarding keeps only places.
   2. **A city or area** (city page, Add places when logging a city, "Where in Norway?"): only cities near it and places in
      or around it.
@@ -66,7 +65,7 @@ when you change a screen. `docs/design-language.md` covers how they look.
 
 ## Discover
 
-- **Top:** a search bar and your profile picture. Scrolling down swaps them for a dark fade with "Discover" centred;
+- **Top:** a search bar. Scrolling down swaps them for a dark fade with "Discover" centred;
   scrolling back up brings them back.
 - **Body:** "Places we think you'd enjoy", big city photo cards (grey placeholder cards while loading), ranked by Roam
   (see DECISIONS.md, "Suggestions").
@@ -100,36 +99,54 @@ when you change a screen. `docs/design-language.md` covers how they look.
 ## Add friends
 
 - A back button and a white "Search for friends" bar at the top.
-- Before you search: your friend requests, each with Accept. There's no separate requests page.
+- Before you search: your friend requests, each with Accept (there's no separate requests page), then **Friends**, everyone
+  you're friends with. Each name opens that person's profile. This is also where Friends on your own profile goes.
 - Search results show everyone by name or @handle, each with its own Add, Requested, Accept or Friends button, so
   nothing takes two taps. Tapping a name opens that person's profile.
 
-## Member profile
+## Profile
 
-- The header shows the avatar, name, handle, and friendship action. Settings opens your own profile.
-- Anyone's profile opens. Activity shows the logs you can see, and Passport (open for anyone) counts only logs whose
-  audience includes you; cities marked as been without a log show to friends only. Lists shared directly with you
-  appear too.
+The third tab (it was My Places). There's no profile picture at the top of the tabs any more: your profile is this tab.
+Anyone else's profile opens the same way from their name.
 
-## My Places
-
-A full-screen satellite globe that always shows every place's dot (been, then going, then saved), with a swipe-up card
+A full-screen satellite globe of the person's places (been, then going on your own, then saved), with a swipe-up card
 over it.
 
-- **Opens halfway.** At peek, the card is a "Search places" bubble. Tapping it raises the card and searches your places,
-  then cities, then Apple Maps.
-- **Selector:** Saved (left, opens first) and Been (right).
-  - **Saved:**
-    - Home cities (rows with a black house). Each opens its city page.
-    - Upcoming trips (rows with a blue plane), each opening its trip page, then a full-width "+ New trip" that opens the
-      New trip sheet.
-    - Trip invitations, Sent to you, and Lists each open a separate page.
-    - Countries and states you've saved, as photo cards (a two-across grid from ten). Each opens its country page.
-  - **Been:**
-    - Home cities.
-    - Countries you've been to, as photo cards. Each opens its country page.
-    - Past trips (rows with a green mark). Each opens its trip page.
-  - Both tabs include trips you own and trips you've joined. Past trips are in Been.
+- **Opens halfway.** Lowered all the way, the card is a bubble with their picture and name centred under a small grab pill;
+  tapping it raises the card.
+- **Top bar:** on your own, back to Discover and recentre on the left, and Settings (gear) on the right. On someone else's,
+  back and recentre, and More (Mute or Unmute, Block, Report) on the right.
+- **Header:** their picture, name and @handle. Beside your own name, the edit icon opens Edit profile; beside anyone
+  else's, their friendship button (Add, Requested, Accept, Friends). Muted shows after their handle.
+- **Bio**, when there is one.
+- **A card of rows**, each with its icon in the colour of the round buttons:
+  - **Friends:** on your own, Add friends (requests, then your friends); on someone else's, a plain list of their friends.
+  - **Passport:** opens their passport (see below). Anyone's opens; it counts only logs whose audience includes you.
+  - On your own: **Trips** (see below), **Lists** (your Wishlist first, then your lists) and **Sent to you**.
+  - On someone else's: any lists they've shared directly with you.
+- **Home cities** (rows with a black house), under the rows. Each opens its city page. Long-press one of your own to
+  remove it.
+- **Activity:** their logs that you can see, newest first, as on the Friends tab.
+
+## Passport
+
+- "17 countries · 27 cities", then one card per country, laid out like a trip to several countries: the country's photo on
+  top (opening its page), then the cities been to there as rows under it, homes first, each with how many places.
+- A city opens its city page; on someone else's passport, with their spots. Cities marked as been without a log show to
+  friends only.
+- On your own, **Add a city you've been to** at the bottom.
+
+## Trips
+
+- Your trip invitations first, when there are any, each with Accept and ×.
+- **Upcoming:** your trips ahead, soonest first (rows with a blue plane), then a full-width "+ New trip".
+- **Past:** trips you've been on, newest first (rows with a green mark).
+- Both include trips you own and trips you've joined. Each row opens its trip page.
+
+## Wishlist
+
+The first row on Lists. The countries you've saved places, cities, states or the whole of, as photo cards (a two-across
+grid from ten). Each opens its country page.
 
 ## City page
 
@@ -194,7 +211,7 @@ tapping another place or pin swaps the card to it.
   - **Log / Been:** Log opens the log sheet. Once you've been, the button shows Been, and tapping it offers only
     Delete, with one confirmation, which removes your visits and ranking.
   - **Save:** saves or unsaves the place. It's greyed out once you've been.
-  - **Send:** choose one or more friends and add an optional note (tap off it to put the keyboard away); each friend gets it. Friends can open it from Sent to you in My Places or
+  - **Send:** choose one or more friends and add an optional note (tap off it to put the keyboard away); each friend gets it. Friends can open it from Sent to you on their profile or
     from Discover. The place page shows who sent it and their note.
 - **Card:**
   - **Photos:** a swipeable gallery with dots, your own photos first. The Wikipedia blurb sits under it when there is
@@ -215,8 +232,8 @@ tapping another place or pin swaps the card to it.
 - **Header:**
   - The name with an edit icon, which opens a sheet to rename the trip.
   - Start → End date bubbles, edited right there.
-  - The owner can delete the trip and manage invitations from the People card. Invitees accept or decline in My Places
-    under Trip invitations. Accepted members can edit the itinerary and dates, log their own visits, and leave.
+  - The owner can delete the trip and manage invitations from the People card. Invitees accept or decline at the top of Trips
+    on their profile. Accepted members can edit the itinerary and dates, log their own visits, and leave.
 - **Places:**
   - **One country:** each city as a big photo card that opens the city.
   - **Several countries:** one card per country, with the country's photo on top (opens the country) and its cities as
@@ -228,7 +245,7 @@ tapping another place or pin swaps the card to it.
 
 ## Lists and Sent to you
 
-- **Lists** (My Places › Saved › Lists): your lists as standard rows (name, number of places), then lists friends sent
+- **Lists** (Profile › Lists): Wishlist first, then your lists as standard rows (name, number of places), then lists friends sent
   you, and a New list bubble that names it and opens it.
 - **A list:** its name big, with an edit pencil on your own (rename) and, at the top right, Send (indigo) then a red bin (delete). A list is private: only friends you send it to can
   open it. A friend's
