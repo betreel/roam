@@ -273,7 +273,7 @@ struct TripDetailView: View {
                 }
             }
             if value.summary.isOwn {
-                Button { inviting = true } label: { Label("Invite a friend", systemImage: "person.badge.plus") }
+                Button { inviting = true } label: { Label { Text("Invite a friend") } icon: { Image(systemName: "person.badge.plus").foregroundStyle(Roam.friends) } }
                     .frame(minHeight: Theme.minimumHitTarget)
                     .tapID("trip-invite")
             } else {
@@ -809,12 +809,12 @@ extension View {
 
 
 private extension View {
-    /// A city row's line under it in a trip's country card: the same line as every other card's rows (`RowSeparator`),
-    /// starting past the photo, in a colour that shows in dark mode too. None under the last city or above the first.
+    /// A city row's line under it in a trip's country card: the same standard line as every other card's rows
+    /// (`RowSeparator`), starting past the photo. None under the last city or above the first.
     func cityRowLine(isLast: Bool) -> some View {
         self.listRowSeparator(.hidden, edges: .top)
             .listRowSeparator(isLast ? .hidden : .visible, edges: .bottom)
-            .listRowSeparatorTint(Roam.fill)
+            .listRowSeparatorTint(Roam.separator)
             .alignmentGuide(.listRowSeparatorLeading) { _ in 48 + Theme.Spacing.m }
     }
 }

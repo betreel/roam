@@ -47,6 +47,7 @@ fills and selectors.
 | Saved / wishlist | yellow | `bookmark.fill` | `.wishlist` |
 | Home | black (`Roam.home`) | `house.fill` | `StatusMark(symbol:color:label:)` |
 | Plan with AI | pink | `sparkles` | `Color.pink` |
+| Friends | orange | `person.2.fill`, `person.badge.plus` | `Roam.friends` |
 
 Get colours from `PlaceState.markerColor` and symbols from `markerSymbol`. Never hard-code them.
 
@@ -150,6 +151,9 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
 - **Confirmations:** one confirmation only, raised from the button that triggered it, with "Delete" as the destructive
   choice.
 
+- **Row dividers:** `RowSeparator`, the standard iOS line: a one-pixel hairline in `Roam.separator` (Apple's separator
+  colour), starting past the row's photo. The same on solid cards and see-through swipe-up cards.
+
 ## Other shared pieces
 
 - **Feeling picker** (`FeelingSlider`): a grey track with a raised pill. The pill
@@ -158,7 +162,7 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
   no arrows.
 - **Coloured row icons** (Profile's rows): `SocialNavigationRow(…, tint:)` puts the symbol in a colour on that colour at
   0.15 opacity, the same colours as the round action buttons: Passport green, Trips blue, Lists yellow, Sent to you indigo
-  (as Send), Friends ink (as Home).
+  (as Send), Friends orange (`Roam.friends`).
 - **Loading:** `SkeletonCards` where photo cards will appear, `SkeletonResults` (places or people) for search results, `SkeletonList` where other rows will. A placeholder has the shape of what replaces it. Errors use
   `InlineRetryView` with Try again.
 - **Reason lines:** a suggestion's card says why in a few words, built by `SuggestionReason` from the server's facts

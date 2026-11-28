@@ -159,7 +159,7 @@ struct FollowListView: View {
         .toolbar {
             if isOwn && !requestsOnly {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { router.showFindPeople() } label: { Image(systemName: "person.badge.plus") }
+                    Button { router.showFindPeople() } label: { Image(systemName: "person.badge.plus").foregroundStyle(Roam.friends) }
                         .accessibilityLabel("Find people")
                         .tapID("find-people")
                 }

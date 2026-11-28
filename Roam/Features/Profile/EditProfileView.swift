@@ -159,6 +159,7 @@ struct EditProfileView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: EditProfileModel?
     @State private var photoItem: PhotosPickerItem?
+    @State private var choosingPhoto = false
     @State private var showsHomePicker = false
     @State private var homes: [Destination] = []
     @State private var confirmingDiscard = false
@@ -183,6 +184,12 @@ struct EditProfileView: View {
                     if model?.hasChanges == true { confirmingDiscard = true } else { dismiss() }
                 }
                 .tapID("edit-profile-cancel")
+                // Attached to Cancel, so the question pops up from it rather than mid-screen.
+                .confirmationDialog("Discard your changes?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+                    Button("Discard changes", role: .destructive) { model?.discard(); dismiss() }
+                        .tapID("edit-profile-confirm-discard")
+                    Button("Keep editing", role: .cancel) {}
+                }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button {
@@ -195,10 +202,7 @@ struct EditProfileView: View {
             }
         }
         .sheet(isPresented: $showsHomePicker) { DestinationPickerSheet(purpose: .homeCity) }
-        .confirmationDialog("Discard your changes?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
-            Button("Discard changes", role: .destructive) { model?.discard(); dismiss() }
-            Button("Keep editing", role: .cancel) {}
-        }
+        .photosPicker(isPresented: $choosingPhoto, selection: $photoItem, matching: .images)
         .onChange(of: destinations.pickedHomeCity) { _, picked in
             guard let picked else { return }
             destinations.pickedHomeCity = nil
@@ -243,30 +247,38 @@ struct EditProfileView: View {
                     Text(error).foregroundStyle(Theme.disliked).accessibilityIdentifier("edit-profile-error")
                 }
             }
+            // Your picture big and centred, "Edit" under it; tapping either opens Choose photo and Remove photo. (Two
+            // buttons side by side in a form row both fire on one tap, which is how Change photo used to remove it.)
             Section {
-                HStack(spacing: Theme.Spacing.l) {
-                    ZStack {
-                        AvatarView(member: MemberSummary(id: model.userID, handle: model.draft.handle, displayName: model.draft.displayName,
-                                                         avatarPath: model.draft.avatarPath), size: 72)
-                        if model.avatarBusy { ProgressView() }
+                Menu {
+                    Button { choosingPhoto = true } label: {
+                        Label(model.draft.avatarPath == nil ? "Add photo" : "Choose photo", systemImage: "photo.on.rectangle")
                     }
-                    VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                        PhotosPicker(selection: $photoItem, matching: .images) {
-                            Text(model.draft.avatarPath == nil ? "Add photo" : "Change photo")
-                        }
-                        .disabled(model.avatarBusy)
-                        .accessibilityIdentifier("edit-profile-photo")
-                        if model.draft.avatarPath != nil {
-                            Button { model.removeAvatar() } label: { Text("Remove photo").foregroundStyle(Theme.disliked) }
-                                .disabled(model.avatarBusy)
-                                .tapID("edit-profile-remove-photo")
-                        }
+                    .tapID("edit-profile-photo")
+                    if model.draft.avatarPath != nil {
+                        Button(role: .destructive) { model.removeAvatar() } label: { Label("Remove photo", systemImage: "trash") }
+                            .tapID("edit-profile-remove-photo")
                     }
+                } label: {
+                    VStack(spacing: Theme.Spacing.s) {
+                        ZStack {
+                            AvatarView(member: MemberSummary(id: model.userID, handle: model.draft.handle, displayName: model.draft.displayName,
+                                                             avatarPath: model.draft.avatarPath), size: 96)
+                            if model.avatarBusy { ProgressView() }
+                        }
+                        Text(model.draft.avatarPath == nil ? "Add photo" : "Edit").font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
                 }
+                .disabled(model.avatarBusy)
+                .accessibilityLabel("Profile photo")
+                .accessibilityIdentifier("edit-profile-photo-menu")
                 if let avatarError = model.avatarError {
-                    Text(avatarError).font(.footnote).foregroundStyle(Theme.disliked)
+                    Text(avatarError).font(.footnote).foregroundStyle(Theme.disliked).frame(maxWidth: .infinity)
                 }
             }
+            .listRowBackground(Color.clear)
             Section {
                 TextField("Name", text: $model.draft.displayName)
                     .textContentType(.name)

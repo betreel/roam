@@ -23,7 +23,7 @@ struct FeedRootView: View {
             // Just Add friends for now; notifications come back later.
             Button {
                 router.showFindPeople()
-            } label: { barGlyph("person.badge.plus") }
+            } label: { barGlyph("person.badge.plus", color: Roam.friends) }
             .buttonStyle(.plain)
             .accessibilityLabel("Friends and requests")
             .tapID("open-friends")
@@ -49,10 +49,10 @@ struct FeedRootView: View {
         .tapID("log-place")
     }
 
-    private func barGlyph(_ symbol: String) -> some View {
+    private func barGlyph(_ symbol: String, color: Color = Roam.ink) -> some View {
         Image(systemName: symbol)
             .font(.system(size: 18, weight: .regular))
-            .foregroundStyle(Roam.ink)
+            .foregroundStyle(color)
             .frame(width: Self.barHeight, height: Self.barHeight)
     }
 

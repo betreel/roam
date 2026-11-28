@@ -269,17 +269,24 @@ struct ProfileGlobeView: View {
     @ViewBuilder private var header: some View {
         let member = profile?.profile.value?.member
         if detent == .peek {
-            VStack(spacing: 6) {
-                Capsule().fill(.white.opacity(0.45)).frame(width: 36, height: 5).accessibilityHidden(true)
+            // Like a row: the picture at the left edge (as far in as it is from the top and bottom), the name beside it,
+            // and the grab pill centred along the top edge.
+            ZStack {
                 HStack(spacing: Theme.Spacing.s) {
                     if let member {
-                        AvatarView(member: member, size: 30)
+                        AvatarView(member: member, size: 38)
                         Text(member.displayName).font(.headline).foregroundStyle(.white).lineLimit(1)
                     }
+                    Spacer(minLength: 0)
                 }
+                .padding(.leading, (RoamTabBar.height - 38) / 2 - 20)
                 .accessibilityElement(children: .combine)
+                Capsule().fill(.white.opacity(0.45)).frame(width: 36, height: 4)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 5)
+                    .accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             HStack(spacing: Theme.Spacing.m) {
                 if let member {
@@ -359,7 +366,7 @@ struct ProfileGlobeView: View {
     /// Friends, Passport, then (your own) Trips, Lists and Sent to you; on someone else's, the lists they've shared with you.
     private func rows(_ value: PublicProfile, model: ProfileModel) -> some View {
         VStack(spacing: 0) {
-            SocialNavigationRow(title: "Friends", symbol: "person.2.fill", tint: Roam.ink) {
+            SocialNavigationRow(title: "Friends", symbol: "person.2.fill", tint: Roam.friends) {
                 // Your own friends are on Add friends, under your requests; anyone else's are a plain list.
                 router.push(value.relationship.isSelf ? .findPeople : .followGraph(userID, .friends))
             }
