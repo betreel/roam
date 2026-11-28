@@ -8,6 +8,8 @@ struct SocialNavigationRow: View {
     /// A city someone sent: its photo, like a city card.
     var city: Destination? = nil
     var member: MemberSummary? = nil
+    /// A list: pictured by its first place's photo.
+    var listID: UUID? = nil
     /// The colour faint behind the symbol in that colour, like the round action buttons; otherwise the symbol on grey.
     var tint: Color? = nil
     let action: () -> Void
@@ -22,6 +24,8 @@ struct SocialNavigationRow: View {
                                    coordinate: place.coordinate, symbol: place.iconName, size: 48)
                 } else if let city {
                     CityThumbnail(destination: city, size: 48)
+                } else if let listID {
+                    ListCover(listID: listID)
                 } else if let tint {
                     // Like the round action buttons: the colour faint behind, the symbol in the colour.
                     Image(systemName: symbol)
@@ -63,7 +67,7 @@ struct ReceivedShareRow: View {
         let sender = "From \(share.sender.displayName)"
         let context = share.message.isEmpty ? sender : "\(sender) · \(share.message)"
         SocialNavigationRow(title: share.title, symbol: share.list != nil ? "list.bullet" : share.city != nil ? "building.2" : "airplane",
-                            subtitle: context, place: share.experience, city: share.city) {
+                            subtitle: context, place: share.experience, city: share.city, listID: share.list?.id) {
             if let place = share.experience { router.push(.experience(place.id)) }
             else if let city = share.city { router.push(.city(city)) }
             else if let list = share.list { router.push(.list(list.id)) }
@@ -131,5 +135,71 @@ struct CityThumbnail: View {
                 photo = await AreaPhotos.city(services, name: destination.name, region: destination.region,
                                               country: destination.countryName, coordinate: destination.coordinate)
             }
+    }
+}
+
+/// A list's picture, picked automatically: the photo of the first place in it that has one (the list icon until then, or
+/// when none do). Remembered while the app is open, so rows don't reload it.
+struct ListCover: View {
+    let listID: UUID
+    var size: CGFloat = 48
+
+    @Environment(AppServices.self) private var services
+    @MainActor private static var covers: [UUID: ExperienceSummary?] = [:]
+    @State private var cover: ExperienceSummary?
+
+    var body: some View {
+        Group {
+            if let cover {
+                PlaceThumbnail(id: cover.id.uuidString, url: cover.photoURL, coordinate: cover.coordinate, symbol: cover.iconName, size: size)
+            } else {
+                Image(systemName: "list.bullet")
+                    .font(.headline)
+                    .foregroundStyle(Roam.ink)
+                    .frame(width: size, height: size)
+                    .background(Roam.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+        }
+        .accessibilityHidden(true)
+        .task(id: listID) {
+            if let known = Self.covers[listID] { cover = known; return }
+            guard let detail = try? await services.plans.list(id: listID) else { return }
+            let items = detail.items.map(\.experience)
+            let found = items.first { $0.photoURL != nil } ?? items.first
+            Self.covers[listID] = found
+            cover = found
+        }
+    }
+
+    /// Forget a list's picture after its places change, so it's picked again.
+    @MainActor static func forget(_ listID: UUID) { covers[listID] = nil }
+}
+
+/// Your wishlist's picture: the photo of a place you've saved.
+struct WishlistCover: View {
+    var size: CGFloat = 48
+
+    @Environment(AppServices.self) private var services
+    @Environment(SessionStore.self) private var session
+    @State private var cover: ExperienceSummary?
+
+    var body: some View {
+        Group {
+            if let cover {
+                PlaceThumbnail(id: cover.id.uuidString, url: cover.photoURL, coordinate: cover.coordinate, symbol: cover.iconName, size: size)
+            } else {
+                Image(systemName: "bookmark.fill")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(width: size, height: size)
+                    .background(PlaceState.wishlist.markerColor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+        }
+        .accessibilityHidden(true)
+        .task {
+            guard let me = session.userID, let saved = try? await services.lists.want(ownerID: me) else { return }
+            let places = saved.map(\.experience)
+            cover = places.first { $0.photoURL != nil } ?? places.first
+        }
     }
 }

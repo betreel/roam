@@ -112,7 +112,7 @@ Anyone else's profile opens the same way from their name.
 A full-screen satellite globe of the person's places (been, then going on your own, then saved), with a swipe-up card
 over it.
 
-- **Opens halfway.** Lowered all the way, the card is a bubble: their picture at the left, "Your profile" (or their name)
+- **Opens halfway.** Lowered all the way, the card is a bubble with a profile icon and "Your profile" (or their name)
   centred, and a small grab pill along the top; tapping it raises the card.
 - **Top bar:** on your own, back to Discover and recentre on the left, and Settings (gear) on the right. On someone else's,
   back and recentre, and More (Mute or Unmute, Block, Report) on the right.
@@ -245,7 +245,7 @@ tapping another place or pin swaps the card to it.
 
 ## Lists and Sent to you
 
-- **Lists** (Profile › Lists): Wishlist first, then your lists as standard rows (name, number of places), then lists friends sent
+- **Lists** (Profile › Lists): Wishlist first, then your lists as standard rows (a picture, name, number of places); a list's picture is picked automatically from the first place in it with a photo, then lists friends sent
   you, and a New list bubble that names it and opens it.
 - **A list:** its name big, with an edit pencil on your own (rename) and, at the top right, Send (indigo) then a red bin (delete). A list is private: only friends you send it to can
   open it. A friend's

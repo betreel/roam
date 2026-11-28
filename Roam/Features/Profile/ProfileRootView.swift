@@ -269,18 +269,14 @@ struct ProfileGlobeView: View {
     @ViewBuilder private var header: some View {
         let member = profile?.profile.value?.member
         if detent == .peek {
-            // The picture at the left edge (as far in as it is from the top and bottom), the words centred across the
-            // bubble, and the grab pill centred along the top edge.
+            // The profile icon and the words side by side, centred ("Your profile", or their name), with the grab pill
+            // along the top edge.
             ZStack {
                 if let member {
-                    HStack {
-                        AvatarView(member: member, size: 38)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.leading, (RoamTabBar.height - 38) / 2 - 20)
-                    // Your own says "Your profile"; anyone else's, their name.
-                    Text(isSelf ? "Your profile" : member.displayName).font(.headline).foregroundStyle(.white).lineLimit(1)
-                        .padding(.horizontal, 44)
+                    Label(isSelf ? "Your profile" : member.displayName, systemImage: "person.crop.circle")
+                        .labelStyle(.titleAndIcon)
+                        .font(.headline).foregroundStyle(.white).lineLimit(1)
+                        .padding(.horizontal, Theme.Spacing.l)
                 }
                 Capsule().fill(.white.opacity(0.45)).frame(width: 36, height: 4)
                     .frame(maxHeight: .infinity, alignment: .top)
@@ -299,7 +295,7 @@ struct ProfileGlobeView: View {
                                 .accessibilityAddTraits(.isHeader)
                             if isSelf {
                                 Button { router.push(.editProfile) } label: {
-                                    Image(systemName: "square.and.pencil").font(.title3.weight(.bold)).foregroundStyle(Roam.ink)
+                                    Image(systemName: "square.and.pencil").font(.title3.weight(.semibold)).foregroundStyle(Roam.ink)
                                         .frame(width: 36, height: 32).contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
@@ -380,7 +376,7 @@ struct ProfileGlobeView: View {
             } else {
                 ForEach(model.sharedLists) { list in
                     RowSeparator()
-                    SocialNavigationRow(title: list.title, symbol: "list.bullet", tint: PlaceState.wishlist.markerColor) { router.push(.list(list.id)) }
+                    SocialNavigationRow(title: list.title, symbol: "list.bullet", listID: list.id) { router.push(.list(list.id)) }
                 }
             }
             RowSeparator()

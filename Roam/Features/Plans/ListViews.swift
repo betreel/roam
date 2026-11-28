@@ -65,12 +65,11 @@ struct PlaceListsView: View {
     private var wishlistRow: some View {
         Button { router.push(.wishlist) } label: {
             HStack(spacing: Theme.Spacing.m) {
-                Image(systemName: "bookmark.fill")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .frame(width: 48, height: 48)
-                    .background(PlaceState.wishlist.markerColor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .accessibilityHidden(true)
+                // Your wishlist, pictured by a place you've saved, with the yellow saved mark.
+                ZStack(alignment: .bottomTrailing) {
+                    WishlistCover()
+                    StatusMark(state: .wishlist).scaleEffect(0.75).offset(x: 6, y: 6)
+                }
                 VStack(alignment: .leading, spacing: -2) {
                     Text("Wishlist").font(.headline)
                     Text("Places, cities and countries you've saved").font(.footnote).foregroundStyle(Roam.inkMuted).lineLimit(1)
@@ -134,12 +133,7 @@ private struct ListRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Theme.Spacing.m) {
-                Image(systemName: "list.bullet")
-                    .font(.headline)
-                    .foregroundStyle(Roam.ink)
-                    .frame(width: 48, height: 48)
-                    .background(Roam.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .accessibilityHidden(true)
+                ListCover(listID: list.id)
                 VStack(alignment: .leading, spacing: -2) {
                     Text(list.title).font(.headline).lineLimit(1).truncationMode(.tail)
                     Text(subtitle).font(.footnote).foregroundStyle(Roam.inkMuted).lineLimit(1)
@@ -342,6 +336,7 @@ struct PlaceListDetailView: View {
     private func remove(_ item: PlaceListItem) async {
         do {
             try await services.plans.setListItem(listID: listID, experienceID: item.id, note: item.note, present: false)
+            ListCover.forget(listID)
             await load()
         } catch { actionError = error.roamMessage }
     }
@@ -407,6 +402,7 @@ struct AddPlacesToListSheet: View {
             }
             let adding = !inList.contains(place.id)
             try await services.plans.setListItem(listID: listID, experienceID: place.id, note: "", present: adding)
+            ListCover.forget(listID)
             if adding { inList.insert(place.id) } else { inList.remove(place.id) }
             error = nil
         } catch { self.error = error.roamMessage }
@@ -488,6 +484,7 @@ struct AddToListSheet: View {
     private func add(to listID: UUID) async {
         do {
             try await services.plans.setListItem(listID: listID, experienceID: experienceID, note: note, present: true)
+            ListCover.forget(listID)
             dismiss()
         } catch { self.error = error.roamMessage }
     }
