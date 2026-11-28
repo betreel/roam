@@ -269,19 +269,19 @@ struct ProfileGlobeView: View {
     @ViewBuilder private var header: some View {
         let member = profile?.profile.value?.member
         if detent == .peek {
-            // Like a row: the picture at the left edge (as far in as it is from the top and bottom), the name beside it,
-            // and the grab pill centred along the top edge.
+            // The picture at the left edge (as far in as it is from the top and bottom), the words centred across the
+            // bubble, and the grab pill centred along the top edge.
             ZStack {
-                HStack(spacing: Theme.Spacing.s) {
-                    if let member {
+                if let member {
+                    HStack {
                         AvatarView(member: member, size: 38)
-                        // Your own says "Your profile"; anyone else's, their name.
-                        Text(isSelf ? "Your profile" : member.displayName).font(.headline).foregroundStyle(.white).lineLimit(1)
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
+                    .padding(.leading, (RoamTabBar.height - 38) / 2 - 20)
+                    // Your own says "Your profile"; anyone else's, their name.
+                    Text(isSelf ? "Your profile" : member.displayName).font(.headline).foregroundStyle(.white).lineLimit(1)
+                        .padding(.horizontal, 44)
                 }
-                .padding(.leading, (RoamTabBar.height - 38) / 2 - 20)
-                .accessibilityElement(children: .combine)
                 Capsule().fill(.white.opacity(0.45)).frame(width: 36, height: 4)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .padding(.top, 5)

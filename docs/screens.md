@@ -112,8 +112,8 @@ Anyone else's profile opens the same way from their name.
 A full-screen satellite globe of the person's places (been, then going on your own, then saved), with a swipe-up card
 over it.
 
-- **Opens halfway.** Lowered all the way, the card is a bubble with their picture and name centred under a small grab pill;
-  tapping it raises the card.
+- **Opens halfway.** Lowered all the way, the card is a bubble: their picture at the left, "Your profile" (or their name)
+  centred, and a small grab pill along the top; tapping it raises the card.
 - **Top bar:** on your own, back to Discover and recentre on the left, and Settings (gear) on the right. On someone else's,
   back and recentre, and More (Mute or Unmute, Block, Report) on the right.
 - **Header:** their picture, name and @handle. Beside your own name, the edit icon opens Edit profile; beside anyone
