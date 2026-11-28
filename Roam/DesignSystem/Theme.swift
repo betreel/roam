@@ -178,7 +178,9 @@ private struct RoamCardSurface: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
-                .fill(onGlass ? Color.gray.opacity(0.14) : Theme.raisedCard))
+                // On a see-through swipe-up card, nearly solid (white, or the dark card colour) so rows stay readable
+                // over the map behind.
+                .fill(onGlass ? Theme.raisedCard.opacity(0.85) : Theme.raisedCard))
             // Set apart from the grey background the way Apple does: no border, just a soft shadow all round.
             .shadow(color: .black.opacity(onGlass ? 0 : 0.07), radius: 10, y: 2)
             .animation(.easeInOut(duration: 0.25), value: onGlass)

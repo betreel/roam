@@ -142,7 +142,7 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
   for a card. The card follows the finger, then pops to the nearest of its three heights; its width, glass and dark
   bubble look blend as it moves. It has three heights:
   1. **Peek:** a floating bubble, most see-through.
-  2. **Half:** narrow margins, see-through grey inner cards.
+  2. **Half:** narrow margins, nearly solid inner cards (white, or dark in dark mode) so rows read over the map.
   3. **Full:** solid and edge to edge, white inner cards, and the tab bar shows.
 
   The header stays fixed; scrolling replaces it with a dark fade showing just the name.

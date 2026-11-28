@@ -275,7 +275,8 @@ struct ProfileGlobeView: View {
                 HStack(spacing: Theme.Spacing.s) {
                     if let member {
                         AvatarView(member: member, size: 38)
-                        Text(member.displayName).font(.headline).foregroundStyle(.white).lineLimit(1)
+                        // Your own says "Your profile"; anyone else's, their name.
+                        Text(isSelf ? "Your profile" : member.displayName).font(.headline).foregroundStyle(.white).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }

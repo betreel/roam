@@ -16,7 +16,7 @@ enum GlobeSheetDetent: CaseIterable {
 }
 
 /// A globe filling the screen behind a card that drags between peeking, half and full. Tapping the card's
-/// header swaps between half and full; while it peeks only the header shows. Used by My Places.
+/// header swaps between half and full; while it peeks only the header shows. Every card over a map uses it.
 struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
     @Binding var detent: GlobeSheetDetent
     var peekHeight: CGFloat = 112
@@ -54,6 +54,55 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
     @ViewBuilder var header: () -> Header
     @ViewBuilder var content: () -> Content
 
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            // The card floats with a margin all round, so the map fills the whole screen behind it. The drag lives in the
+            // card, so moving it doesn't rebuild the map (a MapKit update and all its pins, every frame).
+            globe().ignoresSafeArea()
+            GlobeSheetCard(detent: $detent, peekHeight: peekHeight, bottomOverlap: bottomOverlap, headerLabel: headerLabel, headerIdentifier: headerIdentifier, onRefresh: onRefresh, floatsWhenPeeking: floatsWhenPeeking, floatingBottomMargin: floatingBottomMargin, floatingSideMargin: floatingSideMargin, mapAccessory: mapAccessory, mapTrailingAccessory: mapTrailingAccessory, collapsesHeaderOnScroll: collapsesHeaderOnScroll, floatingHeight: floatingHeight, peekOpacity: peekOpacity, headerTapToggles: headerTapToggles, cardHidden: cardHidden, seeThrough: seeThrough, scrollToTopToken: scrollToTopToken, header: header, content: content)
+        }
+        .background(Color.black.opacity(seeThrough ? 0 : 1).ignoresSafeArea())
+        .ignoresSafeArea(edges: .bottom)
+    }
+}
+
+/// The card itself, kept apart from the globe so a drag (which changes the card every frame) never redraws the map.
+private struct GlobeSheetCard<Header: View, Content: View>: View {
+    @Binding var detent: GlobeSheetDetent
+    var peekHeight: CGFloat = 112
+    /// How much the floating tab bar covers the bottom of the screen, home indicator included (about 86 points
+    /// on iOS 26, measured on the iPhone 17 simulator); 0 where the tab bar is hidden. The card always runs down
+    /// behind the tab bar to the bottom of the screen; it never stops short above it.
+    var bottomOverlap: CGFloat = 86
+    var headerLabel: String
+    var headerIdentifier: String
+    var onRefresh: () async -> Void = {}
+    /// Minimised, the card becomes a floating bubble over the map instead of a strip along the bottom.
+    var floatsWhenPeeking = false
+    /// How far the minimised bubble floats above the bottom of the screen.
+    var floatingBottomMargin: CGFloat = Theme.Spacing.xl + Theme.Spacing.s
+    var floatingSideMargin: CGFloat = Theme.Spacing.l
+    /// A control that sits on the map just above the card, at the left; hidden once the card fills the screen.
+    var mapAccessory: AnyView? = nil
+    /// The same, at the right.
+    var mapTrailingAccessory: AnyView? = nil
+    /// Scrolled, the header gives way to a dark fade with just the name (used for a place's card).
+    var collapsesHeaderOnScroll = false
+    /// Minimised, a fixed bubble height (the tab bar's, on My Places) with the row centred in it.
+    var floatingHeight: CGFloat? = nil
+    /// How opaque the minimised bubble's glass is (raise it over a dark map, like the globe).
+    var peekOpacity: Double = 0.35
+    /// Tapping the header raises or lowers the card; off when the header holds a search field.
+    var headerTapToggles = true
+    /// Pushes the card below the screen (for bringing it up from the bottom as the screen appears).
+    var cardHidden = false
+    /// Sits over a map that belongs to the screen underneath (a place's card over its city's map): no backdrop of its own.
+    var seeThrough = false
+    /// Changing it scrolls the card's content back to the top (its tab's button tapped).
+    var scrollToTopToken = 0
+    @ViewBuilder var header: () -> Header
+    @ViewBuilder var content: () -> Content
+
     /// How far the finger has moved the card. The system puts it back to 0 whenever a drag ends or is interrupted (so the
     /// card can never get stuck mid-drag), with the same spring that moves the card to its new height, so letting go
     /// never jumps.
@@ -82,8 +131,6 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
             let height = min(max(min(detent.height(in: available, peek: peekHeight), top) - dragOffset, peekHeight), top)
             let floating = isFloating
             ZStack(alignment: .bottom) {
-                // The card floats with a margin all round, so the map fills the whole screen behind it.
-                globe().ignoresSafeArea()
                 VStack(alignment: .leading, spacing: Theme.Spacing.s) {
                     if detent != .full, mapAccessory != nil || mapTrailingAccessory != nil {
                         HStack {
@@ -103,7 +150,6 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
             .frame(width: proxy.size.width, height: available, alignment: .bottom)
             .onChange(of: available, initial: true) { _, height in screenHeight = height }
         }
-        .background(Color.black.opacity(seeThrough ? 0 : 1).ignoresSafeArea())
         // With no tab bar below, the card runs down to the bottom of the screen.
         .ignoresSafeArea(edges: .bottom)
     }
