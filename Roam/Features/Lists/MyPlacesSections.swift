@@ -156,15 +156,14 @@ struct PlaceRow: View {
     }
 }
 
-/// The line between rows in a card, starting after the row's photo: the standard iOS separator, a one-pixel hairline in the
-/// system separator colour, the same on solid cards and on a see-through swipe-up card, in light and dark mode.
+/// The line between rows in a card, starting after the row's photo: Apple's separator colour, a full point tall (a
+/// one-pixel hairline flickers in and out as a list scrolls between pixels), the same on every card in light and dark mode.
 struct RowSeparator: View {
     /// Where the line starts: past a place row's photo by default; a trip row's is a little bigger.
     var inset: CGFloat = 48 + Theme.Spacing.m
-    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        Rectangle().fill(Roam.separator).frame(height: 1 / displayScale).padding(.leading, inset)
+        Rectangle().fill(Roam.separator).frame(height: 1).padding(.leading, inset)
             .accessibilityHidden(true)
     }
 }

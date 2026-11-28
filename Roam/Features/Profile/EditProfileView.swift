@@ -247,38 +247,38 @@ struct EditProfileView: View {
                     Text(error).foregroundStyle(Theme.disliked).accessibilityIdentifier("edit-profile-error")
                 }
             }
-            // Your picture big and centred, "Edit" under it; tapping either opens Choose photo and Remove photo. (Two
-            // buttons side by side in a form row both fire on one tap, which is how Change photo used to remove it.)
+            // Your picture on the left with two small buttons beside it: Change (opens Photos) and a red Remove. They're
+            // borderless buttons, so each takes only its own taps (plain buttons in one form row all fire together, which
+            // is how Change photo used to remove it).
             Section {
-                Menu {
-                    Button { choosingPhoto = true } label: {
-                        Label(model.draft.avatarPath == nil ? "Add photo" : "Choose photo", systemImage: "photo.on.rectangle")
+                HStack(spacing: Theme.Spacing.l) {
+                    ZStack {
+                        AvatarView(member: MemberSummary(id: model.userID, handle: model.draft.handle, displayName: model.draft.displayName,
+                                                         avatarPath: model.draft.avatarPath), size: 64)
+                        if model.avatarBusy { ProgressView() }
                     }
-                    .tapID("edit-profile-photo")
-                    if model.draft.avatarPath != nil {
-                        Button(role: .destructive) { model.removeAvatar() } label: { Label("Remove photo", systemImage: "trash") }
-                            .tapID("edit-profile-remove-photo")
-                    }
-                } label: {
-                    VStack(spacing: Theme.Spacing.s) {
-                        ZStack {
-                            AvatarView(member: MemberSummary(id: model.userID, handle: model.draft.handle, displayName: model.draft.displayName,
-                                                             avatarPath: model.draft.avatarPath), size: 96)
-                            if model.avatarBusy { ProgressView() }
+                    HStack(spacing: Theme.Spacing.s) {
+                        Button { choosingPhoto = true } label: {
+                            Label(model.draft.avatarPath == nil ? "Add photo" : "Change", systemImage: "photo")
                         }
-                        Text(model.draft.avatarPath == nil ? "Add photo" : "Edit").font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink)
+                        .buttonStyle(PillButtonStyle())
+                        .tapID("edit-profile-photo")
+                        if model.draft.avatarPath != nil {
+                            Button(role: .destructive) { model.removeAvatar() } label: {
+                                Label("Remove", systemImage: "trash")
+                            }
+                            .buttonStyle(PillButtonStyle(tint: Roam.signal))
+                            .tapID("edit-profile-remove-photo")
+                        }
                     }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
+                    .labelStyle(.titleAndIcon)
+                    .disabled(model.avatarBusy)
+                    Spacer(minLength: 0)
                 }
-                .disabled(model.avatarBusy)
-                .accessibilityLabel("Profile photo")
-                .accessibilityIdentifier("edit-profile-photo-menu")
                 if let avatarError = model.avatarError {
-                    Text(avatarError).font(.footnote).foregroundStyle(Theme.disliked).frame(maxWidth: .infinity)
+                    Text(avatarError).font(.footnote).foregroundStyle(Theme.disliked)
                 }
             }
-            .listRowBackground(Color.clear)
             Section {
                 TextField("Name", text: $model.draft.displayName)
                     .textContentType(.name)

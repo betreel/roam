@@ -151,8 +151,8 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
 - **Confirmations:** one confirmation only, raised from the button that triggered it, with "Delete" as the destructive
   choice.
 
-- **Row dividers:** `RowSeparator`, the standard iOS line: a one-pixel hairline in `Roam.separator` (Apple's separator
-  colour), starting past the row's photo. The same on solid cards and see-through swipe-up cards.
+- **Row dividers:** `RowSeparator`: a line one point tall (a one-pixel hairline flickers while scrolling) in
+  `Roam.separator` (Apple's separator colour), starting past the row's photo. The same on solid cards and see-through swipe-up cards.
 
 ## Other shared pieces
 
