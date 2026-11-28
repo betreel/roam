@@ -269,12 +269,10 @@ struct ProfileGlobeView: View {
     @ViewBuilder private var header: some View {
         let member = profile?.profile.value?.member
         if detent == .peek {
-            // The profile icon and the words side by side, centred ("Your profile", or their name), with the grab pill
-            // along the top edge.
+            // Just the words, centred ("Your profile", or their name), with the grab pill along the top edge.
             ZStack {
                 if let member {
-                    Label(isSelf ? "Your profile" : member.displayName, systemImage: "person.crop.circle")
-                        .labelStyle(.titleAndIcon)
+                    Text(isSelf ? "Your profile" : member.displayName)
                         .font(.headline).foregroundStyle(.white).lineLimit(1)
                         .padding(.horizontal, Theme.Spacing.l)
                 }
