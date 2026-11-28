@@ -120,8 +120,8 @@ struct OwnProfileView: View {
 }
 
 /// Anyone's profile: a satellite globe of their places, with a swipe-up card over it. The card leads with who they are
-/// (photo, name, handle, with the edit icon or friendship button beside the name), then a card of rows (Friends, Passport,
-/// Trips, Lists, Sent to you; only the ones that are theirs to show), their homes, then their activity. Your own is the Profile tab.
+/// (photo, name, handle, with the edit icon or friendship button beside the name), then a card of rows (Friends, Lists,
+/// Passport, Trips, Sent to you; only the ones that are theirs to show), their homes, then their activity. Your own is the Profile tab.
 struct ProfileGlobeView: View {
     let userID: UUID
     var isTabRoot = false
@@ -299,7 +299,7 @@ struct ProfileGlobeView: View {
                                 .accessibilityAddTraits(.isHeader)
                             if isSelf {
                                 Button { router.push(.editProfile) } label: {
-                                    Image(systemName: "square.and.pencil").font(.title3).foregroundStyle(Roam.ink)
+                                    Image(systemName: "square.and.pencil").font(.title3.weight(.bold)).foregroundStyle(Roam.ink)
                                         .frame(width: 36, height: 32).contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
@@ -364,7 +364,8 @@ struct ProfileGlobeView: View {
         }
     }
 
-    /// Friends, Passport, then (your own) Trips, Lists and Sent to you; on someone else's, the lists they've shared with you.
+    /// Friends, Lists, Passport, Trips, Sent to you on your own; on someone else's, Friends, the lists they've shared with
+    /// you, then Passport.
     private func rows(_ value: PublicProfile, model: ProfileModel) -> some View {
         VStack(spacing: 0) {
             SocialNavigationRow(title: "Friends", symbol: "person.2.fill", tint: Roam.friends) {
@@ -372,6 +373,16 @@ struct ProfileGlobeView: View {
                 router.push(value.relationship.isSelf ? .findPeople : .followGraph(userID, .friends))
             }
             .accessibilityIdentifier("profile-friends")
+            if value.relationship.isSelf {
+                RowSeparator()
+                SocialNavigationRow(title: "Lists", symbol: "list.bullet", tint: PlaceState.wishlist.markerColor) { router.push(.lists) }
+                    .accessibilityIdentifier("profile-lists")
+            } else {
+                ForEach(model.sharedLists) { list in
+                    RowSeparator()
+                    SocialNavigationRow(title: list.title, symbol: "list.bullet", tint: PlaceState.wishlist.markerColor) { router.push(.list(list.id)) }
+                }
+            }
             RowSeparator()
             // Anyone's passport opens; it only counts the logs you're allowed to see.
             SocialNavigationRow(title: "Passport", symbol: "book.closed.fill", tint: PlaceState.visited.markerColor) {
@@ -383,16 +394,8 @@ struct ProfileGlobeView: View {
                 SocialNavigationRow(title: "Trips", symbol: PlaceState.planned.markerSymbol, tint: PlaceState.planned.markerColor) { router.push(.trips) }
                     .accessibilityIdentifier("profile-trips")
                 RowSeparator()
-                SocialNavigationRow(title: "Lists", symbol: "list.bullet", tint: PlaceState.wishlist.markerColor) { router.push(.lists) }
-                    .accessibilityIdentifier("profile-lists")
-                RowSeparator()
                 SocialNavigationRow(title: "Sent to you", symbol: "paperplane", tint: .indigo) { router.push(.receivedShares) }
                     .accessibilityIdentifier("open-received-shares")
-            } else {
-                ForEach(model.sharedLists) { list in
-                    RowSeparator()
-                    SocialNavigationRow(title: list.title, symbol: "list.bullet", tint: PlaceState.wishlist.markerColor) { router.push(.list(list.id)) }
-                }
             }
         }
         .roamCard(padding: Theme.Spacing.m)

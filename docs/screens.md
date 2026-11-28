@@ -121,9 +121,9 @@ over it.
 - **Bio**, when there is one.
 - **A card of rows**, each with its icon in the colour of the round buttons:
   - **Friends:** on your own, Add friends (requests, then your friends); on someone else's, a plain list of their friends.
+  - **Lists** on your own (your Wishlist first, then your lists); on someone else's, any lists they've shared with you.
   - **Passport:** opens their passport (see below). Anyone's opens; it counts only logs whose audience includes you.
-  - On your own: **Trips** (see below), **Lists** (your Wishlist first, then your lists) and **Sent to you**.
-  - On someone else's: any lists they've shared directly with you.
+  - On your own: **Trips** (see below) and **Sent to you**.
 - **Home cities** (rows with a black house), under the rows. Each opens its city page. Long-press one of your own to
   remove it.
 - **Activity:** their logs that you can see, newest first, as on the Friends tab.
