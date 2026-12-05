@@ -61,6 +61,21 @@ final class PhotoDraftModel {
             && assets.count <= Limits.photosPerVisit && assets.allSatisfy(isReady)
     }
 
+    /// Nothing wrong, though photos may still be uploading: Save can be tapped, and waits for them (`waitUntilUploaded`).
+    var canCommitOnceUploaded: Bool {
+        !disposed && currentAccount() == ownerID && persistenceError == nil && assets.count <= Limits.photosPerVisit
+            && assets.allSatisfy { isReady($0) || $0.status == .preparing || $0.status == .uploading }
+    }
+
+    /// Returns once no photo is still being read or uploaded (each ends ready or failed). Timed as `log.save_waited`,
+    /// only when there was something to wait for.
+    func waitUntilUploaded() async {
+        guard isBusy else { return }
+        let span = Log.span("log.save_waited", ["photos": "\(assets.filter { $0.status == .preparing || $0.status == .uploading }.count)"])
+        while isBusy, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+        span.end()
+    }
+
     init(ownerID: UUID, draftID: String, existingMedia: [MediaRef] = [], storage: AccountStorage,
          media: any MediaService, currentAccount: @escaping () -> UUID?, now: @escaping () -> Date = Date.init) {
         self.ownerID = ownerID

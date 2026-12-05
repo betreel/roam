@@ -13,6 +13,8 @@ struct RatingFlowView: View {
     @State private var showsCancel = false
     @State private var showsDate = false
     @State private var pickedPhotos: [PhotosPickerItem] = []
+    /// Save was tapped while a photo was still uploading: the button shows it's working until the photos are up.
+    @State private var waitingForPhotos = false
     @State private var choosingCompanions = false
     @State private var trips: [TripSummary] = []
     @State private var home: Destination?
@@ -158,11 +160,21 @@ struct RatingFlowView: View {
         }
         .overlay {
             if [.details, .saving, .result].contains(model.step) && !savingFromComparison(model) {
-                let working = model.step != .details
-                let canSave = !working && model.photos?.canCommit != false && model.category != nil
+                let working = model.step != .details || waitingForPhotos
+                // Photos still uploading don't stop Save: it waits for them (usually they're done by the time it's tapped).
+                let canSave = !working && model.photos?.canCommitOnceUploaded != false && model.category != nil
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    Button { Task { await model.okay() } } label: {
+                    Button {
+                        Task {
+                            if let photos = model.photos {
+                                waitingForPhotos = true
+                                await photos.waitUntilUploaded()
+                                waitingForPhotos = false
+                            }
+                            await model.okay()
+                        }
+                    } label: {
                         Group { if working { ProgressView() } else { Text("Save") } }
                             .font(.headline)
                             .foregroundStyle(Roam.ink)

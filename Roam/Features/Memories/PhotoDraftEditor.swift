@@ -155,7 +155,8 @@ struct PhotoDraftEditor: View {
         } else if let staged = asset.staged {
             RemoteImageView(path: staged.path)
         } else if asset.status == .preparing {
-            // Picked, still being read: a plain tile, which the photo replaces.
+            // Picked, still being read: a plain tile, which the photo replaces. Uploading shows no spinner: the photo looks
+            // done, Save waits for it if needed, and only a failed upload says so.
             Roam.fill.frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel("Selected photo loading")
         } else {
             Image(systemName: "photo").font(.largeTitle).foregroundStyle(Theme.secondaryText)
@@ -188,7 +189,8 @@ struct PhotoDraftImage: View {
         } else if let staged = asset.staged {
             RemoteImageView(path: staged.path)
         } else if asset.status == .preparing {
-            // Picked, still being read: a plain tile, which the photo replaces.
+            // Picked, still being read: a plain tile, which the photo replaces. Uploading shows no spinner: the photo looks
+            // done, Save waits for it if needed, and only a failed upload says so.
             Roam.fill.frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel("Selected photo loading")
         } else {
             Image(systemName: "photo").font(.largeTitle).foregroundStyle(Theme.secondaryText)
@@ -243,9 +245,6 @@ struct PhotoCarousel<Accessory: View>: View {
                 PhotoDraftImage(model: model, asset: asset)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
-                    .overlay {
-                        if asset.status == .preparing || asset.status == .uploading { ProgressView().tint(.white) }
-                    }
                     .overlay(alignment: .bottomLeading) {
                         if asset.status == .failed {
                             Button("Retry") { Task { await model.retry(assetID: asset.id) } }.tapID("photodrafteditor.retry")
