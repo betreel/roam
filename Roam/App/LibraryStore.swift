@@ -14,6 +14,8 @@ final class LibraryStore {
 
     private let lists: any ListService
     private var accountGeneration = 0
+    /// Whether a snapshot has loaded since sign-in.
+    private var hasSnapshot = false
 
     init(services: AppServices) {
         self.lists = services.lists
@@ -27,13 +29,18 @@ final class LibraryStore {
         let requestedRevision = revision
         if let latest = try? await lists.library(), generation == accountGeneration, requestedRevision == revision {
             // A snapshot begun before an acknowledged write must not undo that write locally.
+            let changed = latest != library
             library = latest
-            revision += 1
+            // The first snapshot after sign-in isn't news: open screens are loading their own data at the same moment,
+            // and bumping here made them all load a second time at launch. Later snapshots that differ still refresh them.
+            if hasSnapshot, changed { revision += 1 }
+            hasSnapshot = true
         }
     }
 
     func reset() {
         accountGeneration += 1
+        hasSnapshot = false
         lastError = nil
         library = .empty
         pending = [:]

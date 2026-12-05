@@ -251,9 +251,13 @@ struct ForYouRootView: View {
             if model == nil { model = ForYouModel(plans: services.plans) }
             await model?.loadPicks()
             await model?.loadCities(countryCode: nil)
-            // The suggestions' photos are looked up and downloaded now, ahead of scrolling to them.
+            // The suggestions' photos are looked up and downloaded now, ahead of scrolling to them, and their Wikipedia
+            // blurbs too (kept on the phone a month), so a city's page opens with its blurb.
             for city in (model?.cities ?? []).prefix(10) {
                 let place = city.destination
+                Task(priority: .utility) {
+                    _ = await CityGuide.load(name: place.name, region: place.region, country: place.countryName, coordinate: place.coordinate)
+                }
                 if let photo = await AreaPhotos.city(services, name: place.name, region: place.region, country: place.countryName,
                                                      coordinate: place.coordinate) {
                     WebImageCache.prefetch([photo.url], services: services)

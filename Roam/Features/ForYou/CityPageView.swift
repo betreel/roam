@@ -598,7 +598,7 @@ struct DiscoverPlaceCard: View {
     }
 }
 
-/// A city's card for a list of cities: its Wikipedia photo with the name underneath.
+/// A city's card for a list of cities: its photo (Google's, Wikipedia's when Google has none) with the name underneath.
 struct CityPhotoCard: View {
     let destination: Destination
     var isHome = false
@@ -626,7 +626,7 @@ struct CityPhotoCard: View {
     }
 }
 
-/// The city heads its page: name and where it is, Plan with AI when you haven't been, then its Wikipedia photo.
+/// The city heads its page: name and where it is, Plan with AI when you haven't been, then its photo (Google's, Wikipedia's when Google has none).
 struct CityHeader: View {
     let destination: Destination
     /// You've been: you have spots here (or just marked it).

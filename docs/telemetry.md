@@ -16,7 +16,7 @@ bug button ──▶ Report a bug ──▶ bug-reports bucket + submit_bug_repo
 | `tap` | `.tapID(_:)` and `TapRecorder` | named buttons by their id, system bar buttons by their label, anything else as `unnamed` with x/y |
 | `nav` | `AppRouter`, setup steps | tab changes, push, back, pop to root, sheets opening and closing |
 | `network` | `NetworkRecorder` (URLSession metrics) | every request: `rpc.<function>`, `auth.*`, `storage.<method>.<bucket>`, `fn.<function>`, with status, bytes and ms |
-| `timing` | `Log.span` / `Log.measure` | main screen loads (`load.feed`, `load.discover`, `load.place`, …) and heavy work (`compute.image_prepare`) |
+| `timing` | `Log.span` / `Log.measure` | main screen loads (`load.feed`, `load.discover`, `load.place`, …), Wikipedia lookups (`load.wikipedia`, with `found` and how many `requests` it took) and heavy work (`compute.image_prepare`) |
 | `error` | `SupabaseBackend.map`, `roamMessage` | `backend`: why a call failed (server code and message, network error, what didn't decode); `shown`: every error message a screen shows |
 | `crash` | `CrashRecorder` | `unclean_exit` (the last session ended while the app was open), MetricKit `crash` and `hang` reports with stacks |
 | `lifecycle` | app | launch, foreground, background, MetricKit daily summaries |
