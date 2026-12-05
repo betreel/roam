@@ -138,7 +138,7 @@ over it.
     open read-only unless you're on them) and
     **Shared** (everything you've sent each other, like a text thread: oldest at the top, newest at the bottom,
     opening at the bottom or at the message you tapped; tapping a long message there opens it out; what you sent shows as your
-    message: a light purple bubble with its tail on the right).
+    message: a solid, deeper grey bubble with its tail on the right).
 - **Home cities** (rows with a black house), under the rows. Each opens its city page. Long-press one of your own to
   remove it.
 - **Activity:** their logs that you can see, newest first, as on the Friends tab.

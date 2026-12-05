@@ -263,9 +263,9 @@ struct PickCard: View {
     }
 
     /// Their note like a text message: one frosted speech bubble holding their picture, their name and what they said.
-    /// Your message bubble's light purple (a deeper violet in dark mode), solid so the photo doesn't muddy it.
+    /// Your message bubble: a solid grey, darker than their frosted one (lighter in dark mode), so the photo doesn't muddy it.
     static let yourBubble = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
-        ? UIColor(red: 0.24, green: 0.22, blue: 0.40, alpha: 1) : UIColor(red: 0.91, green: 0.90, blue: 0.99, alpha: 1) })
+        ? UIColor(red: 0.30, green: 0.30, blue: 0.32, alpha: 1) : UIColor(red: 0.85, green: 0.85, blue: 0.87, alpha: 1) })
 
     /// Something you sent (on a friend's Shared page): your message, so the bubble faces the other way, like Messages.
     private var isMine: Bool { share.sender.id == session.userID }
@@ -309,7 +309,7 @@ struct PickCard: View {
         .padding(.trailing, mine ? MessageBubble.tail + 10 : 14)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
-        // Theirs: frosted glass, so a little of the photo shows through. Yours: solid light purple, like the Shared row.
+        // Theirs: frosted glass, so a little of the photo shows through. Yours: a solid, deeper grey.
         .background {
             Group {
                 if mine { MessageBubble().fill(Self.yourBubble) } else { MessageBubble().fill(.regularMaterial) }
