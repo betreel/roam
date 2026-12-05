@@ -116,7 +116,7 @@ struct PhotoDraftEditor: View {
                     for item in items {
                         guard token == importGeneration, !Task.isCancelled else { break }
                         do {
-                            let data = try await item.loadTransferable(type: Data.self)
+                            let data = try await PhotoImport.read(item)
                             guard token == importGeneration, !Task.isCancelled else { break }
                             if let data { await model.add(data: data) }
                             else { model.addFailure(message: "This selected photo couldn't be read. Remove it or choose it again.") }
@@ -184,10 +184,24 @@ struct PhotoDraftImage: View {
 /// Reads photos picked in the system picker into a draft, which uploads them.
 @MainActor
 enum PhotoImport {
+    /// A picked photo's bytes, timed as `photo.read`: the wait between picking a photo and it showing, which includes
+    /// downloading it from iCloud when it isn't on the phone.
+    static func read(_ item: PhotosPickerItem) async throws -> Data? {
+        let span = Log.span("photo.read")
+        do {
+            let data = try await item.loadTransferable(type: Data.self)
+            span.end(data.map { ["kb": "\($0.count / 1024)"] } ?? ["ok": "false"])
+            return data
+        } catch {
+            span.end(["ok": "false"])
+            throw error
+        }
+    }
+
     static func add(_ items: [PhotosPickerItem], to model: PhotoDraftModel) async {
         for item in items {
             guard !Task.isCancelled else { break }
-            if let data = try? await item.loadTransferable(type: Data.self) { await model.add(data: data) }
+            if let data = try? await read(item) { await model.add(data: data) }
             else { model.addFailure(message: "This selected photo couldn't be read. Remove it or choose it again.") }
         }
     }

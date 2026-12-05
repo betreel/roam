@@ -49,7 +49,7 @@ private struct SetupSteps: View {
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
             Task {
-                if let data = try? await item.loadTransferable(type: Data.self) { model.pickAvatar(data) }
+                if let data = try? await PhotoImport.read(item) { model.pickAvatar(data) }
                 photoItem = nil
             }
         }
