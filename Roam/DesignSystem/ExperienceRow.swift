@@ -39,7 +39,7 @@ struct ExperienceRow: View {
                 HStack(alignment: .top, spacing: Theme.Spacing.m) {
                     if let thumbnailURL {
                         // The shared loader: kept on the phone, and an expired Google link fetches a fresh one.
-                        WebImage(url: thumbnailURL) { Roam.fill } failure: { Roam.fill }
+                        WebImage(url: thumbnailURL, shownSize: 52) { Roam.fill } failure: { Roam.fill }
                             .frame(width: 52, height: 52)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .accessibilityHidden(true)

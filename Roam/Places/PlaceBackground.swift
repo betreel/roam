@@ -56,9 +56,9 @@ struct PlaceThumbnail: View {
             .frame(width: size, height: size)
             .overlay {
                 if let path {
-                    RemoteImageView(path: path, accessibilityLabel: "")
+                    RemoteImageView(path: path, accessibilityLabel: "", shownSize: size)
                 } else if let url {
-                    WebImage(url: url) { Roam.fill } failure: { Image(systemName: symbol).foregroundStyle(Roam.inkMuted) }
+                    WebImage(url: url, shownSize: size) { Roam.fill } failure: { Image(systemName: symbol).foregroundStyle(Roam.inkMuted) }
                 } else if let still {
                     Image(uiImage: still).resizable().scaledToFill()
                 } else {
@@ -85,6 +85,18 @@ struct PlaceThumbnail: View {
     /// Google and Wikipedia pictures ready to draw: up to 80 MB unpacked, least recently used first out. The downloaded
     /// files themselves sit in `URLCache` for as long as their headers allow.
     static let images = ImageMemoryCache<URL>(megabytes: 80)
+    /// Small versions for list thumbnails (`SmallImage`), keyed by link and size.
+    static let smallImages = ImageMemoryCache<String>(megabytes: 20)
+
+    /// What's in memory for a spot `maxPixel` wide: the full picture if it's unpacked, else the small version.
+    static func cached(_ url: URL, maxPixel: Int?) -> UIImage? {
+        guard let maxPixel else { return images[url] }
+        return images[url] ?? smallImages["\(url.absoluteString)@\(maxPixel)"]
+    }
+
+    static func store(_ image: UIImage, for url: URL, maxPixel: Int?) {
+        if let maxPixel { smallImages["\(url.absoluteString)@\(maxPixel)"] = image } else { images[url] = image }
+    }
     private static var loading: Set<URL> = []
 
     /// Downloads photos before they're on screen (the next cards in a feed), so they're there when scrolled to. An expired
@@ -104,16 +116,19 @@ struct PlaceThumbnail: View {
 
     /// The picture at a link, or nil when it doesn't load (cancelled because the view went away counts as nil too). Each
     /// download is timed as `image.web`, with its host, size and whether it came from the phone's `URLCache`.
-    static func download(_ url: URL) async -> UIImage? {
+    static func download(_ url: URL, maxPixel: Int? = nil) async -> UIImage? {
         let request = URLRequest(url: url)
         let onPhone = URLCache.shared.cachedResponse(for: request) != nil
-        let span = Log.span("image.web", ["host": url.host() ?? "?", "from": onPhone ? "phone" : "web"])
+        var props = ["host": url.host() ?? "?", "from": onPhone ? "phone" : "web"]
+        if maxPixel != nil { props["size"] = "small" }
+        let span = Log.span("image.web", props)
         guard let (data, response) = try? await URLSession.shared.data(for: request) else {
             if !Task.isCancelled { span.end(["ok": "false"]) }
             return nil
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 200
-        guard (200..<300).contains(status), let image = UIImage(data: data) else {
+        guard (200..<300).contains(status),
+              let image = maxPixel.map({ SmallImage.decode(data, maxPixel: $0) }) ?? UIImage(data: data) else {
             span.end(["ok": "false", "status": "\(status)"])
             return nil
         }
@@ -126,8 +141,12 @@ struct PlaceThumbnail: View {
 /// where `AsyncImage` would give up for good. Downloads are shared and cached across the app.
 struct WebImage<Placeholder: View, Failure: View>: View {
     let url: URL
+    /// Set for small spots (list thumbnails): unpacked at this size instead of in full (`SmallImage`).
+    var shownSize: CGFloat? = nil
     @ViewBuilder var placeholder: () -> Placeholder
     @ViewBuilder var failure: () -> Failure
+    @Environment(\.displayScale) private var displayScale
+    private var maxPixel: Int? { shownSize.flatMap { SmallImage.step(points: $0, scale: displayScale) } }
 
     @State private var image: UIImage?
     @State private var failed = false
@@ -136,7 +155,7 @@ struct WebImage<Placeholder: View, Failure: View>: View {
     var body: some View {
         ZStack {
             // A photo already downloaded shows on the first frame, not after a blank one.
-            if let image = image ?? WebImageCache.images[url] {
+            if let image = image ?? WebImageCache.cached(url, maxPixel: maxPixel) {
                 Image(uiImage: image).resizable().scaledToFill()
             } else if failed {
                 failure()
@@ -145,19 +164,19 @@ struct WebImage<Placeholder: View, Failure: View>: View {
             }
         }
         .task(id: url) {
-            if let cached = WebImageCache.images[url] { image = cached; return }
+            if let cached = WebImageCache.cached(url, maxPixel: maxPixel) { image = cached; return }
             image = nil
             failed = false
-            if let loaded = await WebImageCache.download(GooglePhotoRefresh.replacements[url] ?? url) {
-                WebImageCache.images[url] = loaded
+            if let loaded = await WebImageCache.download(GooglePhotoRefresh.replacements[url] ?? url, maxPixel: maxPixel) {
+                WebImageCache.store(loaded, for: url, maxPixel: maxPixel)
                 image = loaded
                 return
             }
             guard !Task.isCancelled else { return }
             // Google's photo links expire: ask for a fresh one (saved for everyone) and try that before giving up.
             if let services, GooglePhotoRefresh.isGoogle(url), let fresh = await GooglePhotoRefresh.fresh(for: url, services: services),
-               let loaded = await WebImageCache.download(fresh) {
-                WebImageCache.images[url] = loaded
+               let loaded = await WebImageCache.download(fresh, maxPixel: maxPixel) {
+                WebImageCache.store(loaded, for: url, maxPixel: maxPixel)
                 image = loaded
                 return
             }

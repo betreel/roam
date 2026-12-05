@@ -98,7 +98,8 @@ Real Sign in with Apple (token exchange, reauthentication and revocation) needs 
   - On the phone: uploaded photos are kept in the app's Caches folder (up to 250 MB, longest-unviewed first out; kept across
     launches and wiped on sign-out or a different account); Google's for as long as their headers allow (a day), through
     `URLCache`; city and country photo links for three days. Pictures ready to draw are held in memory up to 100 MB
-    (uploaded) and 80 MB (web), by unpacked size (`ImageMemoryCache`). The Friends feed and Discover
+    (uploaded) and 80 MB (web), by unpacked size (`ImageMemoryCache`). Profile pictures and list thumbnails are unpacked
+    at their shown size (rounded up to 128/256/512 px, so never soft) and kept apart, 20 MB each (`SmallImage`). The Friends feed and Discover
     download photos ahead of scrolling, and an expired Google link fetches a fresh one (`google-place` with `photoURL`).
     City, state and country photo lookups made within 40 ms of each other go to `google-place` as one request
     (`areas`, up to 40; `AreaPhotoBatcher`), falling back to one each against an older server.
