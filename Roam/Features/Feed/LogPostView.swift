@@ -1,13 +1,12 @@
 import SwiftUI
 
 /// A friend's log as its own page, from its comment button: the log as it is on the Friends tab, then the comments as
-/// plain rows (their picture, name and how long ago, then what they said), and a round white field pinned at the bottom
-/// with your picture (it slides away once the comment wraps) and a send arrow. Long-press a comment to delete yours or report someone else's.
+/// plain rows (their picture, name and how long ago, then what they said), and a round field pinned at the bottom
+/// with a send arrow. Long-press a comment to delete yours or report someone else's.
 struct LogPostView: View {
-    /// The comment field's height on one line, matching your picture beside it.
+    /// The comment field's height on one line.
     private static let rowHeight: CGFloat = 46
     private static let sendSize: CGFloat = 32
-    /// The gap below and to the right of the send circle.
     /// The gap below and to the right of the send circle: half the difference, so it's centred on one line.
     private static let sendInset: CGFloat = (rowHeight - sendSize) / 2
 
@@ -23,10 +22,6 @@ struct LogPostView: View {
     @State private var commentToDelete: Comment?
     @State private var reportTarget: ReportTarget?
     @FocusState private var composerFocused: Bool
-    /// The comment wouldn't fit on one line beside your picture, so the picture steps aside.
-    @State private var composerWraps = false
-    /// The width of the whole comment row, for working out the text's room when the picture is showing.
-    @State private var composerRowWidth: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -155,11 +150,6 @@ struct LogPostView: View {
         .accessibilityIdentifier("comment-\(comment.id.uuidString)")
     }
 
-    /// The text's width when your picture sits beside the field: the row less the picture, the gaps and the send circle.
-    private var narrowTextWidth: CGFloat {
-        composerRowWidth - Self.rowHeight - Theme.Spacing.s - Theme.Spacing.m - Theme.Spacing.xs - Self.sendSize - Self.sendInset
-    }
-
     private func composer(_ model: ActivityDetailModel) -> some View {
         @Bindable var model = model
         return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
@@ -168,68 +158,43 @@ struct LogPostView: View {
                     .font(.footnote).foregroundStyle(Theme.destructive)
                     .accessibilityIdentifier("comment-error")
             }
-            // Your picture and the field, the same height and centred on each other. Once the comment won't fit on one
-            // line beside the picture, the picture slides away so the field takes the whole width; shorten it to one line
-            // again and the picture comes back. A pill on one line, a rounded box beyond.
-            HStack(alignment: .bottom, spacing: Theme.Spacing.s) {
-                if !composerWraps, let me = session.profile?.summary {
-                    AvatarView(member: me, size: Self.rowHeight)
-                        // A thin white ring sets it apart from the comments behind.
-                        .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                        .shadow(color: .black.opacity(0.12), radius: 6, y: 1)
-                        // Slides off the left edge of the screen and back, no fade.
-                        .transition(.offset(x: -(Self.rowHeight + Theme.Spacing.xl + Theme.Spacing.s)))
-                }
-                // The send circle stays centred top to bottom, rising as the comment grows.
-                HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                    TextField("Add a comment", text: $model.draft, axis: .vertical)
-                        .lineLimit(1...4)
-                        .focused($composerFocused)
-                        .disabled(model.isPosting)
-                        // Less than the field's height, so one line is exactly `rowHeight` tall and the circle's maths holds.
-                        .padding(.vertical, 10)
-                        .frame(minHeight: Self.rowHeight)
-                        .accessibilityIdentifier("comment-field")
-                    Button {
-                        Task { if await model.post() { composerFocused = false } }
-                    } label: {
-                        Group {
-                            if model.isPosting { ProgressView() } else { Image(systemName: "arrow.up").font(.footnote.weight(.bold)) }
-                        }
-                        .foregroundStyle(.white)
-                        .frame(width: Self.sendSize, height: Self.sendSize)
-                        .background(Circle().fill(model.canPost ? Roam.ink : Roam.inkFaint))
+            // A pill on one line, a rounded box beyond. The send circle stays centred top to bottom, rising as the
+            // comment grows.
+            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+                TextField("Add a comment", text: $model.draft, axis: .vertical)
+                    .lineLimit(1...4)
+                    .focused($composerFocused)
+                    .disabled(model.isPosting)
+                    // Less than the field's height, so one line is exactly `rowHeight` tall and the circle's maths holds.
+                    .padding(.vertical, 10)
+                    .frame(minHeight: Self.rowHeight)
+                    .accessibilityIdentifier("comment-field")
+                Button {
+                    Task { if await model.post() { composerFocused = false } }
+                } label: {
+                    Group {
+                        if model.isPosting { ProgressView().tint(Roam.paper) } else { Image(systemName: "arrow.up").font(.footnote.weight(.bold)) }
                     }
-                    .buttonStyle(.plain)
-                    .disabled(!model.canPost)
-                    .accessibilityLabel(model.pending != nil ? "Retry sending comment" : "Send comment")
-                    .tapID("comment-send")
+                    // The page's own colour on an ink circle: white on black, and black on white in dark mode.
+                    .foregroundStyle(Roam.paper)
+                    .frame(width: Self.sendSize, height: Self.sendSize)
+                    .background(Circle().fill(model.canPost ? Roam.ink : Roam.inkFaint))
                 }
-                .padding(.leading, Theme.Spacing.m)
-                // The same gap to its right as below it.
-                .padding(.trailing, Self.sendInset)
-                // Floating Liquid Glass over the comments, which scroll on underneath.
-                // A generous radius: one line reads as a full pill; longer, a rounded box.
-                // Solid white, lifted off the comments by a soft shadow.
-                .background(RoundedRectangle(cornerRadius: 26, style: .circular).fill(Roam.paperRaised))
-                .shadow(color: .black.opacity(0.12), radius: 12, y: 2)
+                .buttonStyle(.plain)
+                .disabled(!model.canPost)
+                .accessibilityLabel(model.pending != nil ? "Retry sending comment" : "Send comment")
+                .tapID("comment-send")
             }
+            .padding(.leading, Theme.Spacing.l)
+            // The same gap to its right as below it.
+            .padding(.trailing, Self.sendInset)
+            // Solid, lifted off the comments by a soft shadow. A generous radius: one line reads as a full pill.
+            .background(RoundedRectangle(cornerRadius: 26, style: .circular).fill(Roam.paperRaised))
+            .shadow(color: .black.opacity(0.12), radius: 12, y: 2)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { composerRowWidth = $0 }
-        // Whether the comment fits on one line beside your picture, judged on its natural one-line width, so the picture
-        // steps aside just before the text would reach the edge (the field never wraps beside it first).
-        .background(alignment: .topLeading) {
-            Text(model.draft.isEmpty ? " " : model.draft)
-                .font(.body)
-                .lineLimit(1)
-                .fixedSize()
-                .hidden()
-                .onGeometryChange(for: Bool.self) { $0.size.width > narrowTextWidth - 6 || model.draft.contains("\n") } action: { wraps in
-                    withAnimation(.easeOut(duration: 0.2)) { composerWraps = wraps }
-                }
-        }
-        // No band behind it; inset from the screen's curved corners, low on the screen.
+        // No band behind it; inset from the screen's curved corners, and clear of the keyboard when it's up.
         .padding(.horizontal, Theme.Spacing.xl)
         .padding(.top, Theme.Spacing.s)
+        .padding(.bottom, Theme.Spacing.s)
     }
 }

@@ -353,16 +353,23 @@ struct CityPageView: View {
         let saved = wishlist.filter { item in !spots.contains { $0.id == item.id } }
         if !saved.isEmpty { placeRows(saved.map { PlaceMapItem(experience: $0.experience, state: .wishlist) }) }
         if !spots.isEmpty { placeRows(spots.map { PlaceMapItem(experience: $0.experience, state: .visited) }) }
+        // Friends' visits and suggestions load apart, but fail together when offline: one card, and Try again reloads both.
+        let suggestionsFailed: Bool = { if case .failed = model?.phase ?? .loading { return true }; return false }()
         if let area = FriendVisitArea(city: destination), let rows = friendActivity.value, !rows.isEmpty {
             FriendAreaRows(area: area, activity: rows)
-        } else if case .failed(let message) = friendActivity {
+        } else if case .failed(let message) = friendActivity, !suggestionsFailed {
             InlineRetryView(message: message) { Task { await loadFriendActivity() } }
         }
         switch model?.phase ?? .loading {
         case .idle, .loading:
             SkeletonCards()
         case .failed(let message):
-            InlineRetryView(message: message) { Task { await model?.load(destination) } }
+            InlineRetryView(message: message) {
+                Task {
+                    if case .failed = friendActivity { await loadFriendActivity() }
+                    await model?.load(destination)
+                }
+            }
         case .loaded:
             if !recommended.isEmpty {
                 // No heading: the suggestions just follow on. Lazy, so only the cards on screen build their maps.

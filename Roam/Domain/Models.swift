@@ -248,7 +248,7 @@ enum RoamError: Error, Equatable, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .offline: return "You're offline. Your draft is kept; saving needs a connection."
+        case .offline: return "You're offline. Check your connection and try again."
         case .notSignedIn: return "Sign in to continue."
         case .sessionExpired: return "Your session expired. Sign in again to continue; your draft is kept."
         case .notFound: return "This is no longer available."

@@ -656,7 +656,9 @@ struct TripEditorSheet: View {
         defer { saving = false }
         do {
             let saved = try await services.plans.saveTrip(value)
-            let before = opened ?? (draft.name, draft.description, nil, nil, [], [])
+            // A new trip has nothing on the server yet, so the cities and countries it opened with are added too.
+            let isNew = draft.id == nil
+            let before: (cities: [Destination], countries: [String]) = (isNew ? [] : opened?.cities ?? [], isNew ? [] : opened?.countries ?? [])
             for city in cities where !before.cities.contains(city) {
                 try await services.plans.setTripCity(tripID: saved.id, city: city, present: true)
             }
