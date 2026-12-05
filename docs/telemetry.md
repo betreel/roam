@@ -16,10 +16,10 @@ bug button ──▶ Report a bug ──▶ bug-reports bucket + submit_bug_repo
 | `tap` | `.tapID(_:)` and `TapRecorder` | named buttons by their id, system bar buttons by their label, anything else as `unnamed` with x/y |
 | `nav` | `AppRouter`, setup steps | tab changes, push, back, pop to root, sheets opening and closing |
 | `network` | `NetworkRecorder` (URLSession metrics) | every request: `rpc.<function>`, `auth.*`, `storage.<method>.<bucket>`, `fn.<function>`, with status, bytes and ms; `wait_ms` (sent until the server's first byte, so server time apart from connecting and downloading) and `server_timing` (a function's own `Server-Timing` breakdown: `google-place` sends `db` and `google` time with their call counts, summed across lookups run side by side, and `total`; `prepare-media` sends `storage`, `download`, `inspect`, `db` and `total`) |
-| `timing` | `Log.span` / `Log.measure` | main screen loads (`load.feed`, `load.discover`, `load.place`, …), how long the Friends and Profile tabs waited for Discover at launch (`launch.waited_for_discover`; opening from saved copies logs the actions `auth.opened_from_saved_profile`, `discover.opened_from_saved`, `feed.opened_from_saved` and `myplaces.opened_from_saved`), Wikipedia lookups (`load.wikipedia`, with `found` and how many `requests` it took), photo uploads (`photo.read`: picking a photo until its bytes are read, iCloud download included; `photo.upload`: upload plus `prepare-media`; `log.save_waited`: how long Save waited for photos still uploading, only when it had to), photos (`image.uploaded` and `image.web`, with `from`: `phone` or `server`/`web`, and `kb`, and `size: small` when unpacked at a small spot's size; memory hits aren't logged) and heavy work (`compute.image_prepare`). The photo folder trimming itself logs `image.cache_trimmed` (an `action`) |
+| `timing` | `Log.span` / `Log.measure` | main screen loads (`load.feed`, `load.discover`, `load.place`, …), how long after the app started Discover first showed suggestions (`launch.discover_shown`, `from`: `saved` or `server`), how long the Friends and Profile tabs waited for Discover at launch (`launch.waited_for_discover`; opening from saved copies logs the actions `auth.opened_from_saved_profile`, `discover.opened_from_saved`, `feed.opened_from_saved` and `myplaces.opened_from_saved`), Wikipedia lookups (`load.wikipedia`, with `found` and how many `requests` it took), photo uploads (`photo.read`: picking a photo until its bytes are read, iCloud download included; `photo.upload`: upload plus `prepare-media`; `log.save_waited`: how long Save waited for photos still uploading, only when it had to), photos (`image.uploaded` and `image.web`, with `from`: `phone` or `server`/`web`, and `kb`, and `size: small` when unpacked at a small spot's size; memory hits aren't logged) and heavy work (`compute.image_prepare`). The photo folder trimming itself logs `image.cache_trimmed` (an `action`) |
 | `error` | `SupabaseBackend.map`, `roamMessage` | `backend`: why a call failed (server code and message, network error, what didn't decode); `shown`: every error message a screen shows |
 | `crash` | `CrashRecorder` | `unclean_exit` (the last session ended while the app was open), MetricKit `crash` and `hang` reports with stacks |
-| `lifecycle` | app | launch, foreground, background, MetricKit daily summaries |
+| `lifecycle` | app | launch, foreground, background, MetricKit daily summaries (launch time, hangs, peak memory, memory exits) |
 
 Signed-out screens log too; a session is tied to whoever signs in during it.
 
@@ -83,6 +83,58 @@ select * from latency_last_7_days;
 
 -- Crashes, hangs and unclean exits
 select * from recent_crashes;
+```
+
+### Checking the speed work
+
+Each query groups by the app's build, so an old build and a new one sit side by side. That only works when every
+TestFlight build gets its own build number. `launch.discover_shown`, `server_timing`, `wait_ms`, `photo.*`,
+`log.save_waited`, small photos and the memory figures only exist from the builds that log them; the request counts,
+`auth.token`, `fn.google-place` and `rpc.my_profile` compare across all builds.
+
+```sql
+-- Opening the app: how long until Discover showed suggestions, and from where (new builds only)
+select s.build, e.props->>'from' as source, count(*) as launches,
+       percentile_cont(0.5) within group (order by e.duration_ms)::int as p50_ms,
+       percentile_cont(0.95) within group (order by e.duration_ms)::int as p95_ms
+from app_events e join app_sessions s on s.id = e.session_id
+where e.name = 'launch.discover_shown' group by 1, 2 order by 1, 2;
+
+-- Opening the app: requests in the first 10 seconds, sign-in refreshes and photo lookups, per launch
+with launches as (select session_id, at as t0 from app_events where name = 'app.launch')
+select s.build, count(distinct l.session_id) as launches,
+       round(count(*) filter (where e.kind = 'network')::numeric / count(distinct l.session_id), 1) as requests_per_launch,
+       round(count(*) filter (where e.name = 'auth.token')::numeric / count(distinct l.session_id), 2) as token_refreshes_per_launch,
+       round(count(*) filter (where e.name = 'fn.google-place')::numeric / count(distinct l.session_id), 1) as photo_lookups_per_launch,
+       percentile_cont(0.5) within group (order by e.duration_ms) filter (where e.name = 'rpc.my_profile')::int as profile_p50_ms
+from launches l join app_sessions s on s.id = l.session_id
+join app_events e on e.session_id = l.session_id and e.at between l.t0 and l.t0 + interval '10 s'
+group by 1 order by 1;
+
+-- Photo uploads: reading the picked photo, the upload with its server check, the check's own steps, and Save waiting
+select s.build, e.name, count(*) as n,
+       percentile_cont(0.5) within group (order by e.duration_ms)::int as p50_ms,
+       percentile_cont(0.95) within group (order by e.duration_ms)::int as p95_ms
+from app_events e join app_sessions s on s.id = e.session_id
+where e.name in ('photo.read', 'compute.image_prepare', 'storage.post.visit-media', 'fn.prepare-media', 'photo.upload', 'log.save_waited')
+group by 1, 2 order by 1, 2;
+
+select s.build, substring(e.props->>'server_timing' from 'inspect;dur=(\d+)')::int as inspect_ms,
+       substring(e.props->>'server_timing' from 'total;dur=(\d+)')::int as total_ms, e.duration_ms as seen_by_app_ms
+from app_events e join app_sessions s on s.id = e.session_id
+where e.name = 'fn.prepare-media' and e.props ? 'server_timing' order by e.at desc limit 20;
+
+-- Photos: where they came from (the phone or the internet), and small versions
+select s.build, e.name, coalesce(e.props->>'size', 'full') as size, e.props->>'from' as source, count(*) as n,
+       percentile_cont(0.5) within group (order by e.duration_ms)::int as p50_ms
+from app_events e join app_sessions s on s.id = e.session_id
+where e.name in ('image.uploaded', 'image.web') group by 1, 2, 3, 4 order by 1, 2, 3, 4;
+
+-- Memory, from iOS's daily summaries: peak use and how often the app was closed for using too much
+select s.build, e.props->>'peak_memory_mb' as peak_mb, e.props->>'background_memory_exits' as background_memory_exits,
+       e.props->>'foreground_memory_exits' as foreground_memory_exits, e.at::date as day
+from app_events e join app_sessions s on s.id = e.session_id
+where e.name = 'metrickit.daily' order by e.at desc limit 30;
 ```
 
 Screenshots and recordings are in the private `bug-reports` bucket (Dashboard → Storage).

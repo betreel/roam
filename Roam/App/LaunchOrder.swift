@@ -5,6 +5,18 @@ import Foundation
 /// looking at yet. A tab that's opened loads straight away.
 @MainActor
 final class LaunchOrder {
+    /// When the app process started (set first thing in `RoamApp.init`).
+    nonisolated(unsafe) static var appStarted: ContinuousClock.Instant = .now
+    private var shownLogged = false
+
+    /// Logs how long after the app started Discover first showed suggestions (`launch.discover_shown`), once per launch,
+    /// and whether they were last time's (saved) or fresh from the server: the launch time people actually see.
+    func discoverShown(from source: String) {
+        guard !shownLogged else { return }
+        shownLogged = true
+        Log.timing("launch.discover_shown", ms: Self.appStarted.elapsedMilliseconds, ["from": source])
+    }
+
     private var discoverDone = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
     /// The longest another tab waits, in case Discover never finishes (offline, say).

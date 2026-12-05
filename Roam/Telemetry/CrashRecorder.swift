@@ -67,7 +67,7 @@ final class CrashRecorder: NSObject, MXMetricManagerSubscriber, @unchecked Senda
     }
 
     func didReceive(_ payloads: [MXMetricPayload]) {
-        // Daily summaries: how long launches take and how often the app hangs, from iOS itself.
+        // Daily summaries from iOS itself: how long launches take, how often the app hangs, peak memory and memory exits.
         for payload in payloads {
             var props: [String: String] = ["app_version": payload.latestApplicationVersion]
             if let launch = payload.applicationLaunchMetrics {
@@ -75,6 +75,17 @@ final class CrashRecorder: NSObject, MXMetricManagerSubscriber, @unchecked Senda
             }
             if let responsiveness = payload.applicationResponsivenessMetrics {
                 props["hang_time_histogram"] = Self.describe(responsiveness.histogrammedApplicationHangTime)
+            }
+            // Memory: the day's peak, and how often iOS closed the app for using too much (in the background, where the
+            // photo caches matter most, and in front).
+            if let memory = payload.memoryMetrics {
+                props["peak_memory_mb"] = "\(Int(memory.peakMemoryUsage.converted(to: .megabytes).value))"
+            }
+            if let exits = payload.applicationExitMetrics {
+                let background = exits.backgroundExitData, foreground = exits.foregroundExitData
+                props["background_memory_exits"] = "\(background.cumulativeMemoryPressureExitCount + background.cumulativeMemoryResourceLimitExitCount)"
+                props["foreground_memory_exits"] = "\(foreground.cumulativeMemoryResourceLimitExitCount)"
+                props["background_exits"] = "\(background.cumulativeNormalAppExitCount + background.cumulativeMemoryPressureExitCount + background.cumulativeMemoryResourceLimitExitCount + background.cumulativeSuspendedWithLockedFileExitCount + background.cumulativeBackgroundTaskAssertionTimeoutExitCount + background.cumulativeCPUResourceLimitExitCount + background.cumulativeIllegalInstructionExitCount + background.cumulativeBadAccessExitCount + background.cumulativeAbnormalExitCount + background.cumulativeAppWatchdogExitCount)"
             }
             Telemetry.shared.record(.lifecycle, "metrickit.daily", props: props)
         }
