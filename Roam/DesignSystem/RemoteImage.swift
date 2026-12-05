@@ -32,6 +32,51 @@ final class ImageStore {
 
     func cached(_ path: String) -> UIImage? { cache[path] }
 
+    /// Small versions (`SmallImage`), kept apart from the full photos: 20 MB holds hundreds of profile pictures.
+    private let smallCache = ImageMemoryCache<String>(megabytes: 20)
+    private var smallInFlight: [String: Task<UIImage?, Never>] = [:]
+
+    /// What's in memory for a spot `maxPixel` wide: the full photo if it's already unpacked, else the small version.
+    func cached(_ path: String, maxPixel: Int?) -> UIImage? {
+        guard let maxPixel else { return cache[path] }
+        return cache[path] ?? smallCache["\(path)@\(maxPixel)"]
+    }
+
+    /// A photo for a spot `maxPixel` wide (nil: full size). Reuses the full photo when it's already unpacked; otherwise
+    /// unpacks just what the spot needs from the saved file, downloading it first if needed (and keeping it on the phone).
+    func image(for path: String, maxPixel: Int?) async -> UIImage? {
+        guard let maxPixel, media != nil else { return await image(for: path) }
+        if let full = cache[path] { return Task.isCancelled ? nil : full }
+        let key = "\(path)@\(maxPixel)"
+        if let small = smallCache[key] { return Task.isCancelled ? nil : small }
+        let task: Task<UIImage?, Never>
+        if let pending = smallInFlight[key] { task = pending }
+        else {
+            let file = Self.file(for: path), media = media
+            task = Task<UIImage?, Never> {
+                let span = Log.span("image.uploaded", ["size": "small"])
+                if let data = await Self.readData(file), let small = SmallImage.decode(data, maxPixel: maxPixel) {
+                    span.end(["from": "phone"])
+                    return small
+                }
+                guard let data = try? await media?.imageData(path: path) else {
+                    if !Task.isCancelled { span.end(["from": "server", "ok": "false"]) }
+                    return nil
+                }
+                Self.write(data, to: file)
+                span.end(["from": "server", "kb": "\(data.count / 1024)"])
+                return SmallImage.decode(data, maxPixel: maxPixel)
+            }
+            smallInFlight[key] = task
+        }
+        let flightGeneration = generation
+        let image = await task.value
+        smallInFlight[key] = nil
+        guard generation == flightGeneration else { return nil }
+        if let image { smallCache[key] = image }
+        return Task.isCancelled ? nil : image
+    }
+
     func hasFailed(_ path: String) -> Bool { failures.contains(path) }
 
     func image(for path: String) async -> UIImage? {
@@ -92,6 +137,9 @@ final class ImageStore {
         UserDefaults.standard.removeObject(forKey: Self.ownerKey)
         Self.wipe()
         cache.removeAll()
+        smallCache.removeAll()
+        smallInFlight.values.forEach { $0.cancel() }
+        smallInFlight.removeAll()
         failures.removeAll()
         inFlight.values.forEach { $0.task.cancel() }
         inFlight.removeAll()
@@ -118,6 +166,15 @@ final class ImageStore {
 
     /// The most the folder keeps; past it, the photos viewed longest ago are deleted.
     private static let diskLimit = 250 * 1024 * 1024
+
+    /// The saved file's bytes, marked as just viewed.
+    private static func readData(_ file: URL) async -> Data? {
+        await Task.detached(priority: .userInitiated) {
+            guard let data = try? Data(contentsOf: file) else { return nil }
+            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
+            return data
+        }.value
+    }
 
     private static func read(_ file: URL) async -> UIImage? {
         await Task.detached(priority: .userInitiated) {
@@ -166,6 +223,10 @@ struct RemoteImageView: View {
     let path: String?
     var contentMode: ContentMode = .fill
     var accessibilityLabel: String = "Visit photo"
+    /// Set for small spots (list thumbnails): the photo is unpacked at this size instead of in full (`SmallImage`).
+    var shownSize: CGFloat? = nil
+    @Environment(\.displayScale) private var displayScale
+    private var maxPixel: Int? { shownSize.flatMap { SmallImage.step(points: $0, scale: displayScale) } }
 
     @Environment(ImageStore.self) private var store
     @State private var image: UIImage?
@@ -179,7 +240,7 @@ struct RemoteImageView: View {
         ZStack {
             Rectangle().fill(Theme.subtleFill)
             // A photo already in memory shows on the first frame, not after a blank one.
-            if let image = (loadedIdentity == identity ? image : nil) ?? path.flatMap(store.cached) {
+            if let image = (loadedIdentity == identity ? image : nil) ?? path.flatMap({ store.cached($0, maxPixel: maxPixel) }) {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
@@ -209,7 +270,7 @@ struct RemoteImageView: View {
             loadedIdentity = nil
             failed = false
             guard let path else { return }
-            let loaded = await store.image(for: path)
+            let loaded = await store.image(for: path, maxPixel: maxPixel)
             guard !Task.isCancelled, activeRequest == request, currentIdentity == identity else { return }
             image = loaded
             failed = loaded == nil
@@ -231,12 +292,15 @@ struct AvatarView: View {
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
     private var identity: String { "\(member.id.uuidString)-\(member.avatarPath ?? "-")-\(store.generation)" }
     private var scaledSize: CGFloat { size * min(max(textScale, 1), 1.25) }
+    @Environment(\.displayScale) private var displayScale
+    /// Unpacked at the circle's size, not the photo's (`SmallImage`).
+    private var maxPixel: Int? { SmallImage.step(points: scaledSize, scale: displayScale) }
 
     var body: some View {
         ZStack {
             Circle().fill(Theme.accentFill)
             // A picture already in memory shows on the first frame instead of the initials flashing first.
-            if let image = (loadedIdentity == identity ? image : nil) ?? member.avatarPath.flatMap(store.cached) {
+            if let image = (loadedIdentity == identity ? image : nil) ?? member.avatarPath.flatMap({ store.cached($0, maxPixel: maxPixel) }) {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 Text(initials)
@@ -253,7 +317,7 @@ struct AvatarView: View {
             image = nil
             loadedIdentity = nil
             guard let path = member.avatarPath else { return }
-            let loaded = await store.image(for: path)
+            let loaded = await store.image(for: path, maxPixel: maxPixel)
             guard !Task.isCancelled, activeRequest == request, currentIdentity == identity else { return }
             image = loaded
             loadedIdentity = currentIdentity
