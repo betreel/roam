@@ -4,12 +4,13 @@ import UIKit
 
 /// Loads private media through the media service (signed/authorized reads). Each photo is kept in memory and on the phone
 /// (the app's Caches folder, under its storage path), so it shows straight away next time, even after a restart; signing
-/// out (or another account signing in) wipes them.
+/// out (or another account signing in) wipes them. Memory holds up to 100 MB of unpacked photos and the phone 250 MB of
+/// files; past that, the photos viewed longest ago go first.
 @MainActor
 @Observable
 final class ImageStore {
     private let media: (any MediaService)?
-    private var cache: [String: UIImage] = [:]
+    private let cache = ImageMemoryCache<String>(megabytes: 100)
     private var failures: Set<String> = []
     private struct Flight {
         let id: UUID
@@ -21,7 +22,13 @@ final class ImageStore {
 
     init(media: (any MediaService)?) {
         self.media = media
+        Self.trim()
+        // Leaving the app is a quiet moment to bring the folder back under its limit.
+        background = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil,
+                                                            queue: .main) { _ in Self.trim() }
     }
+
+    private var background: NSObjectProtocol?
 
     func cached(_ path: String) -> UIImage? { cache[path] }
 
@@ -36,10 +43,19 @@ final class ImageStore {
             failures.remove(path)
             let file = Self.file(for: path)
             let task = Task<UIImage?, Never> {
+                // How long a photo took and where it came from (memory hits aren't logged).
+                let span = Log.span("image.uploaded")
                 // On the phone already: no download.
-                if let saved = await Self.read(file) { return saved }
-                guard let data = try? await media.imageData(path: path), let image = UIImage(data: data) else { return nil }
+                if let saved = await Self.read(file) {
+                    span.end(["from": "phone"])
+                    return saved
+                }
+                guard let data = try? await media.imageData(path: path), let image = UIImage(data: data) else {
+                    if !Task.isCancelled { span.end(["from": "server", "ok": "false"]) }
+                    return nil
+                }
                 Self.write(data, to: file)
+                span.end(["from": "server", "kb": "\(data.count / 1024)"])
                 return image
             }
             flight = Flight(id: UUID(), generation: generation, task: task)
@@ -61,8 +77,19 @@ final class ImageStore {
         }
     }
 
+    /// Whose photos the folder holds, so a restart keeps them and only a different account (or signing out) wipes them.
+    private static let ownerKey = "imageStore.owner"
+
+    /// Called when someone signs in, including when the app restores the session at launch: the saved photos stay if
+    /// they're this account's.
+    func signedIn(_ owner: UUID) {
+        if UserDefaults.standard.string(forKey: Self.ownerKey) != owner.uuidString { clear() }
+        UserDefaults.standard.set(owner.uuidString, forKey: Self.ownerKey)
+    }
+
     func clear() {
         generation += 1
+        UserDefaults.standard.removeObject(forKey: Self.ownerKey)
         Self.wipe()
         cache.removeAll()
         failures.removeAll()
@@ -89,11 +116,37 @@ final class ImageStore {
         return folder.appendingPathComponent(name)
     }
 
+    /// The most the folder keeps; past it, the photos viewed longest ago are deleted.
+    private static let diskLimit = 250 * 1024 * 1024
+
     private static func read(_ file: URL) async -> UIImage? {
         await Task.detached(priority: .userInitiated) {
             guard let data = try? Data(contentsOf: file) else { return nil }
+            // Marks it as just viewed, so trimming keeps it.
+            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
             return UIImage(data: data)
         }.value
+    }
+
+    /// Deletes the photos viewed longest ago until the folder is under its limit.
+    nonisolated private static func trim() {
+        Task.detached(priority: .background) {
+            let keys: [URLResourceKey] = [.contentModificationDateKey, .totalFileAllocatedSizeKey]
+            guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys) else { return }
+            let entries = files.compactMap { file -> (url: URL, date: Date, size: Int)? in
+                guard let values = try? file.resourceValues(forKeys: Set(keys)) else { return nil }
+                return (file, values.contentModificationDate ?? .distantPast, values.totalFileAllocatedSize ?? 0)
+            }
+            var total = entries.reduce(0) { $0 + $1.size }
+            guard total > diskLimit else { return }
+            var removed = 0
+            for entry in entries.sorted(by: { $0.date < $1.date }) where total > diskLimit {
+                try? FileManager.default.removeItem(at: entry.url)
+                total -= entry.size
+                removed += 1
+            }
+            Log.action("image.cache_trimmed", ["removed": "\(removed)", "kept_mb": "\(total / 1024 / 1024)"])
+        }
     }
 
     private static func write(_ data: Data, to file: URL) {

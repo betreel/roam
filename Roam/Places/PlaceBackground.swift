@@ -82,7 +82,9 @@ struct PlaceThumbnail: View {
 }
 
 @MainActor enum WebImageCache {
-    static var images: [URL: UIImage] = [:]
+    /// Google and Wikipedia pictures ready to draw: up to 80 MB unpacked, least recently used first out. The downloaded
+    /// files themselves sit in `URLCache` for as long as their headers allow.
+    static let images = ImageMemoryCache<URL>(megabytes: 80)
     private static var loading: Set<URL> = []
 
     /// Downloads photos before they're on screen (the next cards in a feed), so they're there when scrolled to. An expired
@@ -100,10 +102,23 @@ struct PlaceThumbnail: View {
         }
     }
 
-    private static func download(_ url: URL) async -> UIImage? {
-        guard let (data, response) = try? await URLSession.shared.data(from: url),
-              (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true else { return nil }
-        return UIImage(data: data)
+    /// The picture at a link, or nil when it doesn't load (cancelled because the view went away counts as nil too). Each
+    /// download is timed as `image.web`, with its host, size and whether it came from the phone's `URLCache`.
+    static func download(_ url: URL) async -> UIImage? {
+        let request = URLRequest(url: url)
+        let onPhone = URLCache.shared.cachedResponse(for: request) != nil
+        let span = Log.span("image.web", ["host": url.host() ?? "?", "from": onPhone ? "phone" : "web"])
+        guard let (data, response) = try? await URLSession.shared.data(for: request) else {
+            if !Task.isCancelled { span.end(["ok": "false"]) }
+            return nil
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+        guard (200..<300).contains(status), let image = UIImage(data: data) else {
+            span.end(["ok": "false", "status": "\(status)"])
+            return nil
+        }
+        span.end(["kb": "\(data.count / 1024)"])
+        return image
     }
 }
 
@@ -133,7 +148,7 @@ struct WebImage<Placeholder: View, Failure: View>: View {
             if let cached = WebImageCache.images[url] { image = cached; return }
             image = nil
             failed = false
-            if let loaded = await Self.load(GooglePhotoRefresh.replacements[url] ?? url) {
+            if let loaded = await WebImageCache.download(GooglePhotoRefresh.replacements[url] ?? url) {
                 WebImageCache.images[url] = loaded
                 image = loaded
                 return
@@ -141,7 +156,7 @@ struct WebImage<Placeholder: View, Failure: View>: View {
             guard !Task.isCancelled else { return }
             // Google's photo links expire: ask for a fresh one (saved for everyone) and try that before giving up.
             if let services, GooglePhotoRefresh.isGoogle(url), let fresh = await GooglePhotoRefresh.fresh(for: url, services: services),
-               let loaded = await Self.load(fresh) {
+               let loaded = await WebImageCache.download(fresh) {
                 WebImageCache.images[url] = loaded
                 image = loaded
                 return
@@ -150,12 +165,6 @@ struct WebImage<Placeholder: View, Failure: View>: View {
         }
     }
 
-    /// The picture at a link, or nil when it doesn't load (cancelled because the view went away counts as nil too).
-    private static func load(_ url: URL) async -> UIImage? {
-        guard let (data, response) = try? await URLSession.shared.data(from: url),
-              (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true else { return nil }
-        return UIImage(data: data)
-    }
 }
 
 /// Fresh links for Google photos whose links have expired, asked for at most once per link while the app is open.

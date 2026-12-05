@@ -95,8 +95,10 @@ Real Sign in with Apple (token exchange, reauthentication and revocation) needs 
   out of 5. Google's rating is shown separately as `★ 4.6 (1.2K)`.
 - **Photos:** your own photos come first. After that, a place uses Google, then a map with a pin. Cities, states and
   countries use Google's photo, cached and retried daily when missing, then Wikipedia.
-  - On the phone: uploaded photos are kept in the app's Caches folder (wiped on sign-out); Google's for as long as their
-    headers allow (a day), through `URLCache`; city and country photo links for three days. The Friends feed and Discover
+  - On the phone: uploaded photos are kept in the app's Caches folder (up to 250 MB, longest-unviewed first out; kept across
+    launches and wiped on sign-out or a different account); Google's for as long as their headers allow (a day), through
+    `URLCache`; city and country photo links for three days. Pictures ready to draw are held in memory up to 100 MB
+    (uploaded) and 80 MB (web), by unpacked size (`ImageMemoryCache`). The Friends feed and Discover
     download photos ahead of scrolling, and an expired Google link fetches a fresh one (`google-place` with `photoURL`).
   - Wikipedia blurbs are kept on the phone for a month (a page with no article for three days), in
     `Caches/wikipedia-guides.json`; Discover looks up its first ten cities' blurbs ahead of time.
