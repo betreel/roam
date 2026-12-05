@@ -59,11 +59,14 @@ final class MyPlacesModel {
     private(set) var error: String?
     private let services: AppServices
     private let ownerID: UUID
+    /// Your own places load everything; someone else's just what they've been to and saved, and their homes.
+    private let isSelf: Bool
     var ownerIDValue: UUID { ownerID }
 
-    init(services: AppServices, ownerID: UUID) {
+    init(services: AppServices, ownerID: UUID, isSelf: Bool = true) {
         self.services = services
         self.ownerID = ownerID
+        self.isSelf = isSelf
     }
 
     /// Saved places you haven't planned or been to, away from your home cities.
@@ -72,6 +75,7 @@ final class MyPlacesModel {
     }
 
     func load() async {
+        guard isSelf else { await loadOther(); return }
         do {
             async let been = services.lists.been(ownerID: ownerID)
             async let wishlist = services.lists.want(ownerID: ownerID)
@@ -101,6 +105,24 @@ final class MyPlacesModel {
                 pins = PlaceMapItem.items(been: beenEntries.map(\.experience), planned: planned, wishlist: refreshed.map(\.experience))
                 countries = MyPlacesCountry.countries(pins)
             }
+        } catch {
+            self.error = error.roamMessage
+        }
+    }
+
+    /// Someone else's globe: the places of theirs you can see, and their homes from their passport.
+    private func loadOther() async {
+        do {
+            async let been = services.lists.been(ownerID: ownerID)
+            async let wishlist = services.lists.want(ownerID: ownerID)
+            async let stamps = services.plans.passport(ownerID: ownerID)
+            let (beenEntries, wishlistEntries) = try await (been, wishlist)
+            passport = (try? await stamps) ?? passport
+            homeCities = HomeCities.distinct(passport.flatMap(\.cities).filter(\.isHome).map(\.city))
+            pins = PlaceMapItem.items(been: beenEntries.map(\.experience), planned: [], wishlist: wishlistEntries.map(\.experience))
+            countries = MyPlacesCountry.countries(pins)
+            hasLoaded = true
+            error = nil
         } catch {
             self.error = error.roamMessage
         }
@@ -150,178 +172,5 @@ enum HomeCities {
         cities.sorted { ($0.latitude == 0 && $0.longitude == 0 ? 1 : 0) < ($1.latitude == 0 && $1.longitude == 0 ? 1 : 0) }
             .uniqued { "\($0.countryCode ?? "")|\(GeographyKey.normalize($0.name))" }
             .sorted { first, second in cities.firstIndex(of: first) ?? 0 < cities.firstIndex(of: second) ?? 0 }
-    }
-}
-
-private enum MyPlacesSheet: String, Identifiable {
-    case homeCity
-    case markCity
-    case newTrip
-
-    var id: String { rawValue }
-}
-
-/// My Places tab: the globe, with your countries on a card that comes up over it.
-struct MyPlacesRootView: View {
-    @Environment(AppServices.self) private var services
-    @Environment(SessionStore.self) private var session
-    @Environment(AppRouter.self) private var router
-    @Environment(LibraryStore.self) private var library
-    @State private var model: MyPlacesModel?
-    @State private var detent = GlobeSheetDetent.half
-    @State private var recenterToken = 0
-    @State private var sheet: MyPlacesSheet?
-    @State private var tab = MyPlacesTab.saved
-    @State private var query = ""
-    @State private var placeSearch = PlaceSearch()
-    @FocusState private var searching: Bool
-    @State private var focusRegion: MKCoordinateRegion?
-
-    private var hasQuery: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
-
-    private var searchField: some View {
-        // Lowered over the dark globe it's plain glass like the buttons there, with a more solid field and white text.
-        let overGlobe = detent == .peek
-        // White text only while it rests as dark glass on the globe (the card says so); dragged up, it's ordinary.
-        return RoamSearchField(prompt: "Search places", text: $query, focus: $searching, style: overGlobe ? .bare : .glass,
-                               identifier: "myplaces-search")
-        .onChange(of: searching) { _, focused in
-            guard focused, detent != .full else { return }
-            // The card glides up; it rebuilds the field, so the cursor goes back once it has settled.
-            withAnimation(.smooth(duration: 0.35)) { detent = .full }
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(360))
-                searching = true
-            }
-        }
-    }
-
-    /// The same search results as Discover, with your own places matched first.
-    private var searchResults: some View {
-        PlaceSearchResults(query: query, placeSearch: placeSearch, mine: model?.pins ?? [])
-    }
-
-    private func showWorld() {
-        focusRegion = nil
-        recenterToken += 1
-    }
-
-    private var sheetLayout: some View {
-        GlobeSheetLayout(detent: $detent, peekHeight: 72, bottomOverlap: detent == .full ? RoamTabBar.reservedHeight + 16 : 0,
-                         headerLabel: "My Places",
-                         headerIdentifier: "myplaces-sheet-header", onRefresh: { await model?.load() }, floatsWhenPeeking: true,
-                         floatingBottomMargin: RoamTabBar.margin, floatingSideMargin: RoamTabBar.sideMargin,
-                         collapsesHeaderOnScroll: true, floatingHeight: RoamTabBar.height, peekOpacity: 0,
-                         // Tapping the header (outside the search field) flips between halfway and fully up.
-                         headerTapToggles: detent != .peek, scrollToTopToken: router.scrollToTopRequests[.myPlaces] ?? 0) {
-            globe
-        } header: {
-            // A search bar for every place, there at every height; opened up, your places sit under it.
-            VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                searchField
-                if detent != .peek, !hasQuery {
-                    Text("My Places").font(.roamTitle()).foregroundStyle(Roam.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    MyPlacesTabPicker(tab: $tab)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } content: {
-            if hasQuery {
-                searchResults
-            } else if let model, model.hasLoaded {
-                switch tab {
-                case .been: BeenTab(model: model, onAddHome: { sheet = .homeCity })
-                case .saved: SavedTab(model: model, onNewTrip: { sheet = .newTrip })
-                }
-            } else if let error = model?.error {
-                InlineRetryView(message: error) { Task { await model?.load() } }
-            } else {
-                SkeletonList(rows: 4)
-            }
-        }
-    }
-
-    var body: some View {
-        sheetLayout
-        .task(id: query) { await placeSearch.run(query, services: services) }
-        // Tapping My Places in the tab bar: back to its home page, the card halfway with its list at the top.
-        .onChange(of: router.scrollToTopRequests[.myPlaces]) { _, _ in
-            query = ""; searching = false; tab = .saved
-            withAnimation(.smooth(duration: 0.35)) { detent = .half }
-        }
-        // Leaving the tab puts it back on its home page: no search, the card halfway as it opens.
-        .onChange(of: router.selectedTab) { _, tab in
-            guard tab != .myPlaces else { return }
-            query = ""; searching = false; detent = .half; self.tab = .saved
-        }
-        .sheet(item: $sheet) { which in
-            switch which {
-            case .homeCity:
-                DestinationPickerSheet(purpose: .homeCity, title: "Home city") { city in Task { await model?.setHome(city, present: true) } }
-            case .markCity:
-                DestinationPickerSheet(purpose: .homeCity, title: "City you've been to") { city in Task { await model?.markVisited(city) } }
-            case .newTrip:
-                TripEditorSheet(draft: TripDraft()) { _ in Task { await model?.load() } }.presentationBackground(Roam.paper)
-            }
-        }
-        .animation(.spring(duration: 0.35), value: detent)
-        .navigationTitle("My Places")
-        .navigationBarTitleDisplayMode(.inline)
-        // Fully up, the standard tab bar is at the bottom; lower down the search bubble takes its place.
-        .roamTabBar(hidden: detent != .full)
-        .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbar {
-            // Back to Discover over the globe; fully up the tab bar is there instead.
-            if detent != .full {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { router.selectedTab = .forYou } label: { Image(systemName: "chevron.left") }
-                        .accessibilityLabel("Back to Discover")
-                        .tapID("myplaces-back")
-                }
-            }
-            // Recentring only matters while the globe is in view.
-            if detent != .full {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { showWorld() } label: { Image(systemName: "scope") }
-                        .accessibilityLabel("Recenter globe")
-                        .tapID("recenter-globe")
-                }
-            }
-            ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
-            SettingsToolbarItem()
-        }
-        .task {
-            if model == nil, let me = session.userID { model = MyPlacesModel(services: services, ownerID: me) }
-            await model?.load()
-        }
-        .onChange(of: library.revision) { _, _ in Task { await model?.load() } }
-        // Switching tabs turns the globe to that tab's places.
-        .onChange(of: tab) { _, _ in showWorld() }
-        .onChange(of: router.path(for: .myPlaces).isEmpty) { _, isRoot in if isRoot { Task { await model?.load() } } }
-        .screenIdentifier("myplaces-root")
-    }
-
-    /// The Earth, with your countries filled in and your places as dots. Spin and zoom it freely.
-    @ViewBuilder private var globe: some View {
-        if let model, model.hasLoaded {
-            // The map is the same whichever tab is open: green where you've been, blue where you're going, yellow what
-            // you've saved.
-            let pins = model.pins
-            GlobeMapView(pins: pins.map { MapPin(id: $0.id.uuidString, name: $0.experience.name, category: nil, latitude: $0.experience.latitude, longitude: $0.experience.longitude) },
-                         // Countries always show everything, been (green) over going (blue) over saved (yellow),
-                         // whichever tab is open.
-                         shadedCountryCodes: Set(PlaceMapItem.countryTints(model.pins).keys),
-                         focusRegion: focusRegion,
-                         focusToken: recenterToken,
-                         onSelectPin: { pin in if let id = UUID(uuidString: pin.id) { router.push(.experience(id)) } },
-                         globeCenter: PlaceMapItem.startingRegion(pins.isEmpty ? model.pins : pins).center,
-                         countryTints: PlaceMapItem.countryTints(model.pins),
-                         // Countries aren't tappable here: the globe just shows them.
-                         pinTints: Dictionary(uniqueKeysWithValues: pins.map { ($0.id.uuidString, UIColor($0.state.markerColor)) }))
-                .mapAccessibility("Globe of the places you've been, planned and saved", identifier: "myplaces-map")
-        } else {
-            Color.black
-        }
     }
 }

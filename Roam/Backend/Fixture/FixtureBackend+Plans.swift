@@ -68,6 +68,10 @@ extension FixtureBackend: PlanService {
                   isOwn: row.owner == viewer, itemCount: row.items.count)
     }
 
+    func memberTrips(memberID: UUID) async throws -> [TripSummary] {
+        try await myTrips().filter { $0.owner.id == memberID }
+    }
+
     func myTrips() async throws -> [TripSummary] {
         let me = try await authenticatedActor()
         return trips.values.filter { canEditTrip($0, viewer: me) }.sorted { $0.createdAt > $1.createdAt }.map { tripSummary($0, viewer: me) }
@@ -271,6 +275,7 @@ extension FixtureBackend: PlanService {
     }
 
     func refreshGoogleDetails(experienceIDs: [UUID]) async -> Bool { false }
+    func refreshGooglePhoto(_ url: URL) async -> URL? { nil }
 
     func countryPhoto(code: String, region: String?, name: String) async -> (url: URL, credit: String?)? { nil }
 
@@ -353,6 +358,10 @@ extension FixtureBackend: PlanService {
     func removeMyVisitTag(visitID: UUID) async throws {
         let me = try await authenticatedActor()
         visits[visitID]?.companionIDs.removeAll { $0 == me }
+    }
+
+    func sharedBetween(otherID: UUID) async throws -> [DirectShare] {
+        try await sharedWithMe().filter { $0.sender.id == otherID }
     }
 
     func sharedWithMe() async throws -> [DirectShare] {

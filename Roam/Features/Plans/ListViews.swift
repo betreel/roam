@@ -19,16 +19,16 @@ struct PlaceListsView: View {
                 case .idle, .loading: SkeletonList(rows: 3)
                 case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
                 case .loaded(let value):
-                    if !value.isEmpty {
-                        VStack(spacing: 0) {
-                            ForEach(value) { list in
-                                ListRow(list: list) { router.push(.list(list.id)) }
-                                    .accessibilityIdentifier("list-\(list.title)")
-                                if list.id != value.last?.id { RowSeparator() }
-                            }
+                    // Your wishlist is always the first list.
+                    VStack(spacing: 0) {
+                        wishlistRow
+                        ForEach(value) { list in
+                            RowSeparator()
+                            ListRow(list: list) { router.push(.list(list.id)) }
+                                .accessibilityIdentifier("list-\(list.title)")
                         }
-                        .roamCard(padding: Theme.Spacing.m)
                     }
+                    .roamCard(padding: Theme.Spacing.m)
                     newListBubble
                 }
                 if !received.isEmpty {
@@ -59,6 +59,31 @@ struct PlaceListsView: View {
         .task { await load() }
         .refreshable { await load() }
         .screenIdentifier("place-lists")
+    }
+
+    /// Everything you've saved, by country: the same row as a list, with the saved bookmark.
+    private var wishlistRow: some View {
+        Button { router.push(.wishlist) } label: {
+            HStack(spacing: Theme.Spacing.m) {
+                // Your wishlist, pictured by a place you've saved, with the yellow saved mark.
+                ZStack(alignment: .bottomTrailing) {
+                    WishlistCover()
+                    StatusMark(state: .wishlist).scaleEffect(0.75).offset(x: 6, y: 6)
+                }
+                VStack(alignment: .leading, spacing: -2) {
+                    Text("Wishlist").font(.headline)
+                    Text("Places, cities and countries you've saved").font(.footnote).foregroundStyle(Roam.inkMuted).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Roam.inkMuted)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(Roam.ink)
+            .padding(.vertical, Theme.Spacing.s)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .tapID("list-wishlist")
     }
 
     /// The standard full-width bubble, in the list colour.
@@ -108,12 +133,7 @@ private struct ListRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Theme.Spacing.m) {
-                Image(systemName: "list.bullet")
-                    .font(.headline)
-                    .foregroundStyle(Roam.ink)
-                    .frame(width: 48, height: 48)
-                    .background(Roam.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .accessibilityHidden(true)
+                ListCover(listID: list.id)
                 VStack(alignment: .leading, spacing: -2) {
                     Text(list.title).font(.headline).lineLimit(1).truncationMode(.tail)
                     Text(subtitle).font(.footnote).foregroundStyle(Roam.inkMuted).lineLimit(1)
@@ -316,6 +336,7 @@ struct PlaceListDetailView: View {
     private func remove(_ item: PlaceListItem) async {
         do {
             try await services.plans.setListItem(listID: listID, experienceID: item.id, note: item.note, present: false)
+            ListCover.forget(listID)
             await load()
         } catch { actionError = error.roamMessage }
     }
@@ -381,6 +402,7 @@ struct AddPlacesToListSheet: View {
             }
             let adding = !inList.contains(place.id)
             try await services.plans.setListItem(listID: listID, experienceID: place.id, note: "", present: adding)
+            ListCover.forget(listID)
             if adding { inList.insert(place.id) } else { inList.remove(place.id) }
             error = nil
         } catch { self.error = error.roamMessage }
@@ -462,6 +484,7 @@ struct AddToListSheet: View {
     private func add(to listID: UUID) async {
         do {
             try await services.plans.setListItem(listID: listID, experienceID: experienceID, note: note, present: true)
+            ListCover.forget(listID)
             dismiss()
         } catch { self.error = error.roamMessage }
     }
@@ -564,5 +587,38 @@ struct ShareSheet: View {
             }
         }
         dismiss()
+    }
+}
+
+/// The lists someone has shared with you, opened from their profile: the same rows as your own Lists.
+struct SharedListsView: View {
+    let name: String
+    let lists: [PlaceList]
+
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        ScrollView {
+            if lists.isEmpty {
+                EmptyStateView(systemImage: "list.bullet", title: "No lists yet",
+                               message: "Lists \(name) shares with you appear here.")
+                    .padding(Theme.Spacing.l)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(lists) { list in
+                        ListRow(list: list) { router.push(.list(list.id)) }
+                            .accessibilityIdentifier("list-\(list.title)")
+                        if list.id != lists.last?.id { RowSeparator() }
+                    }
+                }
+                .roamCard(padding: Theme.Spacing.m)
+                .padding(Theme.Spacing.l)
+            }
+        }
+        .contentMargins(.bottom, RoamTabBar.reservedHeight, for: .scrollContent)
+        .background(Roam.paper)
+        .navigationTitle("\(name)'s lists")
+        .navigationBarTitleDisplayMode(.inline)
+        .screenIdentifier("shared-lists")
     }
 }

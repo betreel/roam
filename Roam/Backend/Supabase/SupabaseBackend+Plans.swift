@@ -4,6 +4,7 @@ import Supabase
 
 extension SupabaseBackend: PlanService {
     func myTrips() async throws -> [TripSummary] { try await rpc("my_trips") }
+    func memberTrips(memberID: UUID) async throws -> [TripSummary] { try await rpc("member_trips", ["p_member": RPC.uuid(memberID)]) }
 
     func trip(id: UUID) async throws -> TripDetail {
         try await rpc("trip_detail", ["p_trip_id": RPC.uuid(id)])
@@ -95,6 +96,19 @@ extension SupabaseBackend: PlanService {
         return !updated.isEmpty
     }
 
+    func refreshGooglePhoto(_ url: URL) async -> URL? {
+        guard let snapshot = try? await requestSnapshot(), snapshot.userID != nil else { return nil }
+        var request = URLRequest(url: config.supabaseURL.appendingPathComponent("functions/v1/google-place"))
+        request.httpMethod = "POST"
+        snapshot.headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["photoURL": url.absoluteString])
+        guard let (body, response) = try? await send(request), (response as? HTTPURLResponse)?.statusCode == 200,
+              let result = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let link = result["photoURL"] as? String, let fresh = URL(string: link), fresh != url else { return nil }
+        return fresh
+    }
+
     func savedRegions() async throws -> [String] { try await rpc("my_saved_regions") }
 
     func myPhotos(experienceID: UUID?, country: String?, region: String?, regionName: String?, city: String?) async -> [String] {
@@ -171,6 +185,7 @@ extension SupabaseBackend: PlanService {
     }
 
     func sharedWithMe() async throws -> [DirectShare] { try await rpc("shared_with_me") }
+    func sharedBetween(otherID: UUID) async throws -> [DirectShare] { try await rpc("shared_between", ["p_other": RPC.uuid(otherID)]) }
 
     func listRecipients(listID: UUID) async throws -> [MemberSummary] {
         try await rpc("list_recipients", ["p_list_id": RPC.uuid(listID)])

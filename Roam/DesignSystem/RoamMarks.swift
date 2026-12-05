@@ -60,72 +60,31 @@ struct StatusMark: View {
     let color: Color
     let label: String
     var size: CGFloat = 24
+    /// The symbol's colour: white on the state colours; on a home's ink circle, the paper colour so it shows in dark mode.
+    var glyph: Color = .white
+
+    /// A home's house: ink with the symbol in paper, so it reads in light and dark mode.
+    static let home = StatusMark(symbol: "house.fill", color: Roam.home, label: "Home", glyph: Roam.paper)
 
     init(state: PlaceState, size: CGFloat = 24) {
         self.init(symbol: state.markerSymbol, color: state.markerColor, label: state.title, size: size)
     }
 
     /// A mark of its own, like a home's black house.
-    init(symbol: String, color: Color, label: String, size: CGFloat = 24) {
+    init(symbol: String, color: Color, label: String, size: CGFloat = 24, glyph: Color = .white) {
         self.symbol = symbol
         self.color = color
         self.label = label
         self.size = size
+        self.glyph = glyph
     }
 
     var body: some View {
         Circle().fill(color)
-            .overlay(Image(systemName: symbol).font(.system(size: size * 0.46, weight: .bold)).foregroundStyle(.white))
+            .overlay(Image(systemName: symbol).font(.system(size: size * 0.46, weight: .bold)).foregroundStyle(glyph))
             .frame(width: size, height: size)
             .accessibilityElement()
             .accessibilityLabel(label)
-    }
-}
-
-/// The signed-in member's avatar, opening their profile from any tab's navigation bar.
-struct ProfileAvatarButton: View {
-    /// The picture's size; the system toolbar draws its own glass circle around it, so its copy passes a smaller one.
-    /// The same size on every tab.
-    static let standardSize: CGFloat = 40
-    var size: CGFloat = standardSize
-    @Environment(AppRouter.self) private var router
-    @Environment(SessionStore.self) private var session
-
-    var body: some View {
-        // Your profile picture (or initials) opens your profile and settings.
-        Button { router.push(.ownProfile) } label: {
-            if let me = session.profile?.summary {
-                // A thin white ring and soft shadow, like your picture by the comment field.
-                AvatarView(member: me, size: size)
-                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                    .shadow(color: .black.opacity(0.12), radius: 6, y: 1)
-            } else {
-                Image(systemName: "person.crop.circle")
-                    .font(.system(size: size * 0.6, weight: .regular))
-                    .foregroundStyle(Roam.ink)
-                    .frame(width: size, height: size)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Profile and settings")
-        .tapID("open-profile")
-    }
-}
-
-/// Your profile picture at the top right of each tab, always in a glass circle of its own (on iOS 26 a spacer keeps it out
-/// of any group of buttons beside it), so it looks the same on Discover, Friends and My Places.
-struct SettingsToolbarItem: ToolbarContent {
-    var body: some ToolbarContent {
-        if #available(iOS 26.0, *) {
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-        }
-        if #available(iOS 26.0, *) {
-            // Just the picture: the toolbar's own glass ring is hidden.
-            ToolbarItem(placement: .topBarTrailing) { ProfileAvatarButton() }
-                .sharedBackgroundVisibility(.hidden)
-        } else {
-            ToolbarItem(placement: .topBarTrailing) { ProfileAvatarButton() }
-        }
     }
 }
 
@@ -185,6 +144,8 @@ struct PlacePhotoView: View {
     var cornerRadius: CGFloat = Theme.cornerRadius
     /// Where the place is: with no photo, a map of the spot stands in.
     var location: CLLocationCoordinate2D?
+    /// The photo is still being looked up: a plain tile until it's known, so the map doesn't flash up first.
+    var pending = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -195,7 +156,8 @@ struct PlacePhotoView: View {
                     if let path {
                         RemoteImageView(path: path, accessibilityLabel: label)
                     } else if let url {
-                        WebImage(url: url) { ProgressView() } failure: {
+                        // While it loads, just the plain tile: no spinner, no map.
+                        WebImage(url: url) { Color.clear } failure: {
                             if let location {
                                 MapStill(coordinate: location, symbol: placeholderSymbol, textInset: height >= 150 ? height * 0.36 : 0)
                             } else {
@@ -203,6 +165,8 @@ struct PlacePhotoView: View {
                             }
                         }
                         .accessibilityLabel(label)
+                    } else if pending {
+                        Color.clear
                     } else if let location {
                         MapStill(coordinate: location, symbol: placeholderSymbol, textInset: height >= 150 ? height * 0.36 : 0)
                     } else {
@@ -245,5 +209,25 @@ struct PhotoCard<Content: View>: View {
         .background(Roam.paperRaised)
         .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
         .shadow(color: .black.opacity(0.07), radius: 10, y: 2)
+    }
+}
+
+/// Lines a comment's picture up with its words: centred on the name and the first line of what they said, so a one-line
+/// comment sits centred beside the picture and a longer one still starts level with it.
+extension VerticalAlignment {
+    private enum CommentLead: AlignmentID {
+        static func defaultValue(in d: ViewDimensions) -> CGFloat { d[VerticalAlignment.center] }
+    }
+
+    static let commentLead = VerticalAlignment(CommentLead.self)
+}
+
+extension View {
+    /// On a comment's words (the name above what they said): where its picture's centre lines up.
+    func commentLead(name: UIFont.TextStyle = .subheadline, body: UIFont.TextStyle, spacing: CGFloat) -> some View {
+        alignmentGuide(.commentLead) { d in
+            let firstTwoLines = UIFont.preferredFont(forTextStyle: name).lineHeight + spacing + UIFont.preferredFont(forTextStyle: body).lineHeight
+            return min(d.height, firstTwoLines) / 2
+        }
     }
 }

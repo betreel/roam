@@ -1,7 +1,10 @@
+import CryptoKit
 import SwiftUI
 import UIKit
 
-/// Loads private media through the media service (signed/authorized reads) with an in-memory cache.
+/// Loads private media through the media service (signed/authorized reads). Each photo is kept in memory and on the phone
+/// (the app's Caches folder, under its storage path), so it shows straight away next time, even after a restart; signing
+/// out (or another account signing in) wipes them.
 @MainActor
 @Observable
 final class ImageStore {
@@ -31,9 +34,13 @@ final class ImageStore {
         if let pending = inFlight[path] { flight = pending }
         else {
             failures.remove(path)
+            let file = Self.file(for: path)
             let task = Task<UIImage?, Never> {
-                guard let data = try? await media.imageData(path: path) else { return nil }
-                return UIImage(data: data)
+                // On the phone already: no download.
+                if let saved = await Self.read(file) { return saved }
+                guard let data = try? await media.imageData(path: path), let image = UIImage(data: data) else { return nil }
+                Self.write(data, to: file)
+                return image
             }
             flight = Flight(id: UUID(), generation: generation, task: task)
             inFlight[path] = flight
@@ -47,8 +54,16 @@ final class ImageStore {
         return Task.isCancelled ? nil : cache[path]
     }
 
+    /// Downloads photos before they're on screen (the next posts in a feed), so they're there when scrolled to.
+    func prefetch(_ paths: [String]) {
+        for path in paths where cache[path] == nil && inFlight[path] == nil && !failures.contains(path) {
+            Task(priority: .utility) { _ = await image(for: path) }
+        }
+    }
+
     func clear() {
         generation += 1
+        Self.wipe()
         cache.removeAll()
         failures.removeAll()
         inFlight.values.forEach { $0.task.cancel() }
@@ -60,6 +75,36 @@ final class ImageStore {
         inFlight.removeValue(forKey: path)?.task.cancel()
         failures.remove(path)
         cache[path] = image
+        if let data = image.jpegData(compressionQuality: 0.9) { Self.write(data, to: Self.file(for: path)) }
+    }
+
+    // MARK: On the phone
+
+    private static let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("roam-photos", isDirectory: true)
+
+    /// A photo's file, named by a hash of its storage path (which never changes, unlike its signed download link).
+    private static func file(for path: String) -> URL {
+        let name = SHA256.hash(data: Data(path.utf8)).map { String(format: "%02x", $0) }.joined()
+        return folder.appendingPathComponent(name)
+    }
+
+    private static func read(_ file: URL) async -> UIImage? {
+        await Task.detached(priority: .userInitiated) {
+            guard let data = try? Data(contentsOf: file) else { return nil }
+            return UIImage(data: data)
+        }.value
+    }
+
+    private static func write(_ data: Data, to file: URL) {
+        Task.detached(priority: .utility) {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? data.write(to: file, options: .atomic)
+        }
+    }
+
+    private static func wipe() {
+        Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: folder) }
     }
 }
 
@@ -80,7 +125,8 @@ struct RemoteImageView: View {
     var body: some View {
         ZStack {
             Rectangle().fill(Theme.subtleFill)
-            if let image, loadedIdentity == identity {
+            // A photo already in memory shows on the first frame, not after a blank one.
+            if let image = (loadedIdentity == identity ? image : nil) ?? path.flatMap(store.cached) {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
@@ -98,8 +144,8 @@ struct RemoteImageView: View {
                 .disabled(path == nil)
                 .accessibilityLabel(path == nil ? "No photo" : "Photo unavailable. Retry")
             } else {
-                ProgressView()
-                    .accessibilityLabel("Loading photo")
+                // Loading: just the plain tile, no spinner.
+                Color.clear.accessibilityLabel("Loading photo")
             }
         }
         .clipped()
@@ -136,7 +182,8 @@ struct AvatarView: View {
     var body: some View {
         ZStack {
             Circle().fill(Theme.accentFill)
-            if let image, loadedIdentity == identity {
+            // A picture already in memory shows on the first frame instead of the initials flashing first.
+            if let image = (loadedIdentity == identity ? image : nil) ?? member.avatarPath.flatMap(store.cached) {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 Text(initials)

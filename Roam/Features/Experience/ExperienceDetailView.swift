@@ -457,10 +457,13 @@ struct ExperienceDetailView: View {
     private func galleryItems(_ summary: ExperienceSummary) -> [PlaceGalleryItem] {
         var items: [PlaceGalleryItem] = []
         // Your own photos of it take Google's place (for you); friends' visit photos follow either way.
-        if !myPhotos.isEmpty { items += myPhotos.map { .visitPhoto(path: $0) } }
+        if !myPhotos.isEmpty { items += myPhotos.map { .visitPhoto(path: $0, credit: "You") } }
         else if let url = summary.photoURL { items.append(.photo(url, credit: summary.photoCredit)) }
-        let visitPhotos = friendMemories.flatMap { $0.media.sorted { $0.position < $1.position } }.prefix(8)
-        items += visitPhotos.map { .visitPhoto(path: $0.path) }
+        // Friends' visit photos, each credited to whoever took it.
+        let visitPhotos = friendMemories.flatMap { memory in
+            memory.media.sorted { $0.position < $1.position }.map { (path: $0.path, credit: memory.author.displayName) }
+        }.prefix(8)
+        items += visitPhotos.map { .visitPhoto(path: $0.path, credit: $0.credit) }
         return items
     }
 

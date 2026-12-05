@@ -316,6 +316,8 @@ protocol NotificationService: AnyObject, Sendable {
 
 protocol PlanService: AnyObject, Sendable {
     func myTrips() async throws -> [TripSummary]
+    /// A friend's trips (owned or joined), which friends can see.
+    func memberTrips(memberID: UUID) async throws -> [TripSummary]
     func trip(id: UUID) async throws -> TripDetail
     func saveTrip(_ draft: TripDraft) async throws -> TripSummary
     func setTripDates(_ draft: TripDraft) async throws -> TripSummary
@@ -342,6 +344,8 @@ protocol PlanService: AnyObject, Sendable {
     func passport(ownerID: UUID) async throws -> [PassportCountry]
     /// Looks places up on Google for a photo and star rating, at most about once a week each. True when any changed.
     func refreshGoogleDetails(experienceIDs: [UUID]) async -> Bool
+    /// A fresh link for a Google photo whose link no longer loads (they expire), saved for everyone; nil when there's none.
+    func refreshGooglePhoto(_ url: URL) async -> URL?
     /// A country's photo from its own Google entry, with its credit; nil when there isn't one.
     func countryPhoto(code: String, region: String?, name: String) async -> (url: URL, credit: String?)?
     /// A town or city's photo from its own Google entry; `fullName` is "Waterloo, Ontario, Canada".
@@ -360,6 +364,8 @@ protocol PlanService: AnyObject, Sendable {
     func setListItem(listID: UUID, experienceID: UUID, note: String, present: Bool) async throws
     func share(_ target: ShareTarget, with recipient: UUID, message: String, operationID: UUID) async throws
     func sharedWithMe() async throws -> [DirectShare]
+    /// Everything you and one friend have sent each other, newest first.
+    func sharedBetween(otherID: UUID) async throws -> [DirectShare]
     func listRecipients(listID: UUID) async throws -> [MemberSummary]
     func revokeListShare(listID: UUID, recipientID: UUID) async throws
     func removeMyVisitTag(visitID: UUID) async throws

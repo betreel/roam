@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// It snaps the screen as it is (offered as the report's screenshot), then opens Report a bug.
 struct BugReportButton: View {
     /// The same size as your profile picture beside it.
-    private let size = ProfileAvatarButton.standardSize
+    private let size: CGFloat = 40
     @State private var report: BugReportContext?
 
     var body: some View {

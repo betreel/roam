@@ -159,6 +159,7 @@ struct EditProfileView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: EditProfileModel?
     @State private var photoItem: PhotosPickerItem?
+    @State private var choosingPhoto = false
     @State private var showsHomePicker = false
     @State private var homes: [Destination] = []
     @State private var confirmingDiscard = false
@@ -183,6 +184,12 @@ struct EditProfileView: View {
                     if model?.hasChanges == true { confirmingDiscard = true } else { dismiss() }
                 }
                 .tapID("edit-profile-cancel")
+                // Attached to Cancel, so the question pops up from it rather than mid-screen.
+                .confirmationDialog("Discard your changes?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+                    Button("Discard changes", role: .destructive) { model?.discard(); dismiss() }
+                        .tapID("edit-profile-confirm-discard")
+                    Button("Keep editing", role: .cancel) {}
+                }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button {
@@ -195,10 +202,7 @@ struct EditProfileView: View {
             }
         }
         .sheet(isPresented: $showsHomePicker) { DestinationPickerSheet(purpose: .homeCity) }
-        .confirmationDialog("Discard your changes?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
-            Button("Discard changes", role: .destructive) { model?.discard(); dismiss() }
-            Button("Keep editing", role: .cancel) {}
-        }
+        .photosPicker(isPresented: $choosingPhoto, selection: $photoItem, matching: .images)
         .onChange(of: destinations.pickedHomeCity) { _, picked in
             guard let picked else { return }
             destinations.pickedHomeCity = nil
@@ -243,25 +247,33 @@ struct EditProfileView: View {
                     Text(error).foregroundStyle(Theme.disliked).accessibilityIdentifier("edit-profile-error")
                 }
             }
+            // Your picture on the left with two small buttons beside it: Change (opens Photos) and a red Remove. They're
+            // borderless buttons, so each takes only its own taps (plain buttons in one form row all fire together, which
+            // is how Change photo used to remove it).
             Section {
                 HStack(spacing: Theme.Spacing.l) {
                     ZStack {
                         AvatarView(member: MemberSummary(id: model.userID, handle: model.draft.handle, displayName: model.draft.displayName,
-                                                         avatarPath: model.draft.avatarPath), size: 72)
+                                                         avatarPath: model.draft.avatarPath), size: 64)
                         if model.avatarBusy { ProgressView() }
                     }
-                    VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                        PhotosPicker(selection: $photoItem, matching: .images) {
-                            Text(model.draft.avatarPath == nil ? "Add photo" : "Change photo")
+                    HStack(spacing: Theme.Spacing.s) {
+                        Button { choosingPhoto = true } label: {
+                            Label(model.draft.avatarPath == nil ? "Add photo" : "Change", systemImage: "photo")
                         }
-                        .disabled(model.avatarBusy)
-                        .accessibilityIdentifier("edit-profile-photo")
+                        .buttonStyle(PillButtonStyle())
+                        .tapID("edit-profile-photo")
                         if model.draft.avatarPath != nil {
-                            Button { model.removeAvatar() } label: { Text("Remove photo").foregroundStyle(Theme.disliked) }
-                                .disabled(model.avatarBusy)
-                                .tapID("edit-profile-remove-photo")
+                            Button(role: .destructive) { model.removeAvatar() } label: {
+                                Label("Remove", systemImage: "trash")
+                            }
+                            .buttonStyle(PillButtonStyle(tint: Roam.signal))
+                            .tapID("edit-profile-remove-photo")
                         }
                     }
+                    .labelStyle(.titleAndIcon)
+                    .disabled(model.avatarBusy)
+                    Spacer(minLength: 0)
                 }
                 if let avatarError = model.avatarError {
                     Text(avatarError).font(.footnote).foregroundStyle(Theme.disliked)

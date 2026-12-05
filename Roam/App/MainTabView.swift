@@ -160,6 +160,21 @@ struct RoamTabBar: View {
         .padding(4)
         .frame(height: Self.height)
         .floatingBubble(Capsule())
+        // Swiping up on the bar asks the open tab to bring up its card (Profile, when its card is swiped away).
+        .simultaneousGesture(DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                // The swiped-away card follows the finger up from the bar.
+                guard abs(value.translation.height) > abs(value.translation.width) else { return }
+                router.tabBarLift = max(0, -value.translation.height)
+            }
+            .onEnded { value in
+                let raised = value.translation.height < -24 || value.predictedEndTranslation.height < -80
+                if raised, abs(value.translation.height) > abs(value.translation.width) {
+                    Log.action("tabbar.swipe_up", ["tab": selection.rawValue])
+                    router.tabBarSwipedUp(selection)
+                }
+                withAnimation(.spring(duration: 0.32, bounce: 0)) { router.tabBarLift = 0 }
+            })
         // Wider at the sides than below: the screen's corners curve in, so this leaves the same gap at the corners.
         .padding(.horizontal, Self.sideMargin)
         .padding(.bottom, Self.margin)
@@ -175,15 +190,17 @@ struct RouteDestinationView: View {
         case .findPeople:
             FindPeopleView()
         case .ownProfile:
-            ProfileRootView()
+            OwnProfileView()
         case .trip(let id):
             TripDetailView(tripID: id)
         case .placeGroup(let title, let subtitle, let ids):
             PlaceGroupView(title: title, subtitle: subtitle, ids: ids)
         case .homeCity(let city):
             HomeCityView(city: city)
-        case .city(let destination, let ownerID):
-            CityPageView(destination: destination, ownerID: ownerID)
+        // A city page looks the same however it's opened (from a friend's passport too): your own view, with friends'
+        // activity in its section.
+        case .city(let destination, _):
+            CityPageView(destination: destination)
         case .cityAt(let latitude, let longitude):
             CityAtView(coordinate: latitude.flatMap { lat in longitude.map { CLLocationCoordinate2D(latitude: lat, longitude: $0) } })
         case .wishlistCountry(let code, let title):
@@ -194,18 +211,24 @@ struct RouteDestinationView: View {
             CountryPageView(code: area.countryCode ?? "", region: area)
         case .passport(let ownerID, let name):
             PassportView(ownerID: ownerID, name: name)
-        case .passportCountry(let ownerID, let country):
-            PassportCountryView(ownerID: ownerID, country: country)
         case .passportCity(let ownerID, let city):
             PassportCityView(ownerID: ownerID, city: city)
         case .lists:
             PlaceListsView()
         case .receivedShares:
             ReceivedSharesView()
-        case .tripInvitations:
-            TripInvitationsView()
+        case .trips:
+            TripsView()
+        case .wishlist:
+            WishlistView()
         case .list(let id):
             PlaceListDetailView(listID: id)
+        case .sharedLists(let name, let lists):
+            SharedListsView(name: name, lists: lists)
+        case .tripsWith(let id, let name):
+            TripsWithView(friendID: id, name: name)
+        case .sharedBetween(let id, let name, let focus):
+            SharedBetweenView(friendID: id, name: name, focus: focus)
         case .taste:
             TasteEditorView()
         case .globe(let userID):
@@ -229,7 +252,7 @@ struct RouteDestinationView: View {
         case .experience(let id):
             PlaceBrowserView(startID: id)
         case .member(let id):
-            ProfileView(userID: id)
+            ProfileGlobeView(userID: id)
         case .memberList(let id, let kind):
             PersonalListsView(ownerID: id, initialKind: kind)
         case .gallery(let experienceID, let visitID):
@@ -276,6 +299,8 @@ struct SheetContent: View {
             RatingFlowView(request: request) { completion in saved(request, completion) }
         case .logPlace:
             LogPlaceSheet { request, completion in saved(request, completion) }
+        case .findPeople:
+            FindPeopleView(asSheet: true)
         }
     }
 }

@@ -13,49 +13,54 @@ struct FeedRootView: View {
     @State private var scrolledDown = false
     @State private var navigationBarHidden = true
 
-    private static let barHeight: CGFloat = 44
+    private static let barHeight: CGFloat = 48
 
-    /// "+ Log a place" on the left, then Add friends and your profile, each in its own glass circle, as on Discover.
+    /// A "Search for friends" bar that slides up Add friends (your requests and friends, with the search ready to type), then
+    /// a white Log bubble.
     private var topBar: some View {
         HStack(spacing: Theme.Spacing.s) {
-            logPlaceButton
-            Spacer(minLength: 0)
-            // Just Add friends for now; notifications come back later.
+            // Slides up over the Friends tab, like a search, rather than pushing a page in from the side.
             Button {
-                router.showFindPeople()
-            } label: { barGlyph("person.badge.plus") }
+                router.sheet = .findPeople
+            } label: {
+                HStack(spacing: Theme.Spacing.s) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Roam.inkMuted)
+                    Text("Search for friends").foregroundStyle(Roam.inkMuted)
+                    Spacer(minLength: 0)
+                }
+                .font(.body)
+                .padding(.horizontal, Theme.Spacing.l)
+                .frame(height: Self.barHeight)
+                .contentShape(Capsule())
+            }
             .buttonStyle(.plain)
-            .accessibilityLabel("Friends and requests")
+            .floatingBubble(Capsule())
+            .accessibilityLabel("Search for friends")
             .tapID("open-friends")
-            .floatingBubble(Circle())
-            // Just the picture, no glass ring around it.
-            ProfileAvatarButton()
+            logPlaceButton
             // The beta's bug button, always right-most.
             BugReportButton()
         }
         .frame(height: Self.barHeight)
     }
 
-    /// A green bubble like "+ Add visit", in the Log button's green.
+    /// A small white pill with "+ Log" in ink, opening Log a place.
     private var logPlaceButton: some View {
         Button { router.sheet = .logPlace } label: {
-            Label("Log a place", systemImage: "plus")
-                .font(.headline)
-                .foregroundStyle(PlaceState.visited.markerColor)
-                .padding(.horizontal, Theme.Spacing.l)
-                .frame(height: Self.barHeight)
-                .contentShape(Capsule())
+            // The same grey and weight as "Search for friends" beside it.
+            HStack(spacing: 4) {
+                Image(systemName: "plus").font(.subheadline.weight(.semibold))
+                Text("Log").font(.subheadline.weight(.medium))
+            }
+            .foregroundStyle(Roam.ink)
+            .padding(.horizontal, Theme.Spacing.m)
+            .frame(height: Self.barHeight)
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .floatingBubble(Capsule(), tint: PlaceState.visited.markerColor.opacity(0.15))
+        .floatingBubble(Capsule())
+        .accessibilityLabel("Log a place")
         .tapID("log-place")
-    }
-
-    private func barGlyph(_ symbol: String) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: 18, weight: .regular))
-            .foregroundStyle(Roam.ink)
-            .frame(width: Self.barHeight, height: Self.barHeight)
     }
 
     var body: some View {
@@ -124,6 +129,13 @@ struct FeedRootView: View {
             if changes.consumeFeedStale() { Task { await refresh() } }
         }
         .onChange(of: model?.authError) { _, error in if let error { _ = session.handle(error) } }
+        // Friends' own photos and pictures start downloading as soon as their posts load, ahead of scrolling to them.
+        .onChange(of: model?.items.count) { _, _ in
+            let items = model?.items ?? []
+            services.images.prefetch(items.flatMap { $0.media.map(\.path) } + items.compactMap(\.author.avatarPath))
+            // And the places' Google photos, with fresh links for any that have expired.
+            WebImageCache.prefetch(items.compactMap(\.experience.photoURL), services: services)
+        }
         .screenIdentifier("feed-root")
     }
 

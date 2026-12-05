@@ -10,7 +10,7 @@ enum AppTab: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .forYou: return "Discover"
         case .friends: return "Friends"
-        case .myPlaces: return "My Places"
+        case .myPlaces: return "Profile"
         }
     }
 
@@ -18,7 +18,7 @@ enum AppTab: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .forYou: return "safari"
         case .friends: return "person.2"
-        case .myPlaces: return "mappin.and.ellipse"
+        case .myPlaces: return "person.crop.circle"
         }
     }
 }
@@ -57,12 +57,18 @@ enum AppRoute: Hashable, Sendable {
     /// A state or province: its name, its code in `region` ("ON"), its country and middle.
     case region(Destination)
     case passport(ownerID: UUID, name: String)
-    case passportCountry(ownerID: UUID, country: PassportCountry)
     case passportCity(ownerID: UUID, city: PassportCity)
     case lists
     case receivedShares
-    case tripInvitations
+    case trips
+    case wishlist
     case list(UUID)
+    /// The lists someone has shared with you, from their profile.
+    case sharedLists(name: String, lists: [PlaceList])
+    /// Trips you and a friend are both on, from their profile.
+    case tripsWith(UUID, name: String)
+    /// Everything you and a friend have sent each other, from their profile.
+    case sharedBetween(UUID, name: String, focus: UUID? = nil)
     case taste
     case member(UUID)
     case activity(UUID)
@@ -111,11 +117,14 @@ enum SheetRoute: Identifiable, Hashable {
     case addToList(experienceID: UUID, name: String)
     case share(ShareTarget, title: String)
     case researchBrief(Destination)
+    /// Add friends from the Friends tab's search bar, sliding up over it.
+    case findPeople
 
     var id: String {
         switch self {
         case .log(let request): return "log-\(request.id)"
         case .logPlace: return "log-place"
+        case .findPeople: return "find-people"
         case .destinationPicker(let purpose): return "destination-\(purpose.rawValue)"
         case .addToTrip(let id, _): return "trip-\(id)"
         case .addToList(let id, _): return "list-\(id)"
@@ -193,13 +202,13 @@ final class AppRouter {
     static func screenName(_ route: AppRoute) -> String {
         let names = ["experience": "experience-detail", "city": "city-page", "cityAt": "city-page", "country": "country-page",
                      "region": "country-page", "member": "profile-root", "ownProfile": "profile-root", "trip": "trip-detail",
-                     "list": "place-list-detail", "lists": "place-lists", "receivedShares": "received-shares",
-                     "tripInvitations": "trip-invitations", "taste": "taste-editor", "settings": "settings",
+                     "list": "place-list-detail", "lists": "place-lists", "sharedLists": "shared-lists", "tripsWith": "trips-with", "sharedBetween": "shared-between", "receivedShares": "received-shares",
+                     "trips": "trips", "wishlist": "wishlist", "taste": "taste-editor", "settings": "settings",
                      "editProfile": "edit-profile", "activity": "log-post", "notifications": "notifications",
                      "followGraph": "follow-list", "memberList": "member-lists", "sharedWants": "shared-wants",
                      "globe": "expanded-globe", "travelFilter": "expanded-globe", "newThisYear": "new-this-year-list",
                      "gallery": "visit-gallery", "visitPhoto": "visit-gallery", "passport": "passport",
-                     "passportCountry": "passport-country", "passportCity": "passport-city", "homeCity": "home-city",
+                     "passportCity": "passport-city", "homeCity": "home-city",
                      "wishlistCountry": "wishlist-country", "placeGroup": "place-group", "findPeople": "find-people",
                      "safetyList": "safety", "reportHistory": "report-history", "help": "help", "deleteAccount": "delete-account"]
         return names[route.logName] ?? route.logName
@@ -232,6 +241,8 @@ final class AppRouter {
     func push(_ route: AppRoute, on tab: AppTab? = nil) {
         let target = tab ?? selectedTab
         if case .member = route, !MemberProfiles.available { return }
+        // A profile opened from the Add friends sheet opens on the tab underneath, with the sheet closed.
+        if sheet == .findPeople { sheet = nil }
         // A double tap shouldn't stack the same screen twice (back would then seem to do nothing).
         guard paths[target]?.last != route else { return }
         paths[target, default: []].append(route)
@@ -256,7 +267,19 @@ final class AppRouter {
         scrollToTopRequests[tab, default: 0] += 1
     }
 
+    /// Bumped each time the tab bar is swiped up on a tab; Profile brings its card back up when it changes.
+    private(set) var tabBarSwipeUps: [AppTab: Int] = [:]
+    /// How far up the finger is while swiping on the tab bar (0 otherwise), so a swiped-away card can follow it.
+    var tabBarLift: CGFloat = 0
+
+    func tabBarSwipedUp(_ tab: AppTab) {
+        tabBarSwipeUps[tab, default: 0] += 1
+    }
+
     func showFindPeople() { push(.findPeople) }
+
+    /// Set just before opening Add friends when its search should start ready to type.
+    var focusFindPeopleSearch = false
 
     /// The map is a city's page: the one you're in.
     func openExplore() { push(.cityAt(latitude: nil, longitude: nil)) }

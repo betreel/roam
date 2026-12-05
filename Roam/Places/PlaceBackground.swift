@@ -81,8 +81,30 @@ struct PlaceThumbnail: View {
     }
 }
 
-@MainActor private enum WebImageCache {
+@MainActor enum WebImageCache {
     static var images: [URL: UIImage] = [:]
+    private static var loading: Set<URL> = []
+
+    /// Downloads photos before they're on screen (the next cards in a feed), so they're there when scrolled to. An expired
+    /// Google link gets its fresh one now too, rather than when it's first seen.
+    static func prefetch(_ urls: [URL], services: AppServices? = nil) {
+        for url in urls where images[url] == nil && !loading.contains(url) {
+            loading.insert(url)
+            Task(priority: .utility) {
+                defer { loading.remove(url) }
+                if let image = await download(GooglePhotoRefresh.replacements[url] ?? url) { images[url] = image; return }
+                guard let services, GooglePhotoRefresh.isGoogle(url), let fresh = await GooglePhotoRefresh.fresh(for: url, services: services),
+                      let image = await download(fresh) else { return }
+                images[url] = image
+            }
+        }
+    }
+
+    private static func download(_ url: URL) async -> UIImage? {
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true else { return nil }
+        return UIImage(data: data)
+    }
 }
 
 /// A web photo that keeps trying: a download cut off by scrolling away starts again when the view comes back,
@@ -94,10 +116,12 @@ struct WebImage<Placeholder: View, Failure: View>: View {
 
     @State private var image: UIImage?
     @State private var failed = false
+    @Environment(AppServices.self) private var services: AppServices?
 
     var body: some View {
         ZStack {
-            if let image {
+            // A photo already downloaded shows on the first frame, not after a blank one.
+            if let image = image ?? WebImageCache.images[url] {
                 Image(uiImage: image).resizable().scaledToFill()
             } else if failed {
                 failure()
@@ -109,17 +133,57 @@ struct WebImage<Placeholder: View, Failure: View>: View {
             if let cached = WebImageCache.images[url] { image = cached; return }
             image = nil
             failed = false
-            do {
-                let (data, response) = try await URLSession.shared.data(from: url)
-                guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true,
-                      let loaded = UIImage(data: data) else { failed = true; return }
+            if let loaded = await Self.load(GooglePhotoRefresh.replacements[url] ?? url) {
                 WebImageCache.images[url] = loaded
                 image = loaded
-            } catch {
-                // Cancelled because the view went away: not a failure, it loads again next time.
-                if !Task.isCancelled && (error as? URLError)?.code != .cancelled { failed = true }
+                return
             }
+            guard !Task.isCancelled else { return }
+            // Google's photo links expire: ask for a fresh one (saved for everyone) and try that before giving up.
+            if let services, GooglePhotoRefresh.isGoogle(url), let fresh = await GooglePhotoRefresh.fresh(for: url, services: services),
+               let loaded = await Self.load(fresh) {
+                WebImageCache.images[url] = loaded
+                image = loaded
+                return
+            }
+            if !Task.isCancelled { failed = true }
         }
+    }
+
+    /// The picture at a link, or nil when it doesn't load (cancelled because the view went away counts as nil too).
+    private static func load(_ url: URL) async -> UIImage? {
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true else { return nil }
+        return UIImage(data: data)
+    }
+}
+
+/// Fresh links for Google photos whose links have expired, asked for at most once per link while the app is open.
+@MainActor
+enum GooglePhotoRefresh {
+    /// Expired link to its fresh one.
+    static var replacements: [URL: URL] = [:]
+    private static var asked: [URL: Task<URL?, Never>] = [:]
+
+    static func isGoogle(_ url: URL) -> Bool {
+        guard let host = url.host() else { return false }
+        return host.hasSuffix("googleusercontent.com") || host.hasSuffix("googleapis.com")
+    }
+
+    static func fresh(for url: URL, services: AppServices) async -> URL? {
+        if let known = replacements[url] { return known }
+        if let pending = asked[url] { return await pending.value }
+        let plans = services.plans
+        let task = Task { @MainActor () -> URL? in
+            if let fresh = await plans.refreshGooglePhoto(url) { return fresh }
+            // A city's or country's photo remembered on the phone from an older lookup: ask for its current one instead.
+            return await AreaPhotos.recover(url, services: services)
+        }
+        asked[url] = task
+        let fresh = await task.value
+        if let fresh { replacements[url] = fresh }
+        Log.action("photo.refreshed_expired", ["found": fresh == nil ? "no" : "yes"])
+        return fresh
     }
 }
 
@@ -151,13 +215,14 @@ struct MapStill: View {
 enum PlaceGalleryItem: Identifiable {
     case lookAround(MKLookAroundScene)
     case photo(URL, credit: String?)
-    case visitPhoto(path: String)
+    /// A photo someone uploaded with their visit, credited to them ("You" for your own) like Google's.
+    case visitPhoto(path: String, credit: String? = nil)
 
     var id: String {
         switch self {
         case .lookAround: return "look-around"
         case .photo(let url, _): return url.absoluteString
-        case .visitPhoto(let path): return path
+        case .visitPhoto(let path, _): return path
         }
     }
 }
@@ -245,7 +310,7 @@ struct PlaceGallery: View {
             switch current {
             case .lookAround:
                 Text("Tap to look around in Apple Maps").font(.caption2).foregroundStyle(Roam.inkMuted)
-            case .photo(_, let credit?):
+            case .photo(_, let credit?), .visitPhoto(_, let credit?):
                 Text("Photo: \(credit)").font(.caption2).foregroundStyle(Roam.inkMuted)
             default:
                 EmptyView()
@@ -260,7 +325,7 @@ struct PlaceGallery: View {
                 .accessibilityLabel("Look Around at \(placeName)")
         case .photo(let url, _):
             PlacePhotoView(url: url, label: "Photo of \(placeName)", height: 220, showsCredit: false, cornerRadius: 0)
-        case .visitPhoto(let path):
+        case .visitPhoto(let path, _):
             if let onOpenVisitPhoto {
                 Button { onOpenVisitPhoto(path) } label: {
                     RemoteImageView(path: path, accessibilityLabel: "Photo from a visit to \(placeName)")
@@ -463,7 +528,30 @@ struct CityGuideCard: View {
 @MainActor
 enum AreaPhotos {
     typealias Photo = (url: URL, credit: String?)
-    private static var cache: [String: Photo?] = [:]
+    private static var cache: [String: Photo?] = loadSaved()
+
+    /// Found photos are remembered on the phone for a few days, so cards open with their photo after a restart instead of
+    /// asking again first (an expired link is refreshed when it fails to load).
+    private static let savedKey = "areaPhotos.v1"
+    private static let keepFor: TimeInterval = 3 * 24 * 3600
+
+    private static func loadSaved() -> [String: Photo?] {
+        guard let saved = UserDefaults.standard.dictionary(forKey: savedKey) as? [String: [String: Any]] else { return [:] }
+        var found: [String: Photo?] = [:]
+        for (key, entry) in saved {
+            guard let at = entry["at"] as? Double, Date().timeIntervalSince1970 - at < keepFor,
+                  let link = entry["url"] as? String, let url = URL(string: link) else { continue }
+            found[key] = .some((url, entry["credit"] as? String))
+        }
+        return found
+    }
+
+    private static func save(_ key: String, _ photo: Photo?) {
+        guard let photo else { return }
+        var saved = UserDefaults.standard.dictionary(forKey: savedKey) as? [String: [String: Any]] ?? [:]
+        saved[key] = ["url": photo.url.absoluteString, "credit": photo.credit ?? "", "at": Date().timeIntervalSince1970]
+        UserDefaults.standard.set(saved, forKey: savedKey)
+    }
 
     static func city(_ services: AppServices, name: String, region: String?, country: String?,
                      coordinate: CLLocationCoordinate2D) async -> Photo? {
@@ -475,7 +563,33 @@ enum AreaPhotos {
             found = (wiki, "Wikipedia")
         }
         cache[key] = .some(found)
+        save(key, found)
         return found
+    }
+
+    /// A remembered city or country photo whose link no longer loads: forget it and look the area up again (the server
+    /// hands back its current photo), returning the new link.
+    static func recover(_ url: URL, services: AppServices) async -> URL? {
+        guard let key = cache.first(where: { $0.value?.url == url })?.key else { return nil }
+        cache[key] = nil
+        forgetSaved(key)
+        let found: Photo?
+        if key.hasPrefix("country|") {
+            let code = String(key.dropFirst("country|".count))
+            found = await services.plans.countryPhoto(code: code, region: nil, name: CountryName.display(code: code))
+        } else {
+            found = await services.plans.cityPhoto(fullName: String(key.dropFirst("city|".count)))
+        }
+        guard let found, found.url != url else { return nil }
+        cache[key] = .some(found)
+        save(key, found)
+        return found.url
+    }
+
+    private static func forgetSaved(_ key: String) {
+        var saved = UserDefaults.standard.dictionary(forKey: savedKey) as? [String: [String: Any]] ?? [:]
+        saved[key] = nil
+        UserDefaults.standard.set(saved, forKey: savedKey)
     }
 
     static func country(_ services: AppServices, code: String) async -> Photo? {
@@ -483,6 +597,7 @@ enum AreaPhotos {
         if let known = cache[key] { return known }
         let found = await services.plans.countryPhoto(code: code.uppercased(), region: nil, name: CountryName.display(code: code))
         cache[key] = .some(found)
+        save(key, found)
         return found
     }
 }

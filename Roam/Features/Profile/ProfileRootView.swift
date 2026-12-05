@@ -1,203 +1,49 @@
+import MapKit
 import SwiftUI
 
-/// S18 own profile root.
-struct ProfileRootView: View {
-    @Environment(SessionStore.self) private var session
-    @Environment(AppRouter.self) private var router
-
-    var body: some View {
-        Group {
-            if let userID = session.userID {
-                ProfileView(userID: userID)
-            } else {
-                ProgressView()
-            }
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { router.push(.settings) } label: { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Settings")
-                    .tapID("open-settings")
-            }
-        }
-    }
-}
-
-/// Member identity, places and visible activities.
-struct ProfileView: View {
+/// Someone's profile header, friendship, shared lists and activity, shared by the card's header and its content.
+@MainActor
+@Observable
+final class ProfileModel {
     let userID: UUID
+    private(set) var profile: LoadPhase<PublicProfile> = .idle
+    private(set) var sharedLists: [PlaceList] = []
+    private(set) var activity: FeedModel
+    private(set) var followPending = false
+    private(set) var safetyPending = false
+    var actionError: String?
 
-    @Environment(AppServices.self) private var services
-    @Environment(AppRouter.self) private var router
-    @Environment(SessionStore.self) private var session
-    @Environment(ActivityChangeStore.self) private var changes
-    @Environment(LibraryStore.self) private var library
-    @State private var profile: LoadPhase<PublicProfile> = .idle
-    @State private var sharedLists: [PlaceList] = []
-    @State private var activity: FeedModel?
-    @State private var followPending = false
-    @State private var safetyPending = false
-    @State private var actionError: String?
-    @State private var confirmingBlock = false
-    @State private var reportTarget: ReportTarget?
-    var body: some View {
-        ScrollView {
-            VStack(spacing: Theme.Spacing.l) {
-                switch profile {
-                case .idle, .loading:
-                    SkeletonList(rows: 3).padding()
-                case .failed(let message):
-                    EmptyStateView(systemImage: "person.crop.circle.badge.exclamationmark", title: "Profile unavailable", message: message,
-                                   primaryTitle: "Try again", primaryAction: { Task { await load() } })
-                case .loaded(let value):
-                    header(value)
-                    if value.relationship.isSelf {
-                        Button { router.push(.editProfile) } label: { PillLabel(title: "Edit profile", systemImage: "pencil") }
-                            .buttonStyle(PillButtonStyle())
-                            .tapID("profile-edit")
-                    } else {
-                        relationshipActions(value)
-                    }
-                    if let actionError {
-                        InlineRetryView(message: actionError, retryTitle: "Dismiss") { self.actionError = nil }.padding(.horizontal)
-                    }
-                    shortcuts(value)
-                    activitySection(value)
-                }
-            }
-            .padding(.bottom, Theme.Spacing.xl)
-        }
-        .contentMargins(.bottom, RoamTabBar.reservedHeight, for: .scrollContent)
-        .background(Roam.paper)
-        .navigationTitle(profile.value?.member.displayName ?? "Profile")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if let value = profile.value {
-                if !value.relationship.isSelf {
-                    ToolbarItem(placement: .topBarTrailing) { overflow(value) }
-                }
-            }
-        }
-        .confirmationDialog("Block @\(profile.value?.member.handle ?? "")?", isPresented: $confirmingBlock, titleVisibility: .visible) {
-            Button("Block", role: .destructive) { Task { await block() } }
-                .tapID("confirm-block")
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("You'll stop being friends and won't see each other's profiles, posts, lists, photos or comments. Unblocking later doesn't restore follows.")
-        }
-        .sheet(item: $reportTarget) { target in ReportSheet(target: target, title: "Report this person") }
-        .task { await load() }
-        .refreshable { await load() }
-        .onChange(of: session.profile) { _, updated in
-            // An own-profile edit or a new visit elsewhere refreshes the header and travel counts.
-            if updated?.id == userID { Task { await load() } }
-        }
-        .onChange(of: library.revision) { _, _ in
-            if userID == session.userID { Task { await load() } }
-        }
-        .screenIdentifier("profile-root")
+    private let services: AppServices
+    private let handle: (Error) -> String
+
+    init(userID: UUID, services: AppServices, handle: @escaping (Error) -> String) {
+        self.userID = userID
+        self.services = services
+        self.handle = handle
+        let feed = services.feed, plans = services.plans
+        activity = FeedModel(service: feed, notifications: services.notifications,
+                             fetchPlacePhotos: { await plans.refreshGoogleDetails(experienceIDs: $0) },
+                             source: { try await feed.profileActivity(userID: userID, cursor: $0) })
     }
 
-    private func load() async {
+    func load() async {
         let span = Log.span("load.profile"); defer { span.end() }
         if profile.value == nil { profile = .loading }
-        if activity == nil {
-            let feed = services.feed, id = userID, plans = services.plans
-            activity = FeedModel(service: feed, notifications: services.notifications,
-                                 fetchPlacePhotos: { await plans.refreshGoogleDetails(experienceIDs: $0) },
-                                 source: { try await feed.profileActivity(userID: id, cursor: $0) })
-        }
         do {
-            let loaded = try await services.profiles.publicProfile(userID: userID)
-            profile = .loaded(loaded)
+            profile = .loaded(try await services.profiles.publicProfile(userID: userID))
         } catch {
-            if profile.value == nil { profile = .failed(error.roamMessage) }
-            _ = session.handle(error)
+            let message = handle(error)
+            if profile.value == nil { profile = .failed(message) }
         }
-        async let posts: Void = activity?.refresh() ?? ()
+        async let posts: Void = activity.refresh()
         let shares = (try? await services.plans.sharedWithMe()) ?? []
         var seen = Set<UUID>()
         sharedLists = shares.compactMap(\.list).filter { $0.owner.id == userID && seen.insert($0.id).inserted }
         await posts
     }
 
-    private func header(_ value: PublicProfile) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            HStack(spacing: Theme.Spacing.m) {
-                AvatarView(member: value.member, size: 64)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(value.member.displayName).font(.roamTitle(.title))
-                    Text("@\(value.member.handle)").font(.subheadline).foregroundStyle(Roam.inkMuted)
-                }
-                Spacer(minLength: 0)
-            }
-            if !value.bio.isEmpty { Text(value.bio).font(.body) }
-            if let home = value.homeCityName {
-                Label(home, systemImage: "house.fill").font(.footnote).foregroundStyle(Roam.inkMuted)
-            }
-        }
-        .roamCard()
-        .padding(.horizontal, Theme.Spacing.l)
-        .padding(.top, Theme.Spacing.m)
-    }
-
-    private func shortcuts(_ value: PublicProfile) -> some View {
-        VStack(spacing: 0) {
-            SocialNavigationRow(title: "Friends", symbol: "person.2") {
-                router.push(.followGraph(userID, .friends))
-            }
-            .accessibilityIdentifier("profile-friends")
-            // Anyone's passport opens; it only counts the logs you're allowed to see.
-            RowSeparator()
-            SocialNavigationRow(title: "Passport", symbol: "book.closed") {
-                router.push(.passport(ownerID: userID, name: value.member.displayName))
-            }
-            if value.relationship.isSelf {
-                RowSeparator()
-                SocialNavigationRow(title: "Lists", symbol: "list.bullet") { router.push(.lists) }
-            } else {
-                ForEach(sharedLists) { list in
-                    RowSeparator()
-                    SocialNavigationRow(title: list.title, symbol: "list.bullet") { router.push(.list(list.id)) }
-                }
-            }
-        }
-        .roamCard(padding: Theme.Spacing.m)
-        .padding(.horizontal, Theme.Spacing.l)
-    }
-
-    private func relationshipActions(_ value: PublicProfile) -> some View {
-        let relationship = value.relationship
-        let state = FollowButtonState(relationship.friendState, pending: followPending)
-        return VStack(spacing: Theme.Spacing.s) {
-            FollowButton(state: state, name: value.member.displayName) { Task { await toggleFollow(value) } }
-            if relationship.isMuted {
-                Label("Muted", systemImage: "speaker.slash").font(.footnote).foregroundStyle(Roam.inkMuted)
-                    .accessibilityIdentifier("profile-muted")
-            }
-        }
-        .padding(.horizontal)
-    }
-
-    private func overflow(_ value: PublicProfile) -> some View {
-        Menu {
-            Button { Task { await setMute(!value.relationship.isMuted) } } label: {
-                Label(value.relationship.isMuted ? "Unmute" : "Mute", systemImage: value.relationship.isMuted ? "speaker.wave.2" : "speaker.slash")
-            }
-            .tapID("profile-mute")
-            Button(role: .destructive) { confirmingBlock = true } label: { Label("Block", systemImage: "hand.raised") }
-                .tapID("profile-block")
-            Button { reportTarget = .member(userID) } label: { Label("Report", systemImage: "flag") }
-                .tapID("profile-report")
-        } label: {
-            Image(systemName: "ellipsis.circle").accessibilityLabel("More")
-        }
-        .disabled(safetyPending)
-        .accessibilityIdentifier("profile-overflow")
-    }
-
-    private func toggleFollow(_ value: PublicProfile) async {
-        guard !followPending, case .loaded(var current) = profile else { return }
+    func toggleFollow() async -> Bool {
+        guard !followPending, case .loaded(var current) = profile else { return false }
         let action = current.relationship.friendState.primaryAction
         let before = current
         followPending = true
@@ -215,84 +61,449 @@ struct ProfileView: View {
                 current.followerCount = max(0, current.followerCount - 1)
             }
             profile = .loaded(current)
-            changes.markFeedStale()
             actionError = nil
+            return true
         } catch {
             profile = .loaded(before)
-            actionError = session.handle(error)
+            actionError = handle(error)
+            return false
         }
     }
 
-    private func setMute(_ muted: Bool) async {
+    func setMute(_ muted: Bool) async -> Bool {
         safetyPending = true
         defer { safetyPending = false }
         do {
             try await services.social.setMute(userID: userID, muted: muted)
-            changes.markFeedStale()
             if case .loaded(var current) = profile { current.relationship.isMuted = muted; profile = .loaded(current) }
             actionError = nil
+            return true
         } catch {
-            actionError = session.handle(error)
+            actionError = handle(error)
+            return false
         }
     }
 
-    private func block() async {
+    func block() async -> Bool {
         safetyPending = true
         defer { safetyPending = false }
         do {
             try await services.social.setBlock(userID: userID, blocked: true)
-            changes.markFeedStale()
-            // The blocked profile is no longer visible; return to where it was opened.
-            var path = router.path(for: router.selectedTab)
-            if path.last == .member(userID) { path.removeLast(); router.binding(for: router.selectedTab).wrappedValue = path }
+            return true
         } catch {
-            actionError = session.handle(error)
+            actionError = handle(error)
+            return false
+        }
+    }
+}
+
+/// The Profile tab's root: your own profile on the globe.
+struct MyPlacesRootView: View {
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        if let me = session.userID {
+            ProfileGlobeView(userID: me, isTabRoot: true)
+        } else {
+            Color.black.ignoresSafeArea()
+        }
+    }
+}
+
+/// Your own profile pushed on a stack (from a notification, say): the same as the Profile tab.
+struct OwnProfileView: View {
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        if let me = session.userID { ProfileGlobeView(userID: me) } else { ProgressView() }
+    }
+}
+
+/// Anyone's profile: a satellite globe of their places, with a swipe-up card over it. The card leads with who they are
+/// (photo, name, handle; the edit icon beside your name, or their friendship button at the right), then a card of rows (Friends, Lists,
+/// Passport, Trips, Sent to you; only the ones that are theirs to show), their homes, then their activity. Your own is the Profile tab.
+struct ProfileGlobeView: View {
+    let userID: UUID
+    var isTabRoot = false
+
+    @Environment(AppServices.self) private var services
+    @Environment(SessionStore.self) private var session
+    @Environment(AppRouter.self) private var router
+    @Environment(LibraryStore.self) private var library
+    @Environment(ActivityChangeStore.self) private var changes
+    @State private var places: MyPlacesModel?
+    @State private var profile: ProfileModel?
+    @State private var detent = GlobeSheetDetent.half
+    @State private var recenterToken = 0
+    @State private var confirmingBlock = false
+    @State private var reportTarget: ReportTarget?
+
+    private var isSelf: Bool { userID == session.userID }
+    /// Swiped all the way down, the card steps out of the way and the tab bar shows (on someone else's, the tab you opened
+    /// them from, such as Friends). Swiping up on the tab bar brings it back; on the Profile tab, so does tapping Profile.
+    private var tucked: Bool { detent == .peek }
+    /// While swiped away, how far a swipe up on the tab bar has lifted the card (it rises with the finger). Only the
+    /// profile on screen follows it.
+    private var lift: CGFloat {
+        guard tucked, router.path(for: router.selectedTab).last == (isTabRoot ? nil : AppRoute.member(userID)),
+              !isTabRoot || router.selectedTab == .myPlaces else { return 0 }
+        return router.tabBarLift
+    }
+
+    var body: some View {
+        GlobeSheetLayout(detent: $detent, peekHeight: 72, bottomOverlap: detent == .full ? RoamTabBar.reservedHeight + 16 : 0,
+                         headerLabel: profile?.profile.value?.member.displayName ?? "Profile",
+                         headerIdentifier: "profile-sheet-header",
+                         onRefresh: { await reload() }, floatsWhenPeeking: true,
+                         floatingBottomMargin: RoamTabBar.margin, floatingSideMargin: RoamTabBar.sideMargin,
+                         collapsesHeaderOnScroll: true, floatingHeight: RoamTabBar.height, peekOpacity: 0,
+                         // Tapping the lowered bubble brings the card halfway. Higher up the header holds buttons (edit, the
+                         // friendship button), so a tap there is theirs and dragging moves the card.
+                         headerTapToggles: detent == .peek,
+                         // Your own, swiped all the way down, steps aside for the tab bar; tapping Profile brings it back.
+                         cardHidden: tucked,
+                         scrollToTopToken: isTabRoot ? router.scrollToTopRequests[.myPlaces] ?? 0 : 0,
+                         externalLift: { lift }) {
+            globe
+        } header: {
+            header
+        } content: {
+            content
+        }
+        .animation(.spring(duration: 0.35), value: detent)
+        .navigationTitle(isTabRoot ? "Profile" : profile?.profile.value?.member.displayName ?? "Profile")
+        .navigationBarTitleDisplayMode(.inline)
+        // Fully up, the standard tab bar is at the bottom. Halfway it steps aside for the card. Swiped all the way down,
+        // your own card goes and the tab bar comes back (Profile in it raises the card again); someone else's lowers to
+        // a bubble with their name.
+        .roamTabBar(hidden: !(detent == .full || tucked))
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar { toolbar }
+        .confirmationDialog("Block @\(profile?.profile.value?.member.handle ?? "")?", isPresented: $confirmingBlock, titleVisibility: .visible) {
+            Button("Block", role: .destructive) { Task { await block() } }
+                .tapID("confirm-block")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You'll stop being friends and won't see each other's profiles, posts, lists, photos or comments. Unblocking later doesn't restore follows.")
+        }
+        .sheet(item: $reportTarget) { target in ReportSheet(target: target, title: "Report this person") }
+        .task {
+            if places == nil { places = MyPlacesModel(services: services, ownerID: userID, isSelf: isSelf) }
+            if profile == nil {
+                let session = session
+                profile = ProfileModel(userID: userID, services: services, handle: { session.handle($0) })
+            }
+            await reload()
+        }
+        // Tapping Profile in the tab bar: back to its home page, the card halfway with its top showing (also how a card
+        // swiped away comes back).
+        .onChange(of: router.scrollToTopRequests[.myPlaces]) { _, _ in
+            guard isTabRoot else { return }
+            withAnimation(.smooth(duration: 0.35)) { detent = .half }
+        }
+        // Swiping up on the tab bar while the card is swiped away brings it back halfway.
+        .onChange(of: router.tabBarSwipeUps[router.selectedTab]) { _, _ in
+            guard tucked, router.path(for: router.selectedTab).last == (isTabRoot ? nil : AppRoute.member(userID)),
+                  !isTabRoot || router.selectedTab == .myPlaces else { return }
+            withAnimation(.smooth(duration: 0.35)) { detent = .half }
+        }
+        // Leaving the tab puts the card back halfway, as it opens.
+        .onChange(of: router.selectedTab) { _, selected in
+            if isTabRoot, selected != .myPlaces { detent = .half }
+        }
+        .onChange(of: library.revision) { _, _ in if isSelf { Task { await places?.load() } } }
+        .onChange(of: session.profile) { _, updated in
+            // An edit to your own profile refreshes the header.
+            if updated?.id == userID { Task { await profile?.load() } }
+        }
+        .onChange(of: changes.revision) { _, _ in profile?.activity.apply(changes) }
+        .onChange(of: router.path(for: .myPlaces).isEmpty) { _, isRoot in if isTabRoot, isRoot { Task { await reload() } } }
+        .screenIdentifier(isTabRoot ? "myplaces-root" : "profile-root")
+    }
+
+    private func reload() async {
+        async let placesLoad: Void = places?.load() ?? ()
+        async let profileLoad: Void = profile?.load() ?? ()
+        _ = await (placesLoad, profileLoad)
+    }
+
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        // Back to Discover over the globe on the tab's own page; fully up the tab bar is there instead.
+        if isTabRoot && detent == .half {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { router.selectedTab = .forYou } label: { Image(systemName: "chevron.left") }
+                    .accessibilityLabel("Back to Discover")
+                    .tapID("myplaces-back")
+            }
+        }
+        // Recentring only matters while the globe is in view.
+        if detent != .full {
+            ToolbarItem(placement: .topBarLeading) {
+                // A square icon, so on its own (the card swiped away) its glass is a circle like the gear's.
+                Button { recenterToken += 1 } label: { Image(systemName: "scope").frame(width: 24, height: 24) }
+                    .accessibilityLabel("Recenter globe")
+                    .tapID("recenter-globe")
+            }
+        }
+        ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+        if isSelf {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { router.push(.settings) } label: { Image(systemName: "gearshape") }
+                    .accessibilityLabel("Settings")
+                    .tapID("open-settings")
+            }
+        } else if let value = profile?.profile.value {
+            ToolbarItem(placement: .topBarTrailing) { overflow(value) }
         }
     }
 
-    @ViewBuilder private func activitySection(_ value: PublicProfile) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            Text("Activity").font(.roamTitle(.title3)).accessibilityAddTraits(.isHeader)
-            if let activity {
-                if !activity.hasLoaded && activity.isLoading {
-                    SkeletonList(rows: 2)
-                } else if let error = activity.error, activity.items.isEmpty {
-                    InlineRetryView(message: error) { Task { await activity.refresh() } }
-                } else if activity.items.isEmpty {
-                    Text(value.relationship.isSelf ? "Places you log appear here."
-                                                   : "\(value.member.displayName) hasn't shared anything you can see yet.")
-                        .font(.subheadline).foregroundStyle(Theme.secondaryText)
-                        .accessibilityIdentifier("profile-activity-empty")
-                } else {
-                    // The same gap between logs as the Friends tab.
-                    VStack(spacing: Theme.Spacing.xl) {
-                        ForEach(activity.items) { item in
-                            FeedCard(item: item, likePending: activity.likePending.contains(item.id),
-                                     onLike: { liked in
-                                Task {
-                                    await activity.setLike(item.id, liked: liked)
-                                    if let updated = activity.items.first(where: { $0.id == item.id }) { changes.publish(updated) }
+    private func overflow(_ value: PublicProfile) -> some View {
+        Menu {
+            Button { Task { if await profile?.setMute(!value.relationship.isMuted) == true { changes.markFeedStale() } } } label: {
+                Label(value.relationship.isMuted ? "Unmute" : "Mute", systemImage: value.relationship.isMuted ? "speaker.wave.2" : "speaker.slash")
+            }
+            .tapID("profile-mute")
+            // The same colour as Mute and Report; the confirmation that follows is where it's marked as serious.
+            Button { confirmingBlock = true } label: { Label("Block", systemImage: "hand.raised") }
+                .tapID("profile-block")
+            Button { reportTarget = .member(userID) } label: { Label("Report", systemImage: "flag") }
+                .tapID("profile-report")
+        } label: {
+            Image(systemName: "ellipsis").accessibilityLabel("More")
+        }
+        .disabled(profile?.safetyPending == true)
+        .accessibilityIdentifier("profile-overflow")
+    }
+
+    private func block() async {
+        guard await profile?.block() == true else { return }
+        changes.markFeedStale()
+        // The blocked profile is no longer visible; return to where it was opened.
+        let tab = router.selectedTab
+        var path = router.path(for: tab)
+        if path.last == .member(userID) { path.removeLast(); router.binding(for: tab).wrappedValue = path }
+    }
+
+    // MARK: Card
+
+    /// Who it is, there at every height: their picture, name and handle, with the edit icon beside your own. Lowered to a
+    /// bubble, it's the picture and name centred under a small grab pill, so it's clear it swipes up.
+    @ViewBuilder private var header: some View {
+        let member = profile?.profile.value?.member
+        if detent == .peek {
+            // Just the words, centred ("Your profile", or their name), with the grab pill along the top edge.
+            ZStack {
+                if let member {
+                    Text(isSelf ? "Your profile" : member.displayName)
+                        .font(.headline).foregroundStyle(.white).lineLimit(1)
+                        .padding(.horizontal, Theme.Spacing.l)
+                }
+                Capsule().fill(.white.opacity(0.45)).frame(width: 36, height: 4)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 5)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            HStack(spacing: Theme.Spacing.m) {
+                if let member {
+                    AvatarView(member: member, size: 56)
+                    // The handle tucked close under the name; the edit icon level with the name, not the pair.
+                    VStack(alignment: .leading, spacing: -4) {
+                        HStack(spacing: Theme.Spacing.s) {
+                            Text(member.displayName).font(.roamTitle()).foregroundStyle(Roam.ink).lineLimit(1)
+                                .accessibilityAddTraits(.isHeader)
+                            if isSelf {
+                                Button { router.push(.editProfile) } label: {
+                                    Image(systemName: "square.and.pencil").font(.title3.weight(.semibold)).foregroundStyle(Roam.ink)
+                                        .frame(width: 36, height: 32).contentShape(Rectangle())
                                 }
-                            })
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Edit profile")
+                                .tapID("profile-edit")
+                            }
+                        }
+                        HStack(spacing: Theme.Spacing.xs) {
+                            Text("@\(member.handle)").lineLimit(1)
+                            if profile?.profile.value?.relationship.isMuted == true {
+                                Text("·")
+                                Label("Muted", systemImage: "speaker.slash").labelStyle(.titleAndIcon)
+                                    .accessibilityIdentifier("profile-muted")
+                            }
+                        }
+                        .font(.subheadline).foregroundStyle(Roam.inkMuted)
+                    }
+                } else {
+                    Circle().fill(Roam.fill).frame(width: 56, height: 56)
+                }
+                Spacer(minLength: 0)
+                // Someone else's friendship button at the right edge, level with their picture.
+                if !isSelf, let value = profile?.profile.value, let model = profile {
+                    FollowButton(state: FollowButtonState(value.relationship.friendState, pending: model.followPending),
+                                 name: value.member.displayName, checkmarkWhenFriends: true) {
+                        Task { if await model.toggleFollow() { changes.markFeedStale() } }
+                    }
+                    .fixedSize()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        if let profile {
+            switch profile.profile {
+            case .idle, .loading:
+                SkeletonList(rows: 3)
+            case .failed(let message):
+                EmptyStateView(systemImage: "person.crop.circle.badge.exclamationmark", title: "Profile unavailable", message: message,
+                               primaryTitle: "Try again", primaryAction: { Task { await reload() } })
+            case .loaded(let value):
+                VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                    if !value.bio.isEmpty || profile.actionError != nil {
+                        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                            if !value.bio.isEmpty { Text(value.bio).font(.body).foregroundStyle(Roam.ink) }
+                            if let error = profile.actionError {
+                                InlineRetryView(message: error, retryTitle: "Dismiss") { profile.actionError = nil }
+                            }
                         }
                     }
-                    if activity.nextCursor != nil || activity.pageError != nil {
-                        PaginationFooter(isLoading: activity.loadingMore, errorMessage: activity.pageError, hasMore: false) {
-                            Task { await activity.loadMore() }
-                        }
-                        if activity.pageError == nil {
-                            Button(activity.loadingMore ? "Loading…" : "Show more posts") { Task { await activity.loadMore() } }
-                                .disabled(activity.loadingMore)
-                                .frame(minHeight: Theme.minimumHitTarget)
-                                .tapID("profile-activity-more")
-                        }
+                    rows(value, model: profile)
+                    if let places {
+                        HomeCitiesCard(homes: places.homeCities, ownerID: isSelf ? nil : userID,
+                                       onRemove: isSelf ? { city in Task { await places.setHome(city, present: false) } } : nil)
+                    }
+                    ProfileActivitySection(value: value, activity: profile.activity)
+                }
+            }
+        } else {
+            SkeletonList(rows: 3)
+        }
+    }
+
+    /// Friends, Lists, Passport, Trips, Sent to you on your own; on someone else's, Friends, Lists (the ones they've shared
+    /// with you, when there are any), then Passport.
+    private func rows(_ value: PublicProfile, model: ProfileModel) -> some View {
+        VStack(spacing: 0) {
+            SocialNavigationRow(title: "Friends", symbol: "person.2.fill", tint: Roam.friends) {
+                // Your own friends are on Add friends, under your requests; anyone else's are a plain list.
+                router.push(value.relationship.isSelf ? .findPeople : .followGraph(userID, .friends))
+            }
+            .accessibilityIdentifier("profile-friends")
+            if value.relationship.isSelf {
+                RowSeparator()
+                SocialNavigationRow(title: "Lists", symbol: "list.bullet", tint: PlaceState.wishlist.markerColor) { router.push(.lists) }
+                    .accessibilityIdentifier("profile-lists")
+            } else {
+                // The lists they've shared with you, as one Lists row like your own (an empty page when there are none).
+                RowSeparator()
+                SocialNavigationRow(title: "Lists", symbol: "list.bullet", tint: PlaceState.wishlist.markerColor) {
+                    router.push(.sharedLists(name: value.member.displayName, lists: model.sharedLists))
+                }
+                .accessibilityIdentifier("profile-lists")
+            }
+            RowSeparator()
+            // Anyone's passport opens; it only counts the logs you're allowed to see.
+            SocialNavigationRow(title: "Passport", symbol: "book.closed.fill", tint: PlaceState.visited.markerColor) {
+                router.push(.passport(ownerID: userID, name: value.member.displayName))
+            }
+            .accessibilityIdentifier("profile-passport")
+            if value.relationship.isSelf {
+                RowSeparator()
+                SocialNavigationRow(title: "Trips", symbol: PlaceState.planned.markerSymbol, tint: PlaceState.planned.markerColor) { router.push(.trips) }
+                    .accessibilityIdentifier("profile-trips")
+                RowSeparator()
+                SocialNavigationRow(title: "Sent to you", symbol: "paperplane", tint: .indigo) { router.push(.receivedShares) }
+                    .accessibilityIdentifier("open-received-shares")
+            } else if value.relationship.friendState == .friends {
+                // A friend's: their trips (not private among friends), and everything you've sent each other.
+                RowSeparator()
+                SocialNavigationRow(title: "Trips", symbol: PlaceState.planned.markerSymbol, tint: PlaceState.planned.markerColor) {
+                    router.push(.tripsWith(userID, name: value.member.displayName))
+                }
+                .accessibilityIdentifier("profile-trips")
+                RowSeparator()
+                SocialNavigationRow(title: "Shared", symbol: "paperplane", tint: .indigo) {
+                    router.push(.sharedBetween(userID, name: value.member.displayName))
+                }
+                .accessibilityIdentifier("profile-shared-between")
+            }
+        }
+        .roamCard(padding: Theme.Spacing.m)
+    }
+
+    // MARK: Globe
+
+    /// The Earth, with their countries filled in and their places as dots: green where they've been, blue where you're
+    /// going (on your own), yellow what's saved. Spin and zoom it freely.
+    @ViewBuilder private var globe: some View {
+        if let places, places.hasLoaded {
+            let pins = places.pins
+            let tints = PlaceMapItem.tints(pins, savedCountries: places.savedCountries, savedRegions: places.savedRegions)
+            GlobeMapView(pins: pins.map { MapPin(id: $0.id.uuidString, name: $0.experience.name, category: nil, latitude: $0.experience.latitude, longitude: $0.experience.longitude) },
+                         shadedCountryCodes: Set(tints.keys),
+                         focusRegion: nil,
+                         focusToken: recenterToken,
+                         onSelectPin: { pin in if let id = UUID(uuidString: pin.id) { router.push(.experience(id)) } },
+                         globeCenter: PlaceMapItem.startingRegion(pins).center,
+                         countryTints: tints,
+                         pinTints: Dictionary(uniqueKeysWithValues: pins.map { ($0.id.uuidString, UIColor($0.state.markerColor)) }))
+                .mapAccessibility(isSelf ? "Globe of the places you've been, planned and saved" : "Globe of their places",
+                                  identifier: "myplaces-map")
+        } else {
+            Color.black
+        }
+    }
+}
+
+/// Someone's logs, newest first, as the same cards as the Friends tab.
+private struct ProfileActivitySection: View {
+    let value: PublicProfile
+    let activity: FeedModel
+
+    @Environment(ActivityChangeStore.self) private var changes
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+            Text("Activity").font(.roamTitle(.title3)).accessibilityAddTraits(.isHeader)
+            if !activity.hasLoaded && activity.isLoading {
+                SkeletonList(rows: 2)
+            } else if let error = activity.error, activity.items.isEmpty {
+                InlineRetryView(message: error) { Task { await activity.refresh() } }
+            } else if activity.items.isEmpty {
+                Text(value.relationship.isSelf ? "Places you log appear here."
+                                               : "\(value.member.displayName) hasn't shared anything you can see yet.")
+                    .font(.subheadline).foregroundStyle(Theme.secondaryText)
+                    .accessibilityIdentifier("profile-activity-empty")
+            } else {
+                // The same gap between logs as the Friends tab.
+                VStack(spacing: Theme.Spacing.xl) {
+                    ForEach(activity.items) { item in
+                        FeedCard(item: item, likePending: activity.likePending.contains(item.id),
+                                 onLike: { liked in
+                            Task {
+                                await activity.setLike(item.id, liked: liked)
+                                if let updated = activity.items.first(where: { $0.id == item.id }) { changes.publish(updated) }
+                            }
+                        })
+                    }
+                }
+                if activity.nextCursor != nil || activity.pageError != nil {
+                    PaginationFooter(isLoading: activity.loadingMore, errorMessage: activity.pageError, hasMore: false) {
+                        Task { await activity.loadMore() }
+                    }
+                    if activity.pageError == nil {
+                        Button(activity.loadingMore ? "Loading…" : "Show more posts") { Task { await activity.loadMore() } }
+                            .disabled(activity.loadingMore)
+                            .frame(minHeight: Theme.minimumHitTarget)
+                            .tapID("profile-activity-more")
                     }
                 }
             }
         }
-        .padding(.horizontal)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("profile-activity")
-        .onChange(of: changes.revision) { _, _ in activity?.apply(changes) }
     }
 }

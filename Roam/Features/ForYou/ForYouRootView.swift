@@ -149,10 +149,6 @@ struct ForYouRootView: View {
             // No + here: places are logged from their own card.
             searchField
             if !searchActive {
-                // Your profile on the far right, the same on every tab.
-                // The same glass circle the system toolbar gives your picture on My Places.
-                // Just the picture, no glass ring around it.
-                ProfileAvatarButton()
                 // The beta's bug button, always right-most.
                 BugReportButton()
             }
@@ -167,7 +163,7 @@ struct ForYouRootView: View {
     }
 
     private var searchField: some View {
-        RoamSearchField(prompt: searchActive ? "A city, neighbourhood or place" : "Search", text: $query, focus: $searchFocused,
+        RoamSearchField(prompt: searchActive ? "A city, neighbourhood or place" : "Search for places", text: $query, focus: $searchFocused,
                         style: .glass, identifier: "discover-search", onClear: endSearch)
     }
 
@@ -255,6 +251,14 @@ struct ForYouRootView: View {
             if model == nil { model = ForYouModel(plans: services.plans) }
             await model?.loadPicks()
             await model?.loadCities(countryCode: nil)
+            // The suggestions' photos are looked up and downloaded now, ahead of scrolling to them.
+            for city in (model?.cities ?? []).prefix(10) {
+                let place = city.destination
+                if let photo = await AreaPhotos.city(services, name: place.name, region: place.region, country: place.countryName,
+                                                     coordinate: place.coordinate) {
+                    WebImageCache.prefetch([photo.url], services: services)
+                }
+            }
         }
         .screenIdentifier("foryou-root")
     }
@@ -393,15 +397,12 @@ struct ForYouRootView: View {
 
     private func picksSection(_ picks: [DirectShare]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            sectionTitle("Picked for you")
-            let recent = Array(picks.prefix(3))
-            VStack(spacing: 0) {
-                ForEach(recent) { pick in
-                    ReceivedShareRow(share: pick)
-                    if pick.id != recent.last?.id { RowSeparator() }
-                }
+            sectionTitle("Sent to you")
+            // Each pick as a big photo card, like the suggestions below, with who sent it and their note under it like a
+            // comment.
+            VStack(spacing: Theme.Spacing.xl) {
+                ForEach(Array(picks.prefix(3))) { pick in PickCard(share: pick) }
             }
-            .roamCard(padding: Theme.Spacing.m)
         }
     }
 
@@ -456,7 +457,7 @@ private struct CityCoverCard: View {
                               location: destination.coordinate)
             } else {
                 HeroPhotoCard(path: looked ? city.coverPath : nil, url: looked ? city.coverURL : nil, title: destination.name,
-                              subtitle: subtitle, symbol: "signpost.right.and.left", location: destination.coordinate)
+                              subtitle: subtitle, symbol: "signpost.right.and.left", location: destination.coordinate, pending: !looked)
             }
         }
         .task(id: destination.id) {
@@ -466,3 +467,4 @@ private struct CityCoverCard: View {
         }
     }
 }
+

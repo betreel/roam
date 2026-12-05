@@ -123,16 +123,19 @@ struct LogPostView: View {
 
     /// One comment: their picture, name and how long ago, then what they said.
     private func commentRow(author: MemberSummary, date: Date, body: String, deleting: Bool = false) -> some View {
-        HStack(alignment: .top, spacing: Theme.Spacing.m) {
+        // The picture centred on the name and first line, so a one-line comment sits centred beside it.
+        HStack(alignment: .commentLead, spacing: Theme.Spacing.m) {
             AvatarView(member: author, size: 36)
                 .onTapGesture { TapRecorder.named("logpostview.commentrow"); router.push(.member(author.id)) }
-            VStack(alignment: .leading, spacing: 2) {
+            // No extra gap under the name: it sits from the message as one line of it sits from the next.
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Theme.Spacing.s) {
                     Text(author.displayName).font(.subheadline.weight(.semibold))
                     Text(date.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(Roam.inkMuted)
                 }
-                Text(body).font(.body).fixedSize(horizontal: false, vertical: true)
+                Text(body).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
+            .commentLead(body: .subheadline, spacing: 0)
             Spacer(minLength: 0)
             if deleting { ProgressView() }
         }

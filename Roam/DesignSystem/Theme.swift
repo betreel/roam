@@ -12,9 +12,11 @@ enum Roam {
     static let inkMuted = dynamic(light: 0x6C6C70, dark: 0x98989F)
     static let inkFaint = dynamic(light: 0x8E8E93, dark: 0x636366)
     static let rule = dynamic(light: 0xD1D1D6, dark: 0x38383A)
-    /// Lines between rows on a see-through glass card: subtle but present, lighter than the chevrons beside them.
-    static let ruleOnGlass = dynamic(light: 0xAEAEB2, dark: 0x5A5A5E)
     static let fill = dynamic(light: 0xE5E5EA, dark: 0x2C2C2E)
+    /// The line between rows: Apple's own separator colour, drawn a hairline thick.
+    static let separator = Color(uiColor: .separator)
+    /// Friends, wherever they're marked (the Friends row, Add friends): orange, apart from the state colours.
+    static let friends = Color.orange
     static let onInk = dynamic(light: 0xF2F2F7, dark: 0x000000)
     /// Errors and destructive actions. Dark mode uses Apple's red, a true red on black rather than a washed-out pink.
     static let signal = dynamic(light: 0xB3261E, dark: 0xFF453A)
@@ -176,7 +178,9 @@ private struct RoamCardSurface: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
-                .fill(onGlass ? Color.gray.opacity(0.14) : Theme.raisedCard))
+                // On a see-through swipe-up card, nearly solid (white, or the dark card colour) so rows stay readable
+                // over the map behind.
+                .fill(onGlass ? Theme.raisedCard.opacity(0.85) : Theme.raisedCard))
             // Set apart from the grey background the way Apple does: no border, just a soft shadow all round.
             .shadow(color: .black.opacity(onGlass ? 0 : 0.07), radius: 10, y: 2)
             .animation(.easeInOut(duration: 0.25), value: onGlass)

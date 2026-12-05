@@ -13,6 +13,9 @@ struct RoamApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        // Downloaded photos are kept on the phone (memory, then the app's Caches folder) for as long as their servers
+        // allow, so a photo seen before shows straight away, even after the app restarts.
+        URLCache.shared = URLCache(memoryCapacity: 64 * 1024 * 1024, diskCapacity: 512 * 1024 * 1024)
         // The country and region outlines are read in the background now, ready for the first globe.
         CountryGeometry.preload()
         let services = AppServices.make()

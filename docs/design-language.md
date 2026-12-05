@@ -47,6 +47,7 @@ fills and selectors.
 | Saved / wishlist | yellow | `bookmark.fill` | `.wishlist` |
 | Home | black (`Roam.home`) | `house.fill` | `StatusMark(symbol:color:label:)` |
 | Plan with AI | pink | `sparkles` | `Color.pink` |
+| Friends | orange | `person.2.fill`, `person.badge.plus` | `Roam.friends` |
 
 Get colours from `PlaceState.markerColor` and symbols from `markerSymbol`. Never hard-code them.
 
@@ -95,6 +96,11 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
 
 ## Buttons
 
+- Every photo has a credit line under it in a place's gallery: "Photo: <name> via Google", or for one from someone's
+  visit "Photo: <their name>" ("Photo: You" for your own).
+- All pictures load through the shared loaders (`WebImage` for web photos, `ImageStore` for uploaded ones): kept on the
+  phone, shown at once when already downloaded, a plain tile while loading (never a spinner, and the map only once it's
+  certain there's no photo), and an expired Google link fetches a fresh one.
 - **Round action buttons** (place, city, country pages): a 38pt circle with the symbol at `.headline`, the state colour
   at 0.15 opacity behind it (solid colour with a white symbol once that state is on), and a `.caption2` caption
   underneath. Spread them evenly. Once a state is on, its button fills in; buttons that no longer apply grey out.
@@ -137,11 +143,11 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
   brings the row back as glass floating on the fade, never on a solid band.
 - **Glass over maps:** `floatingBubble(_:tint:)` gives Liquid Glass on iOS 26 and frosted material before it.
 - **Swipe-up cards:** `GlobeSheetLayout`, modelled on the Apple Maps sheet, is the only one: every card over a map
-  (My Places, city, place, country and state pages) uses it, so they all drag the same way. Never write another drag
+  (Profile, city, place, country and state pages) uses it, so they all drag the same way. Never write another drag
   for a card. The card follows the finger, then pops to the nearest of its three heights; its width, glass and dark
   bubble look blend as it moves. It has three heights:
   1. **Peek:** a floating bubble, most see-through.
-  2. **Half:** narrow margins, see-through grey inner cards.
+  2. **Half:** narrow margins, nearly solid inner cards (white, or dark in dark mode) so rows read over the map.
   3. **Full:** solid and edge to edge, white inner cards, and the tab bar shows.
 
   The header stays fixed; scrolling replaces it with a dark fade showing just the name.
@@ -150,13 +156,18 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
 - **Confirmations:** one confirmation only, raised from the button that triggered it, with "Delete" as the destructive
   choice.
 
+- **Row dividers:** `RowSeparator`: a line one point tall (a one-pixel hairline flickers while scrolling) in
+  `Roam.separator` (Apple's separator colour), starting past the row's photo. The same on solid cards and see-through swipe-up cards.
+
 ## Other shared pieces
 
-- **Feeling picker** (`FeelingSlider`): a grey track with a raised pill, like My Places' Saved/Been selector. The pill
+- **Feeling picker** (`FeelingSlider`): a grey track with a raised pill. The pill
   is red, white or green for Didn't like, Neutral or Liked it. New logs start at Neutral.
 - **Photo gallery** (`PlaceGallery`): swipeable pages with white dots in a dark capsule at the bottom. No counter and
   no arrows.
-- **Segmented selector** (My Places): one track with the chosen segment's pill sliding across in its state colour.
+- **Coloured row icons** (Profile's rows): `SocialNavigationRow(…, tint:)` puts the symbol in a colour on that colour at
+  0.15 opacity, the same colours as the round action buttons: Passport green, Trips blue, Lists yellow, Sent to you indigo
+  (as Send), Friends orange (`Roam.friends`).
 - **Loading:** `SkeletonCards` where photo cards will appear, `SkeletonResults` (places or people) for search results, `SkeletonList` where other rows will. A placeholder has the shape of what replaces it. Errors use
   `InlineRetryView` with Try again.
 - **Reason lines:** a suggestion's card says why in a few words, built by `SuggestionReason` from the server's facts
