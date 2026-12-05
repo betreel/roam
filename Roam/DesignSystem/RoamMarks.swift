@@ -144,6 +144,8 @@ struct PlacePhotoView: View {
     var cornerRadius: CGFloat = Theme.cornerRadius
     /// Where the place is: with no photo, a map of the spot stands in.
     var location: CLLocationCoordinate2D?
+    /// The photo is still being looked up: a plain tile until it's known, so the map doesn't flash up first.
+    var pending = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -154,7 +156,8 @@ struct PlacePhotoView: View {
                     if let path {
                         RemoteImageView(path: path, accessibilityLabel: label)
                     } else if let url {
-                        WebImage(url: url) { ProgressView() } failure: {
+                        // While it loads, just the plain tile: no spinner, no map.
+                        WebImage(url: url) { Color.clear } failure: {
                             if let location {
                                 MapStill(coordinate: location, symbol: placeholderSymbol, textInset: height >= 150 ? height * 0.36 : 0)
                             } else {
@@ -162,6 +165,8 @@ struct PlacePhotoView: View {
                             }
                         }
                         .accessibilityLabel(label)
+                    } else if pending {
+                        Color.clear
                     } else if let location {
                         MapStill(coordinate: location, symbol: placeholderSymbol, textInset: height >= 150 ? height * 0.36 : 0)
                     } else {

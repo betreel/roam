@@ -81,8 +81,23 @@ struct PlaceThumbnail: View {
     }
 }
 
-@MainActor private enum WebImageCache {
+@MainActor enum WebImageCache {
     static var images: [URL: UIImage] = [:]
+    private static var loading: Set<URL> = []
+
+    /// Downloads photos before they're on screen (the next cards in a feed), so they're there when scrolled to.
+    static func prefetch(_ urls: [URL]) {
+        for url in urls where images[url] == nil && !loading.contains(url) {
+            loading.insert(url)
+            Task(priority: .utility) {
+                defer { loading.remove(url) }
+                guard let (data, response) = try? await URLSession.shared.data(from: url),
+                      (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true,
+                      let image = UIImage(data: data) else { return }
+                images[url] = image
+            }
+        }
+    }
 }
 
 /// A web photo that keeps trying: a download cut off by scrolling away starts again when the view comes back,
@@ -98,7 +113,8 @@ struct WebImage<Placeholder: View, Failure: View>: View {
 
     var body: some View {
         ZStack {
-            if let image {
+            // A photo already downloaded shows on the first frame, not after a blank one.
+            if let image = image ?? WebImageCache.images[url] {
                 Image(uiImage: image).resizable().scaledToFill()
             } else if failed {
                 failure()
@@ -500,7 +516,30 @@ struct CityGuideCard: View {
 @MainActor
 enum AreaPhotos {
     typealias Photo = (url: URL, credit: String?)
-    private static var cache: [String: Photo?] = [:]
+    private static var cache: [String: Photo?] = loadSaved()
+
+    /// Found photos are remembered on the phone for a few days, so cards open with their photo after a restart instead of
+    /// asking again first (an expired link is refreshed when it fails to load).
+    private static let savedKey = "areaPhotos.v1"
+    private static let keepFor: TimeInterval = 3 * 24 * 3600
+
+    private static func loadSaved() -> [String: Photo?] {
+        guard let saved = UserDefaults.standard.dictionary(forKey: savedKey) as? [String: [String: Any]] else { return [:] }
+        var found: [String: Photo?] = [:]
+        for (key, entry) in saved {
+            guard let at = entry["at"] as? Double, Date().timeIntervalSince1970 - at < keepFor,
+                  let link = entry["url"] as? String, let url = URL(string: link) else { continue }
+            found[key] = .some((url, entry["credit"] as? String))
+        }
+        return found
+    }
+
+    private static func save(_ key: String, _ photo: Photo?) {
+        guard let photo else { return }
+        var saved = UserDefaults.standard.dictionary(forKey: savedKey) as? [String: [String: Any]] ?? [:]
+        saved[key] = ["url": photo.url.absoluteString, "credit": photo.credit ?? "", "at": Date().timeIntervalSince1970]
+        UserDefaults.standard.set(saved, forKey: savedKey)
+    }
 
     static func city(_ services: AppServices, name: String, region: String?, country: String?,
                      coordinate: CLLocationCoordinate2D) async -> Photo? {
@@ -512,6 +551,7 @@ enum AreaPhotos {
             found = (wiki, "Wikipedia")
         }
         cache[key] = .some(found)
+        save(key, found)
         return found
     }
 
@@ -520,6 +560,7 @@ enum AreaPhotos {
         if let known = cache[key] { return known }
         let found = await services.plans.countryPhoto(code: code.uppercased(), region: nil, name: CountryName.display(code: code))
         cache[key] = .some(found)
+        save(key, found)
         return found
     }
 }

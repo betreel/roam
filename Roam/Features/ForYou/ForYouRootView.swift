@@ -251,6 +251,14 @@ struct ForYouRootView: View {
             if model == nil { model = ForYouModel(plans: services.plans) }
             await model?.loadPicks()
             await model?.loadCities(countryCode: nil)
+            // The suggestions' photos are looked up and downloaded now, ahead of scrolling to them.
+            for city in (model?.cities ?? []).prefix(10) {
+                let place = city.destination
+                if let photo = await AreaPhotos.city(services, name: place.name, region: place.region, country: place.countryName,
+                                                     coordinate: place.coordinate) {
+                    WebImageCache.prefetch([photo.url])
+                }
+            }
         }
         .screenIdentifier("foryou-root")
     }
@@ -449,7 +457,7 @@ private struct CityCoverCard: View {
                               location: destination.coordinate)
             } else {
                 HeroPhotoCard(path: looked ? city.coverPath : nil, url: looked ? city.coverURL : nil, title: destination.name,
-                              subtitle: subtitle, symbol: "signpost.right.and.left", location: destination.coordinate)
+                              subtitle: subtitle, symbol: "signpost.right.and.left", location: destination.coordinate, pending: !looked)
             }
         }
         .task(id: destination.id) {

@@ -88,6 +88,8 @@ final class FeedModel {
             let page = try await load(nil)
             guard token == generation, !Task.isCancelled else { return }
             items = uniqueByID(page.items)
+            // The feed's Google photos start downloading now, ahead of scrolling to them.
+            WebImageCache.prefetch(page.items.compactMap(\.experience.photoURL))
             nextCursor = page.nextCursor
             hasLoaded = true
             error = nil
@@ -108,6 +110,7 @@ final class FeedModel {
             let page = try await load(cursor)
             guard token == generation, nextCursor == cursor, !Task.isCancelled else { return }
             items = uniqueByID(items + page.items)
+            WebImageCache.prefetch(page.items.compactMap(\.experience.photoURL))
             nextCursor = page.nextCursor
             pageError = nil
             Task { await fillPlacePhotos(page: page, cursor: cursor, token: token) }

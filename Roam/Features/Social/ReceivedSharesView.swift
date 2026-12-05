@@ -218,7 +218,7 @@ struct PickCard: View {
     @State private var cover: (url: URL?, location: CLLocationCoordinate2D?)?
     /// A long note opened out to show all of it.
     @State private var expanded = false
-    /// The note's height in full and as shown (three lines at most); a > shows when it doesn't all fit.
+    /// The note's height in full and as shown (one line until opened); a > shows when it doesn't all fit.
     @State private var fullHeight: CGFloat = 0
     @State private var shownHeight: CGFloat = 0
 
@@ -232,7 +232,7 @@ struct PickCard: View {
                 .overlay {
                     GeometryReader { size in
                         PlacePhotoView(url: cover?.url, label: "Photo of \(share.title)", placeholderSymbol: symbol, height: size.size.height,
-                                       showsCredit: false, cornerRadius: 0, location: cover?.location)
+                                       showsCredit: false, cornerRadius: 0, location: cover?.location, pending: cover == nil)
                     }
                 }
                 .overlay(alignment: .top) {
@@ -269,7 +269,7 @@ struct PickCard: View {
                     .accessibilityAddTraits(.isButton)
                 Text(share.message.isEmpty ? "Sent you this" : share.message)
                     .font(.subheadline).foregroundStyle(share.message.isEmpty ? Roam.inkMuted : Roam.ink)
-                    .lineLimit(expanded ? nil : 3)
+                    .lineLimit(expanded ? nil : 1)
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
                     // The same note laid out in full at the same width, unseen, to tell whether it's cut short.
@@ -282,7 +282,13 @@ struct PickCard: View {
             }
             .commentLead(body: .subheadline, spacing: -2)
             Spacer(minLength: 0)
-            // A long note: > opens it out over more of the photo, and turns down to close it again.
+        }
+        .padding(.leading, MessageBubble.tail + 10)
+        .padding(.trailing, 26)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        // A long note: > in the bottom right corner opens it out over more of the photo, and turns down to close it.
+        .overlay(alignment: .bottomTrailing) {
             if expanded || fullHeight > shownHeight + 1 {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.bold)).foregroundStyle(Roam.inkMuted)
@@ -295,14 +301,15 @@ struct PickCard: View {
                     })
                     .accessibilityLabel(expanded ? "Show less" : "Show the whole message")
                     .accessibilityAddTraits(.isButton)
+                    .padding(.trailing, 4)
+                    .padding(.bottom, 2)
             }
         }
-        .padding(.leading, MessageBubble.tail + 10)
-        .padding(.trailing, 14)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
         // Frosted glass, so the photo shows through behind it.
         .background(MessageBubble().fill(.thinMaterial))
+        // The message itself goes nowhere: only the picture and name (their profile) and the photo around it (what they sent).
+        .contentShape(MessageBubble())
+        .highPriorityGesture(TapGesture())
     }
 
     /// Their picture or name opens their profile; the rest of the card, message included, opens what they sent.

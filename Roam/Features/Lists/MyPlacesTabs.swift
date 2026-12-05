@@ -359,11 +359,13 @@ struct HeroPhotoCard: View {
     var location: CLLocationCoordinate2D?
     /// Zero when it sits at the top of a bigger card that rounds the corners itself.
     var cornerRadius: CGFloat = Theme.cornerRadius
+    /// Its photo is still being looked up: a plain tile meanwhile, not the map.
+    var pending = false
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             PlacePhotoView(path: path, url: url, label: "Photo of \(title)", placeholderSymbol: symbol, height: 210, showsCredit: false,
-                           cornerRadius: 0, location: location)
+                           cornerRadius: 0, location: location, pending: pending)
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
                 .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: -3) {
@@ -388,12 +390,14 @@ struct CityHeroCard: View {
 
     @Environment(AppServices.self) private var services
     @State private var photo: AreaPhotos.Photo?
+    @State private var looked = false
 
     var body: some View {
         HeroPhotoCard(url: photo?.url, title: city.name, subtitle: subtitle ?? city.subtitle, symbol: "signpost.right.and.left",
-                      location: city.coordinate, cornerRadius: cornerRadius)
+                      location: city.coordinate, cornerRadius: cornerRadius, pending: !looked)
             .task(id: city.id) {
                 photo = await AreaPhotos.city(services, name: city.name, region: city.region, country: city.countryName, coordinate: city.coordinate)
+                looked = true
             }
     }
 }
@@ -411,7 +415,8 @@ struct CountryCoverCard: View {
     @State private var looked = false
 
     var body: some View {
-        HeroPhotoCard(url: photo?.url ?? (looked ? fallbackURL : nil), title: title, subtitle: subtitle, cornerRadius: cornerRadius)
+        HeroPhotoCard(url: photo?.url ?? (looked ? fallbackURL : nil), title: title, subtitle: subtitle, cornerRadius: cornerRadius,
+                      pending: !looked)
             .task(id: code) {
                 photo = await AreaPhotos.country(services, code: code)
                 looked = true
