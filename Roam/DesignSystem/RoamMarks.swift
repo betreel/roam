@@ -206,3 +206,23 @@ struct PhotoCard<Content: View>: View {
         .shadow(color: .black.opacity(0.07), radius: 10, y: 2)
     }
 }
+
+/// Lines a comment's picture up with its words: centred on the name and the first line of what they said, so a one-line
+/// comment sits centred beside the picture and a longer one still starts level with it.
+extension VerticalAlignment {
+    private enum CommentLead: AlignmentID {
+        static func defaultValue(in d: ViewDimensions) -> CGFloat { d[VerticalAlignment.center] }
+    }
+
+    static let commentLead = VerticalAlignment(CommentLead.self)
+}
+
+extension View {
+    /// On a comment's words (the name above what they said): where its picture's centre lines up.
+    func commentLead(name: UIFont.TextStyle = .subheadline, body: UIFont.TextStyle, spacing: CGFloat) -> some View {
+        alignmentGuide(.commentLead) { d in
+            let firstTwoLines = UIFont.preferredFont(forTextStyle: name).lineHeight + spacing + UIFont.preferredFont(forTextStyle: body).lineHeight
+            return min(d.height, firstTwoLines) / 2
+        }
+    }
+}

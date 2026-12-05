@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 
 struct SocialNavigationRow: View {
@@ -206,19 +207,48 @@ struct WishlistCover: View {
     }
 }
 
-/// Something a friend sent you (Picked for you on Discover, and Sent to you): its photo card (a place, city, list or trip), then the friend's picture and
-/// name with their note under it, like a comment.
+/// Something a friend sent you (Picked for you on Discover, and Sent to you), laid out like a log on the Friends tab: its
+/// photo, a slim card under it with its name and where it is, then the friend's picture and name with their note under it,
+/// like a comment.
 struct PickCard: View {
     let share: DirectShare
 
+    @Environment(AppServices.self) private var services
     @Environment(AppRouter.self) private var router
+    @State private var cover: (url: URL?, location: CLLocationCoordinate2D?)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            Button(action: open) { photo }
+            // The slim card sits close under its photo, as on the Friends tab.
+            VStack(spacing: Theme.Spacing.m) {
+                Button(action: open) {
+                    PlacePhotoView(url: cover?.url, label: "Photo of \(share.title)", placeholderSymbol: symbol, height: 220,
+                                   showsCredit: false, cornerRadius: ActivityCardView.corner, location: cover?.location)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .tapID("foryou-pick-photo-\(share.title)")
+                Button(action: open) {
+                    HStack(spacing: Theme.Spacing.s) {
+                        VStack(alignment: .leading, spacing: -2) {
+                            Text(share.title).font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink).lineLimit(1)
+                            if !line.isEmpty { Text(line).font(.caption).foregroundStyle(Roam.inkMuted).lineLimit(1) }
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Roam.inkMuted)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, Theme.Spacing.m)
+                    .padding(.vertical, Theme.Spacing.s)
+                    .frame(maxWidth: .infinity)
+                    .floatingBubble(RoundedRectangle(cornerRadius: ActivityCardView.corner, style: .continuous), clear: true)
+                    .contentShape(Rectangle())
+                }
                 .buttonStyle(.plain)
                 .tapID("foryou-pick-open-\(share.title)")
-            HStack(alignment: .top, spacing: Theme.Spacing.s) {
+            }
+            // Like a comment: the picture centred on the name and first line.
+            HStack(alignment: .commentLead, spacing: Theme.Spacing.s) {
                 AvatarView(member: share.sender, size: 32)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(share.sender.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink)
@@ -226,6 +256,7 @@ struct PickCard: View {
                         .font(.subheadline).foregroundStyle(share.message.isEmpty ? Roam.inkMuted : Roam.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .commentLead(body: .subheadline, spacing: 1)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, Theme.Spacing.xs)
@@ -234,24 +265,36 @@ struct PickCard: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
         }
+        .task(id: share.id) { cover = await findCover() }
     }
 
-    @ViewBuilder private var photo: some View {
-        if let place = share.experience {
-            HeroPhotoCard(url: place.photoURL, title: place.name,
-                          subtitle: [place.locality, place.countryName].compactMap { $0 }.joined(separator: ", "),
-                          symbol: place.iconName, location: place.coordinate)
-        } else if let city = share.city {
-            CityHeroCard(city: city)
-        } else if let list = share.list {
-            ListHeroCard(list: list)
-        } else if let trip = share.trip {
-            if let city = trip.coverCity {
-                CityHeroCard(city: city, subtitle: trip.name)
-            } else {
-                HeroPhotoCard(title: trip.name, subtitle: MyTimeline.range(trip.startDate, trip.endDate) ?? "", symbol: "airplane")
-            }
+    private var symbol: String {
+        share.experience?.iconName ?? (share.city != nil ? "signpost.right.and.left" : share.list != nil ? "list.bullet" : "airplane")
+    }
+
+    /// Where it is (a place or city), how many places (a list), or when (a trip).
+    private var line: String {
+        if let place = share.experience { return place.areaLine }
+        if let city = share.city { return city.subtitle }
+        if let list = share.list { return list.itemCount == 1 ? "List · 1 place" : "List · \(list.itemCount) places" }
+        if let trip = share.trip { return MyTimeline.range(trip.startDate, trip.endDate) ?? "" }
+        return ""
+    }
+
+    /// The photo: the place's own; a city's Google photo; a list's first place with one; a trip's first city.
+    private func findCover() async -> (url: URL?, location: CLLocationCoordinate2D?) {
+        if let place = share.experience { return (place.photoURL, place.coordinate) }
+        let city = share.city ?? share.trip?.coverCity
+        if let city {
+            let photo = await AreaPhotos.city(services, name: city.name, region: city.region, country: city.countryName, coordinate: city.coordinate)
+            return (photo?.url, city.coordinate)
         }
+        if let list = share.list, let detail = try? await services.plans.list(id: list.id) {
+            let items = detail.items.map(\.experience)
+            let first = items.first { $0.photoURL != nil } ?? items.first
+            return (first?.photoURL, first?.coordinate)
+        }
+        return (nil, nil)
     }
 
     private func open() {
@@ -259,24 +302,5 @@ struct PickCard: View {
         else if let city = share.city { router.push(.city(city)) }
         else if let list = share.list { router.push(.list(list.id)) }
         else if let trip = share.trip { router.push(.trip(trip.id)) }
-    }
-}
-
-/// A list as a big card, led by the photo of its first place that has one.
-struct ListHeroCard: View {
-    let list: PlaceList
-
-    @Environment(AppServices.self) private var services
-    @State private var cover: ExperienceSummary?
-
-    var body: some View {
-        HeroPhotoCard(url: cover?.photoURL, title: list.title,
-                      subtitle: list.itemCount == 1 ? "List · 1 place" : "List · \(list.itemCount) places",
-                      symbol: "list.bullet", location: cover?.coordinate)
-            .task(id: list.id) {
-                guard let detail = try? await services.plans.list(id: list.id) else { return }
-                let items = detail.items.map(\.experience)
-                cover = items.first { $0.photoURL != nil } ?? items.first
-            }
     }
 }
