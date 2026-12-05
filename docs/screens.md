@@ -123,12 +123,13 @@ over it.
   small grab pill; tapping it raises the card.
 - **Top bar:** on your own, back to Discover and recentre on the left, and Settings (gear) on the right. On someone else's,
   back and recentre, and More (Mute or Unmute, Block, Report) on the right.
-- **Header:** their picture, name and @handle. Beside your own name, the edit icon opens Edit profile; beside anyone
-  else's, their friendship button (Add, Requested, Accept, Friends). Muted shows after their handle.
+- **Header:** their picture, name and @handle. Beside your own name, the edit icon opens Edit profile; on anyone
+  else's, their friendship button (Add, Requested, Accept, Friends) sits at the right edge. Muted shows after their handle.
 - **Bio**, when there is one.
 - **A card of rows**, each with its icon in the colour of the round buttons:
   - **Friends:** on your own, Add friends (requests, then your friends); on someone else's, a plain list of their friends.
-  - **Lists** on your own (your Wishlist first, then your lists); on someone else's, any lists they've shared with you.
+  - **Lists** on your own (your Wishlist first, then your lists). On someone else's, a Lists row appears when they've
+    shared lists with you, with their names under it; one opens that list, several open a page of them.
   - **Passport:** opens their passport (see below). Anyone's opens; it counts only logs whose audience includes you.
   - On your own: **Trips** (see below) and **Sent to you**.
 - **Home cities** (rows with a black house), under the rows. Each opens its city page. Long-press one of your own to

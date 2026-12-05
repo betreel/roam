@@ -589,3 +589,30 @@ struct ShareSheet: View {
         dismiss()
     }
 }
+
+/// The lists someone has shared with you, opened from their profile: the same rows as your own Lists.
+struct SharedListsView: View {
+    let name: String
+    let lists: [PlaceList]
+
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(lists) { list in
+                    ListRow(list: list) { router.push(.list(list.id)) }
+                        .accessibilityIdentifier("list-\(list.title)")
+                    if list.id != lists.last?.id { RowSeparator() }
+                }
+            }
+            .roamCard(padding: Theme.Spacing.m)
+            .padding(Theme.Spacing.l)
+        }
+        .contentMargins(.bottom, RoamTabBar.reservedHeight, for: .scrollContent)
+        .background(Roam.paper)
+        .navigationTitle("\(name)'s lists")
+        .navigationBarTitleDisplayMode(.inline)
+        .screenIdentifier("shared-lists")
+    }
+}

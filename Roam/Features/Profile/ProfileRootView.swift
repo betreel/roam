@@ -120,7 +120,7 @@ struct OwnProfileView: View {
 }
 
 /// Anyone's profile: a satellite globe of their places, with a swipe-up card over it. The card leads with who they are
-/// (photo, name, handle, with the edit icon or friendship button beside the name), then a card of rows (Friends, Lists,
+/// (photo, name, handle; the edit icon beside your name, or their friendship button at the right), then a card of rows (Friends, Lists,
 /// Passport, Trips, Sent to you; only the ones that are theirs to show), their homes, then their activity. Your own is the Profile tab.
 struct ProfileGlobeView: View {
     let userID: UUID
@@ -313,13 +313,6 @@ struct ProfileGlobeView: View {
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("Edit profile")
                                 .tapID("profile-edit")
-                            } else if let value = profile?.profile.value, let model = profile {
-                                // Their friendship button on the same line as their name.
-                                FollowButton(state: FollowButtonState(value.relationship.friendState, pending: model.followPending),
-                                             name: value.member.displayName) {
-                                    Task { if await model.toggleFollow() { changes.markFeedStale() } }
-                                }
-                                .fixedSize()
                             }
                         }
                         HStack(spacing: Theme.Spacing.xs) {
@@ -336,6 +329,14 @@ struct ProfileGlobeView: View {
                     Circle().fill(Roam.fill).frame(width: 56, height: 56)
                 }
                 Spacer(minLength: 0)
+                // Someone else's friendship button at the right edge, level with their picture.
+                if !isSelf, let value = profile?.profile.value, let model = profile {
+                    FollowButton(state: FollowButtonState(value.relationship.friendState, pending: model.followPending),
+                                 name: value.member.displayName) {
+                        Task { if await model.toggleFollow() { changes.markFeedStale() } }
+                    }
+                    .fixedSize()
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -372,8 +373,8 @@ struct ProfileGlobeView: View {
         }
     }
 
-    /// Friends, Lists, Passport, Trips, Sent to you on your own; on someone else's, Friends, the lists they've shared with
-    /// you, then Passport.
+    /// Friends, Lists, Passport, Trips, Sent to you on your own; on someone else's, Friends, Lists (the ones they've shared
+    /// with you, when there are any), then Passport.
     private func rows(_ value: PublicProfile, model: ProfileModel) -> some View {
         VStack(spacing: 0) {
             SocialNavigationRow(title: "Friends", symbol: "person.2.fill", tint: Roam.friends) {
@@ -385,11 +386,19 @@ struct ProfileGlobeView: View {
                 RowSeparator()
                 SocialNavigationRow(title: "Lists", symbol: "list.bullet", tint: PlaceState.wishlist.markerColor) { router.push(.lists) }
                     .accessibilityIdentifier("profile-lists")
-            } else {
-                ForEach(model.sharedLists) { list in
-                    RowSeparator()
-                    SocialNavigationRow(title: list.title, symbol: "list.bullet", listID: list.id) { router.push(.list(list.id)) }
+            } else if !model.sharedLists.isEmpty {
+                // The lists they've shared with you, as one Lists row like your own: one opens straight away.
+                RowSeparator()
+                SocialNavigationRow(title: "Lists", symbol: "list.bullet",
+                                    subtitle: model.sharedLists.map(\.title).joined(separator: ", "),
+                                    tint: PlaceState.wishlist.markerColor) {
+                    if model.sharedLists.count == 1, let only = model.sharedLists.first {
+                        router.push(.list(only.id))
+                    } else {
+                        router.push(.sharedLists(name: value.member.displayName, lists: model.sharedLists))
+                    }
                 }
+                .accessibilityIdentifier("profile-lists")
             }
             RowSeparator()
             // Anyone's passport opens; it only counts the logs you're allowed to see.

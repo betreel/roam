@@ -212,6 +212,8 @@ struct RouteDestinationView: View {
             WishlistView()
         case .list(let id):
             PlaceListDetailView(listID: id)
+        case .sharedLists(let name, let lists):
+            SharedListsView(name: name, lists: lists)
         case .taste:
             TasteEditorView()
         case .globe(let userID):

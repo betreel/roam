@@ -200,11 +200,14 @@ struct FindPeopleView: View {
                 BugReportButton()
             }
             .padding(.horizontal, Theme.Spacing.l)
+            // As a sheet, room under its grab handle so the row doesn't press against the top edge.
+            .padding(.top, asSheet ? Theme.Spacing.xl : 0)
             .padding(.bottom, Theme.Spacing.s)
             .background(Roam.paper)
         }
         .background(Roam.paper)
         .toolbar(.hidden, for: .navigationBar)
+        .presentationDragIndicator(asSheet ? .visible : .automatic)
         .onAppear {
             // Opened from the Friends tab's search bar: ready to type.
             if asSheet || router.focusFindPeopleSearch {
