@@ -98,6 +98,8 @@ Real Sign in with Apple (token exchange, reauthentication and revocation) needs 
   - On the phone: uploaded photos are kept in the app's Caches folder (wiped on sign-out); Google's for as long as their
     headers allow (a day), through `URLCache`; city and country photo links for three days. The Friends feed and Discover
     download photos ahead of scrolling, and an expired Google link fetches a fresh one (`google-place` with `photoURL`).
+  - Wikipedia blurbs are kept on the phone for a month (a page with no article for three days), in
+    `Caches/wikipedia-guides.json`; Discover looks up its first ten cities' blurbs ahead of time.
 - **Set aside, not deleted:**
   - custom lists (backend only)
   - sending places (the Send button is greyed out)

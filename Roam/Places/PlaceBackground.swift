@@ -385,11 +385,20 @@ struct CityGuide: Hashable, Codable {
         if cache.count > keepAtMost {
             for old in cache.sorted(by: { $0.value.at < $1.value.at }).prefix(cache.count - keepAtMost) { cache[old.key] = nil }
         }
-        let snapshot = cache
-        Task.detached(priority: .utility) {
-            if let data = try? JSONEncoder().encode(snapshot) { try? data.write(to: savedFile, options: .atomic) }
+        // Several lookups finish together (Discover's ten); one write a moment later saves them all, in order.
+        guard !saveScheduled else { return }
+        saveScheduled = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            saveScheduled = false
+            let snapshot = cache
+            await Task.detached(priority: .utility) {
+                if let data = try? JSONEncoder().encode(snapshot) { try? data.write(to: savedFile, options: .atomic) }
+            }.value
         }
     }
+
+    @MainActor private static var saveScheduled = false
 
     /// Tries the plain name, then the name with its region and country, and keeps only an article whose
     /// coordinates are near the city, so "Paris" in Ontario doesn't get the French capital.
@@ -398,6 +407,21 @@ struct CityGuide: Hashable, Codable {
         // The distance is part of the key: a place's page accepts only an article pinned close by, a city's one further off.
         let key = "\(name)|\(region ?? "")|\(country ?? "")|\(Int(within))"
         if let saved = cache[key], saved.isCurrent { return saved.guide }
+        // Discover looks blurbs up ahead of time; a page opened meanwhile waits for that search instead of starting another.
+        if let running = inFlight[key] { return await running.value }
+        let lookup = Task { await search(key: key, name: name, region: region, country: country, coordinate: coordinate, within: within) }
+        inFlight[key] = lookup
+        defer { inFlight[key] = nil }
+        return await lookup.value
+    }
+
+    @MainActor private static var inFlight: [String: Task<CityGuide?, Never>] = [:]
+
+    @MainActor private static func search(key: String, name: String, region: String?, country: String?,
+                                          coordinate: CLLocationCoordinate2D, within: CLLocationDistance) async -> CityGuide? {
+        // How long finding the article took and how many Wikipedia requests it needed (answers kept on the phone aren't logged).
+        let span = Log.span("load.wikipedia")
+        var requests = 0
         let target = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
         // Somewhere saved without its location can't be checked by distance; then the article's title has to be its name.
         let located = CLLocationCoordinate2DIsValid(coordinate) && !(coordinate.latitude == 0 && coordinate.longitude == 0)
@@ -414,11 +438,13 @@ struct CityGuide: Hashable, Codable {
         while true {
             if titles.isEmpty {
                 guard !next.isEmpty else { break }
+                requests += 1
                 if let found = await next.removeFirst()() { titles = found } else { failed = true }
                 continue
             }
             let title = titles.removeFirst()
             guard tried.insert(title).inserted else { continue }
+            requests += 1
             let answer = await fetch(title)
             if answer.failed { failed = true }
             guard let summary = answer.summary, summary.type == "standard" else { continue }
@@ -433,19 +459,22 @@ struct CityGuide: Hashable, Codable {
             // A city-state's article (Singapore, Hong Kong) leads with its flag; its tourism article usually leads with a
             // view of the place, and failing that the article's first real photo.
             if let lead = photo, !isPhotograph(lead.lastPathComponent) {
+                requests += 1
                 if let tourism = await fetch("Tourism in \(summary.title)").summary?.thumbnail?.source, isPhotograph(tourism.lastPathComponent) {
                     photo = URL(string: tourism.absoluteString.replacingOccurrences(of: #"/\d+px-"#, with: "/960px-", options: .regularExpression))
                 } else {
+                    requests += 1
                     photo = await firstPhoto(in: summary.title)
                 }
             }
             let guide = CityGuide(title: summary.title, extract: summary.extract, photoURL: photo, pageURL: summary.content_urls?.mobile?.page)
             remember(guide, for: key)
+            span.end(["found": "true", "requests": "\(requests)"])
             return guide
         }
-        // No article found. A cancelled search (the page closed) or a failed request found nothing yet, so neither is
-        // remembered as a miss.
+        // No article found. If a request failed, that isn't known yet, so it isn't remembered as a miss.
         if !failed, !Task.isCancelled { remember(nil, for: key) }
+        span.end(["found": "false", "requests": "\(requests)", "ok": failed ? "false" : "true"])
         return nil
     }
 
