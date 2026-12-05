@@ -163,7 +163,7 @@ struct ForYouRootView: View {
     }
 
     private var searchField: some View {
-        RoamSearchField(prompt: searchActive ? "A city, neighbourhood or place" : "Search", text: $query, focus: $searchFocused,
+        RoamSearchField(prompt: searchActive ? "A city, neighbourhood or place" : "Search for places", text: $query, focus: $searchFocused,
                         style: .glass, identifier: "discover-search", onClear: endSearch)
     }
 

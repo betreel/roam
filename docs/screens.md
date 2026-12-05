@@ -65,7 +65,7 @@ when you change a screen. `docs/design-language.md` covers how they look.
 
 ## Discover
 
-- **Top:** a search bar. Scrolling down swaps them for a dark fade with "Discover" centred;
+- **Top:** a "Search for places" bar. Scrolling down swaps them for a dark fade with "Discover" centred;
   scrolling back up brings them back.
 - **Body:** "Places we think you'd enjoy", big city photo cards (grey placeholder cards while loading), ranked by Roam
   (see DECISIONS.md, "Suggestions").
