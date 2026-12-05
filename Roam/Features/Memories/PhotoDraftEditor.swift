@@ -20,7 +20,7 @@ struct PhotoDraftEditor: View {
         NavigationStack {
             List { Group {
                 Section {
-                    PhotosPicker(selection: $selectedItems, selectionBehavior: .ordered, matching: .images) {
+                    PhotosPicker(selection: $selectedItems, selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .current) {
                         Label("Choose photos", systemImage: "photo.on.rectangle.angled")
                             .frame(minHeight: Theme.minimumHitTarget)
                     }
@@ -185,7 +185,9 @@ struct PhotoDraftImage: View {
 @MainActor
 enum PhotoImport {
     /// A picked photo's bytes, timed as `photo.read`: the wait between picking a photo and it showing, which includes
-    /// downloading it from iCloud when it isn't on the phone.
+    /// downloading it from iCloud when it isn't on the phone. Pickers ask for photos as stored
+    /// (`preferredItemEncoding: .current`), so an iPhone's HEIC photo isn't converted to a bigger JPEG first: the app
+    /// shrinks and re-encodes every photo itself anyway (`ImageProcessor`, which reads HEIC).
     static func read(_ item: PhotosPickerItem) async throws -> Data? {
         let span = Log.span("photo.read")
         do {

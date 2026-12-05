@@ -106,7 +106,7 @@ struct CityLogSheet: View {
             Group {
                 if photos.assets.isEmpty {
                     // The same grey, centred button as Add places, led by a photo icon.
-                    PhotosPicker(selection: $pickedPhotos, selectionBehavior: .ordered, matching: .images) {
+                    PhotosPicker(selection: $pickedPhotos, selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .current) {
                         Label("Add photos", systemImage: "photo.on.rectangle")
                             .font(.subheadline.weight(.semibold))
                             .imageScale(.small)
@@ -119,7 +119,7 @@ struct CityLogSheet: View {
                     .buttonStyle(.plain)
                 } else {
                     PhotoCarousel(model: photos) {
-                        PhotosPicker(selection: $pickedPhotos, selectionBehavior: .ordered, matching: .images) {
+                        PhotosPicker(selection: $pickedPhotos, selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .current) {
                             Label("Add more", systemImage: "plus")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.white)
