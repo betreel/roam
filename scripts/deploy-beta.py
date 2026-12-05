@@ -108,6 +108,8 @@ def configure_auth():
         "disable_signup": False,
         "mailer_autoconfirm": False,
         "password_min_length": 12,
+        # Sign-in tokens last a week, as in supabase/config.toml (jwt_expiry), so opening the app rarely waits for a refresh.
+        "jwt_exp": 604800,
         "mailer_otp_length": 6,
         "mailer_otp_exp": 3600,
         "external_apple_enabled": True,
@@ -118,7 +120,7 @@ def configure_auth():
         "mailer_subjects_recovery": "Reset your Roam password",
         "mailer_templates_recovery_content": (ROOT / "supabase/templates/recovery.html").read_text(),
     }, "PATCH")
-    print("Configured beta Auth redirects, Apple audience, password policy and email templates.")
+    print("Configured beta Auth redirects, Apple audience, password policy, week-long tokens and email templates.")
 
 
 def local_functions():
