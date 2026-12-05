@@ -319,6 +319,8 @@ protocol PlanService: AnyObject, Sendable {
     /// A friend's trips (owned or joined), which friends can see.
     func memberTrips(memberID: UUID) async throws -> [TripSummary]
     func trip(id: UUID) async throws -> TripDetail
+    /// Several trips' details at once, by id; trips you can't see are left out.
+    func trips(ids: [UUID]) async -> [UUID: TripDetail]
     func saveTrip(_ draft: TripDraft) async throws -> TripSummary
     func setTripDates(_ draft: TripDraft) async throws -> TripSummary
     func tripInvitations() async throws -> [TripInvitation]
@@ -426,5 +428,14 @@ protocol AccountService: AnyObject, Sendable {
 extension AccountService {
     func requestDeletion(appleAuthorizationCode: String) async throws -> AccountDeletionStatus {
         try await requestDeletion()
+    }
+}
+
+extension PlanService {
+    /// One at a time, for backends without a batch call (fixtures).
+    func trips(ids: [UUID]) async -> [UUID: TripDetail] {
+        var found: [UUID: TripDetail] = [:]
+        for id in ids { found[id] = try? await trip(id: id) }
+        return found
     }
 }

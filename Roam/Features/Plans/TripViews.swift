@@ -738,10 +738,8 @@ struct AddToTripSheet: View {
     private func load() async {
         do {
             let all = try await services.plans.myTrips().filter { $0.phase(today: MyTimeline.today()) != .past }
-            var held: Set<UUID> = []
-            for trip in all where (try? await services.plans.trip(id: trip.id))?.places.contains(where: { $0.id == experienceID && $0.isPlanned }) == true {
-                held.insert(trip.id)
-            }
+            let details = await services.plans.trips(ids: all.map(\.id))
+            let held = Set(all.filter { details[$0.id]?.places.contains(where: { $0.id == experienceID && $0.isPlanned }) == true }.map(\.id))
             holding = held
             trips = .loaded(all)
         } catch { trips = .failed(error.roamMessage) }

@@ -81,8 +81,8 @@ final class MyPlacesModel {
             async let wishlist = services.lists.want(ownerID: ownerID)
             async let summaries = services.plans.myTrips()
             let (beenEntries, wishlistEntries, trips) = try await (been, wishlist, summaries)
-            var details: [UUID: TripDetail] = [:]
-            for trip in trips { details[trip.id] = try? await services.plans.trip(id: trip.id) }
+            // Every trip's details in one request.
+            let details = await services.plans.trips(ids: trips.map(\.id))
             let planned = details.values.flatMap { $0.places.filter(\.isPlanned).map(\.experience) }
             homeCities = HomeCities.distinct((try? await services.plans.homeCities()) ?? homeCities)
             savedCities = (try? await services.plans.savedCities()) ?? savedCities

@@ -93,12 +93,15 @@ select throws_ok($$select public.activity(pg_temp.result_id('public_visit','acti
 select pg_temp.actor('friend');
 select is(jsonb_array_length(public.trip_invitations()),1,'recipient sees one pending invite');
 select throws_ok($$select public.trip_detail(pg_temp.result_id('trip'))$$,'P0002',null,'pending invitation grants no itinerary access');
+select is(jsonb_array_length(public.trip_details(array[pg_temp.result_id('trip')])),0,'pending invitation: batch trip details leaves the trip out');
+select throws_ok($$select public.trip_details(array_fill(gen_random_uuid(),array[51]))$$,'22023',null,'batch trip details is capped at 50');
 select is(jsonb_array_length(public.friends_activity(null)->'items'),1,'feed shows one dated visible activity and omits undated history');
 select is(public.friends_activity(null)->'items'->0->'companions'->0->>'handle','friend9','friend sees their tag immediately');
 select ok(public.friends_activity(null)->'items'->0->>'trip' is null,'pending member sees no trip link');
 select lives_ok($$select public.set_trip_membership(pg_temp.result_id('trip'),pg_temp.person('friend'),'accept')$$,'accept invitation');
 select lives_ok($$select public.set_trip_membership(pg_temp.result_id('trip'),pg_temp.person('friend'),'accept')$$,'retry acceptance');
 select is(public.trip_detail(pg_temp.result_id('trip'))->>'canEdit','true','accepted member can edit itinerary');
+select is(public.trip_details(array[pg_temp.result_id('trip')])->0->>'canEdit','true','accepted member gets the trip in batch trip details');
 select is(public.friends_activity(null)->'items'->0->'trip'->>'name','Toronto weekend','accepted member sees the trip link');
 select is(jsonb_array_length(public.trip_updates(null,pg_temp.result_id('trip'))),1,'trip visit list applies per-visit privacy');
 select throws_ok($$select public.save_trip(pg_temp.result_id('trip'),'Other name','',null,null,'planning')$$,
