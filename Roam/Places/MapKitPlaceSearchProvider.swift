@@ -20,10 +20,17 @@ final class MapKitPlaceSearchProvider: PlaceSearchProviding, @unchecked Sendable
         request.region = region
         let found = try await run(MKLocalSearch(request: request))
         // The full search alone still answers if suggestions fail.
-        var results: [PlaceSuggestion] = ((try? await suggested) ?? []).compactMap { item in
+        let centre = CLLocation(latitude: region.center.latitude, longitude: region.center.longitude)
+        let leansSomewhere = region.span.latitudeDelta < 90
+        var results: [PlaceSuggestion] = ((try? await suggested) ?? []).enumerated().compactMap { rank, item in
             guard let candidate = Self.candidate(from: item) else { return nil }
-            if candidate.isLocality { return Self.destination(from: item).map(PlaceSuggestion.town) }
-            return .place(candidate)
+            guard candidate.isLocality else { return .place(candidate) }
+            guard let town = Self.destination(from: item) else { return nil }
+            // A town far from you only when it's clearly what's meant: Apple ranks it near the top ("paris"), or its whole
+            // name is typed. "coffee" shouldn't offer Coffee Springs, Alabama.
+            let far = leansSomewhere && CLLocation(latitude: town.latitude, longitude: town.longitude).distance(from: centre) > Self.nearbyTownReach
+            let clearMatch = rank < 3 || GeographyKey.normalize(town.name) == GeographyKey.normalize(query)
+            return far && !clearMatch ? nil : .town(town)
         }
         // Towns from the full search aren't offered (they'd come out as places to log, as Day Trips): only Apple's
         // suggestions offer towns, where it ranks them.
@@ -63,6 +70,8 @@ final class MapKitPlaceSearchProvider: PlaceSearchProviding, @unchecked Sendable
 
     /// How many of Apple's suggestions are looked up per search: about what Apple Maps lists as you type.
     static let suggestionLimit = 12
+    /// Towns within this distance of where a search leans always show.
+    static let nearbyTownReach: CLLocationDistance = 150_000
 
     @MainActor private static let locationManager = CLLocationManager()
 

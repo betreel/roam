@@ -56,7 +56,8 @@ when you change a screen. `docs/design-language.md` covers how they look.
   1. **Worldwide places** (Discover, Log a place, onboarding, city pickers, adding to a list): your own places, countries
      and states, then places and towns in the order Apple Maps' search box gives them: near you first, famous places
      anywhere still found ("Eiffel Tower" from Waterloo is Paris's). Apple's suggestions come first, then the rest of
-     what its full search finds, each place once. No filters. A city picker keeps only the cities; Log a place leaves
+     what its full search finds, each place once. A town far from you shows only when Apple ranks it near the top or
+     its whole name is typed, so "coffee" doesn't offer Coffee Springs, Alabama. No filters. A city picker keeps only the cities; Log a place leaves
      out countries and states; onboarding keeps only places.
   2. **A city or area** (city page, Add places when logging a city, "Where in Norway?"): only cities near it and places in
      or around it.
