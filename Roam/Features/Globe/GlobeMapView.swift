@@ -315,6 +315,21 @@ struct GlobeMapView: UIViewRepresentable {
             self.parent = parent
         }
 
+        /// Where a tint sits in the drawing order: untinted, then saved, going and been last (on top).
+        static func drawOrder(_ tint: UIColor?) -> Int {
+            guard let tint else { return 0 }
+            func same(_ state: PlaceState) -> Bool {
+                var a = (r: CGFloat(0), g: CGFloat(0), b: CGFloat(0), al: CGFloat(0)), b = a
+                tint.getRed(&a.r, green: &a.g, blue: &a.b, alpha: &a.al)
+                UIColor(state.markerColor).getRed(&b.r, green: &b.g, blue: &b.b, alpha: &b.al)
+                return abs(a.r - b.r) + abs(a.g - b.g) + abs(a.b - b.b) < 0.05
+            }
+            if same(.visited) { return 3 }
+            if same(.planned) { return 2 }
+            if same(.wishlist) { return 1 }
+            return 0
+        }
+
         func sync(map: MKMapView, with view: GlobeMapView) {
             if view.style == .globe {
                 // On the imagery globe MapKit places annotation views (and converts points) with a flat
@@ -341,7 +356,10 @@ struct GlobeMapView: UIViewRepresentable {
             if view.shadedCountryCodes != currentShaded || view.countryTints != currentCountryTints {
                 currentCountryTints = view.countryTints
                 map.removeOverlays(countryOverlays)
+                // Drawn in order, saved (yellow) first, then going (blue), then been (green) on top, so where shapes meet or
+                // overlap the more advanced state always shows.
                 countryOverlays = CountryGeometry.shared.polygons(for: view.shadedCountryCodes)
+                    .sorted { Self.drawOrder($0.title.flatMap { view.countryTints[$0] }) < Self.drawOrder($1.title.flatMap { view.countryTints[$0] }) }
                 map.addOverlays(countryOverlays, level: .aboveRoads)
                 currentShaded = view.shadedCountryCodes
             }
@@ -442,8 +460,9 @@ struct GlobeMapView: UIViewRepresentable {
             return MKOverlayRenderer(overlay: overlay)
         }
 
-        /// Countries are filled only from far enough out to see whole countries; closer in, the map is left clear.
-        private static let countryLevelDistance: CLLocationDistance = 1_200_000
+        /// Countries and regions are filled from far out down to about city level (regions can be small, like Île-de-France
+        /// or Istanbul's province); closer in than that, the map is left clear.
+        private static let countryLevelDistance: CLLocationDistance = 150_000
         private var showsCountries = true
         private var dotRadius: CGFloat = PinDotRenderer.screenRadius(cameraDistance: 20_000_000)
 

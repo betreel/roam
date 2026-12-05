@@ -96,10 +96,57 @@ struct PlaceMapItem: Identifiable, Hashable {
         var tints: [String: UIColor] = [:]
         for state in [PlaceState.wishlist, .planned, .visited] {
             for item in items where item.state == state {
-                if let code = item.experience.countryCode?.uppercased() { tints[code] = UIColor(state.markerColor) }
+                if let code = shadingCode(item.experience) { tints[code] = UIColor(state.markerColor) }
             }
         }
         return tints
+    }
+
+    /// The tints for your own globe: your places', then what you've saved as a whole in yellow where nothing's there yet.
+    /// A whole saved country shades every one of its states or provinces (each with its border) in the countries shaded by
+    /// subdivision; a saved state shades just that one.
+    static func tints(_ items: [PlaceMapItem], savedCountries: [String], savedRegions: [SavedRegion]) -> [String: UIColor] {
+        var tints = countryTints(items)
+        let saved = UIColor(PlaceState.wishlist.markerColor)
+        let geometry = CountryGeometry.shared
+        // Saved as a whole, every landmass of it shades (each on its own, so a green island in it stays green).
+        func fill(_ code: String) {
+            for piece in geometry.pieceKeys(of: code) where tints[piece] == nil { tints[piece] = saved }
+        }
+        for country in savedCountries.map({ $0.uppercased() }) {
+            if CountryGeometry.shadedBySubdivision.contains(country) {
+                geometry.subdivisionCodes(in: country).forEach(fill)
+            } else {
+                fill(country)
+            }
+        }
+        for region in savedRegions {
+            let country = region.countryCode.uppercased()
+            if CountryGeometry.shadedBySubdivision.contains(country) {
+                if let code = geometry.subdivisionCode(named: region.name, country: country) { fill(code) }
+            } else {
+                fill(country)
+            }
+        }
+        return tints
+    }
+
+    /// What a place shades on the globe: the landmass it's on, within its country (or, in the countries shaded by region, its
+    /// state, province or territory), found from where it is. Worked out once per place.
+    nonisolated(unsafe) private static var shadingCodes: [UUID: String] = [:]
+    private static let shadingLock = NSLock()
+
+    private static func shadingCode(_ place: ExperienceSummary) -> String? {
+        guard let country = place.countryCode?.uppercased() else { return nil }
+        if let known = shadingLock.withLock({ shadingCodes[place.id] }) { return known }
+        let geometry = CountryGeometry.shared
+        // Its state or province where the country is shaded that way, then the very landmass it's on, so each island
+        // needs a place of its own (Oslo shades mainland Norway, not Svalbard).
+        let region = CountryGeometry.shadedBySubdivision.contains(country)
+            ? geometry.subdivisionCode(at: place.coordinate, country: country) ?? country : country
+        let code = geometry.pieceKey(at: place.coordinate, in: region) ?? region
+        shadingLock.withLock { shadingCodes[place.id] = code }
+        return code
     }
 
     /// Start on the largest group of nearby places, so a map isn't zoomed out to nothing by one far-off trip.
