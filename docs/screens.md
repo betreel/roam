@@ -76,7 +76,8 @@ when you change a screen. `docs/design-language.md` covers how they look.
   - With nothing to suggest (no friends, nothing rated): "Nothing to suggest yet", "Add friends to see the places they love." and Find people.
   - **Sent to you** shows above the cards when friends have sent you something (the latest three): each is a square photo with
     its name and where it is across the top, and the friend's note set into the bottom in a speech bubble (with a tail,
-    like Messages) holding their picture, name and what they said. The photo opens the place, city, list or trip; the comment opens the friend's profile. The Sent to you
+    like Messages) holding their picture, name and what they said. The friend's picture or name opens their profile; anywhere else on the card, message
+    included, opens the place, city, list or trip. The Sent to you
     page on your profile shows them all the same way.
 
 ## Friends

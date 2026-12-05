@@ -252,12 +252,16 @@ struct PickCard: View {
         .task(id: share.id) { cover = await findCover() }
     }
 
-    /// Their note like a text message: one frosted speech bubble holding their picture, their name and what they said. Tapping it opens their profile.
+    /// Their note like a text message: one frosted speech bubble holding their picture, their name and what they said.
     private var note: some View {
         HStack(alignment: .commentLead, spacing: Theme.Spacing.s) {
             AvatarView(member: share.sender, size: 32)
+                .highPriorityGesture(TapGesture().onEnded { openSender() })
+                .accessibilityAddTraits(.isButton)
             VStack(alignment: .leading, spacing: -2) {
                 Text(share.sender.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink)
+                    .highPriorityGesture(TapGesture().onEnded { openSender() })
+                    .accessibilityAddTraits(.isButton)
                 Text(share.message.isEmpty ? "Sent you this" : share.message)
                     .font(.subheadline).foregroundStyle(share.message.isEmpty ? Roam.inkMuted : Roam.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -271,11 +275,13 @@ struct PickCard: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
         // Frosted glass, so the photo shows through behind it.
-        .background(MessageBubble().fill(.regularMaterial))
-        .contentShape(Rectangle())
-        .onTapGesture { TapRecorder.named("foryou-pick-sender"); router.push(.member(share.sender.id)) }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
+        .background(MessageBubble().fill(.thinMaterial))
+    }
+
+    /// Their picture or name opens their profile; the rest of the card, message included, opens what they sent.
+    private func openSender() {
+        TapRecorder.named("foryou-pick-sender")
+        router.push(.member(share.sender.id))
     }
 
     private var symbol: String {
