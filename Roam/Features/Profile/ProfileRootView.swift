@@ -139,8 +139,16 @@ struct ProfileGlobeView: View {
     @State private var reportTarget: ReportTarget?
 
     private var isSelf: Bool { userID == session.userID }
-    /// The Profile tab's own card, swiped all the way down: out of the way, with the tab bar showing.
-    private var tucked: Bool { isTabRoot && detent == .peek }
+    /// Swiped all the way down, the card steps out of the way and the tab bar shows (on someone else's, the tab you opened
+    /// them from, such as Friends). Swiping up on the tab bar brings it back; on the Profile tab, so does tapping Profile.
+    private var tucked: Bool { detent == .peek }
+    /// While swiped away, how far a swipe up on the tab bar has lifted the card (it rises with the finger). Only the
+    /// profile on screen follows it.
+    private var lift: CGFloat {
+        guard tucked, router.path(for: router.selectedTab).last == (isTabRoot ? nil : AppRoute.member(userID)),
+              !isTabRoot || router.selectedTab == .myPlaces else { return 0 }
+        return router.tabBarLift
+    }
 
     var body: some View {
         GlobeSheetLayout(detent: $detent, peekHeight: 72, bottomOverlap: detent == .full ? RoamTabBar.reservedHeight + 16 : 0,
@@ -154,7 +162,8 @@ struct ProfileGlobeView: View {
                          headerTapToggles: detent == .peek,
                          // Your own, swiped all the way down, steps aside for the tab bar; tapping Profile brings it back.
                          cardHidden: tucked,
-                         scrollToTopToken: isTabRoot ? router.scrollToTopRequests[.myPlaces] ?? 0 : 0) {
+                         scrollToTopToken: isTabRoot ? router.scrollToTopRequests[.myPlaces] ?? 0 : 0,
+                         externalLift: { lift }) {
             globe
         } header: {
             header
@@ -193,8 +202,9 @@ struct ProfileGlobeView: View {
             withAnimation(.smooth(duration: 0.35)) { detent = .half }
         }
         // Swiping up on the tab bar while the card is swiped away brings it back halfway.
-        .onChange(of: router.tabBarSwipeUps[.myPlaces]) { _, _ in
-            guard tucked else { return }
+        .onChange(of: router.tabBarSwipeUps[router.selectedTab]) { _, _ in
+            guard tucked, router.path(for: router.selectedTab).last == (isTabRoot ? nil : AppRoute.member(userID)),
+                  !isTabRoot || router.selectedTab == .myPlaces else { return }
             withAnimation(.smooth(duration: 0.35)) { detent = .half }
         }
         // Leaving the tab puts the card back halfway, as it opens.
@@ -332,7 +342,7 @@ struct ProfileGlobeView: View {
                 // Someone else's friendship button at the right edge, level with their picture.
                 if !isSelf, let value = profile?.profile.value, let model = profile {
                     FollowButton(state: FollowButtonState(value.relationship.friendState, pending: model.followPending),
-                                 name: value.member.displayName) {
+                                 name: value.member.displayName, checkmarkWhenFriends: true) {
                         Task { if await model.toggleFollow() { changes.markFeedStale() } }
                     }
                     .fixedSize()

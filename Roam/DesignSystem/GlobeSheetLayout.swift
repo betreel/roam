@@ -50,6 +50,9 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
     var seeThrough = false
     /// Changing it scrolls the card's content back to the top (its tab's button tapped).
     var scrollToTopToken = 0
+    /// How far a swipe on the tab bar has lifted a card that was swiped away: it rises with the finger from there. Read
+    /// only inside the card, so following the finger never redraws the map.
+    var externalLift: () -> CGFloat = { 0 }
     @ViewBuilder var globe: () -> Globe
     @ViewBuilder var header: () -> Header
     @ViewBuilder var content: () -> Content
@@ -59,7 +62,7 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
             // The card floats with a margin all round, so the map fills the whole screen behind it. The drag lives in the
             // card, so moving it doesn't rebuild the map (a MapKit update and all its pins, every frame).
             globe().ignoresSafeArea()
-            GlobeSheetCard(detent: $detent, peekHeight: peekHeight, bottomOverlap: bottomOverlap, headerLabel: headerLabel, headerIdentifier: headerIdentifier, onRefresh: onRefresh, floatsWhenPeeking: floatsWhenPeeking, floatingBottomMargin: floatingBottomMargin, floatingSideMargin: floatingSideMargin, mapAccessory: mapAccessory, mapTrailingAccessory: mapTrailingAccessory, collapsesHeaderOnScroll: collapsesHeaderOnScroll, floatingHeight: floatingHeight, peekOpacity: peekOpacity, headerTapToggles: headerTapToggles, cardHidden: cardHidden, seeThrough: seeThrough, scrollToTopToken: scrollToTopToken, header: header, content: content)
+            GlobeSheetCard(detent: $detent, peekHeight: peekHeight, bottomOverlap: bottomOverlap, headerLabel: headerLabel, headerIdentifier: headerIdentifier, onRefresh: onRefresh, floatsWhenPeeking: floatsWhenPeeking, floatingBottomMargin: floatingBottomMargin, floatingSideMargin: floatingSideMargin, mapAccessory: mapAccessory, mapTrailingAccessory: mapTrailingAccessory, collapsesHeaderOnScroll: collapsesHeaderOnScroll, floatingHeight: floatingHeight, peekOpacity: peekOpacity, headerTapToggles: headerTapToggles, cardHidden: cardHidden, seeThrough: seeThrough, scrollToTopToken: scrollToTopToken, externalLift: externalLift, header: header, content: content)
         }
         .background(Color.black.opacity(seeThrough ? 0 : 1).ignoresSafeArea())
         .ignoresSafeArea(edges: .bottom)
@@ -100,6 +103,9 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
     var seeThrough = false
     /// Changing it scrolls the card's content back to the top (its tab's button tapped).
     var scrollToTopToken = 0
+    /// How far a swipe on the tab bar has lifted a card that was swiped away: it rises with the finger from there. Read
+    /// only inside the card, so following the finger never redraws the map.
+    var externalLift: () -> CGFloat = { 0 }
     @ViewBuilder var header: () -> Header
     @ViewBuilder var content: () -> Content
 
@@ -107,6 +113,8 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
     /// card can never get stuck mid-drag), with the same spring that moves the card to its new height, so letting go
     /// never jumps.
     @GestureState(resetTransaction: Transaction(animation: .spring(duration: 0.32, bounce: 0))) private var dragOffset: CGFloat = 0
+    /// The finger's pull on the card itself, plus any lift from a swipe on the tab bar (upward is negative).
+    private var drag: CGFloat { dragOffset - externalLift() }
     @State private var headerHeight: CGFloat?
     /// The header as it is when minimised, which sets the minimised height; kept apart so it can't move mid-drag.
     @State private var peekHeaderHeight: CGFloat?
@@ -130,7 +138,7 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
             let peekHeight = peek
             // Fully up, the card stops below the floating buttons at the top of the screen.
             let top = available - Self.topClearance
-            let height = min(max(min(detent.height(in: available, peek: peekHeight), top) - dragOffset, peekHeight), top)
+            let height = min(max(min(detent.height(in: available, peek: peekHeight), top) - drag, peekHeight), top)
             let floating = isFloating
             ZStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: Theme.Spacing.s) {
@@ -144,7 +152,8 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
                         .transition(.opacity)
                     }
                     // Hidden, the card is taken out entirely (an offset card's scroll view could still catch touches).
-                    if !cardHidden {
+                    // A swiped-away card comes back while a swipe on the tab bar lifts it.
+                    if !cardHidden || externalLift() > 0 {
                         card(height: height, available: available)
                     }
                 }
@@ -204,7 +213,7 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
                 // name, small and centred.
                 ZStack(alignment: .top) {
                     scroller(topInset: headerHeight ?? 0, fadesUnderHeader: false)
-                    if contentScrolled && dragOffset == 0 {
+                    if contentScrolled && drag == 0 {
                         ZStack(alignment: .top) {
                             LinearGradient(colors: [.black.opacity(0.6), .black.opacity(0.25), .clear], startPoint: .top, endPoint: .bottom)
                                 .frame(height: 84)
@@ -228,11 +237,11 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
                     // The grabber, title and buttons stay put; the rest scrolls beneath them.
                     handle(available: available)
                     scroller(topInset: 0, fadesUnderHeader: true)
-                        .frame(height: floating && dragOffset == 0 ? 0 : nil)
+                        .frame(height: floating && drag == 0 ? 0 : nil)
                 }
             }
         }
-        .frame(height: floating && dragOffset == 0 ? nil : fullHeight - bottomMargin, alignment: .top)
+        .frame(height: floating && drag == 0 ? nil : fullHeight - bottomMargin, alignment: .top)
         .frame(maxWidth: .infinity)
         .clipShape(shape)
         // Short of fully up, the swipe belongs to the whole card, which stays put while its insides swap between the
@@ -241,16 +250,16 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
         .simultaneousGesture(cardDrag, isEnabled: detent != .full)
         .background {
             // Lowered with no tint asked for, it's exactly the glass of the floating buttons over the map.
-            if floating && dragOffset == 0 && peekOpacity == 0 {
+            if floating && drag == 0 && peekOpacity == 0 {
                 // Dark, like the toolbar buttons that sit over the globe.
                 Color.clear.floatingBubble(shape).environment(\.colorScheme, .dark)
             } else {
-                SheetGlass(shape: shape, tint: Roam.paper.opacity(glassOpacity), solid: detent == .full && dragOffset == 0)
+                SheetGlass(shape: shape, tint: Roam.paper.opacity(glassOpacity), solid: detent == .full && drag == 0)
             }
         }
         .padding(.horizontal, sideMargin)
         .padding(.bottom, bottomMargin)
-        .offset(y: floating && dragOffset == 0 ? 0 : fullHeight - height)
+        .offset(y: floating && drag == 0 ? 0 : fullHeight - height)
     }
 
     private func scroller(topInset: CGFloat, fadesUnderHeader: Bool) -> some View {
@@ -267,7 +276,7 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
         // Fully up, pulling down past the top of the content lowers the card.
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, new in
             contentScrolled = new > 8
-            guard !snapping, detent == .full, dragOffset == 0 else { return }
+            guard !snapping, detent == .full, drag == 0 else { return }
             if new < -60 { snap(to: .half) }
         }
         // Content fades out as it scrolls up under the header instead of being cut off at a hard edge.
@@ -280,7 +289,7 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
         }
         // Short of fully up, the content doesn't scroll: dragging anywhere on the card moves the card, as in Apple Maps.
         .scrollDisabled(detent != .full)
-        .opacity(detent == .peek && dragOffset == 0 ? 0 : 1)
+        .opacity(detent == .peek && drag == 0 ? 0 : 1)
     }
 
 
@@ -341,7 +350,7 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .environment(\.onDarkBubble, isFloating && dragOffset == 0 && peekOpacity == 0)
+        .environment(\.onDarkBubble, isFloating && drag == 0 && peekOpacity == 0)
         // The same gap to the left of the title as there is above it.
         .padding(.horizontal, Self.contentInset)
         // The minimised height is measured while the header sits here.
@@ -350,13 +359,13 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
             // Always noted; only taken once the finger lets go, so the content doesn't shift under it mid-drag.
             latestHeaderHeight = height
-            guard dragOffset == 0 else { return }
+            guard drag == 0 else { return }
             headerHeight = height
             if detent == .peek { peekHeaderHeight = height }
         }
         // A header that changed size mid-drag (the small bubble swiped straight up into the full header) is taken as
         // soon as the drag ends; otherwise the content kept the bubble's small top gap and ran under the header.
-        .onChange(of: dragOffset == 0) { _, settled in
+        .onChange(of: drag == 0) { _, settled in
             guard settled, let latestHeaderHeight else { return }
             headerHeight = latestHeaderHeight
             if detent == .peek { peekHeaderHeight = latestHeaderHeight }

@@ -213,6 +213,8 @@ enum FollowButtonState: Hashable {
 struct FollowButton: View {
     let state: FollowButtonState
     let name: String
+    /// On a profile's header: once you're friends, just a round checkmark instead of the Friends pill.
+    var checkmarkWhenFriends = false
     let action: () -> Void
     @State private var confirmingRemoval = false
 
@@ -220,6 +222,31 @@ struct FollowButton: View {
         Button {
             if state == .friends { confirmingRemoval = true } else { action() }
         } label: {
+            if checkmarkWhenFriends && state == .friends {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Roam.ink)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(Roam.fill))
+                    .frame(minWidth: Theme.minimumHitTarget, minHeight: Theme.minimumHitTarget)
+                    .contentShape(Circle())
+            } else {
+                pillLabel
+            }
+        }.tapID("follow-button")
+        .buttonStyle(FollowButtonStyle(plain: checkmarkWhenFriends && state == .friends,
+                                       pill: PillButtonStyle(isSelected: state == .addFriend || state == .accept)))
+        .disabled(state == .pending)
+        .roamHaptic(.impact(weight: .light), trigger: state == .friends)
+        .accessibilityLabel(accessibilityText)
+        .confirmationDialog("Remove \(name) as a friend?", isPresented: $confirmingRemoval, titleVisibility: .visible) {
+            Button("Remove friend", role: .destructive, action: action)
+        } message: {
+            Text("You'll stop seeing each other's friends-only places.")
+        }
+    }
+
+    @ViewBuilder private var pillLabel: some View {
             switch state {
             case .pending:
                 ProgressView().controlSize(.small).frame(minWidth: 70)
@@ -232,17 +259,6 @@ struct FollowButton: View {
             case .friends:
                 Text("Friends").frame(minWidth: 70)
             }
-        }
-        .buttonStyle(PillButtonStyle(isSelected: state == .addFriend || state == .accept))
-        .disabled(state == .pending)
-        .roamHaptic(.impact(weight: .light), trigger: state == .friends)
-        .accessibilityLabel(accessibilityText)
-        .tapID("follow-button")
-        .confirmationDialog("Remove \(name) as a friend?", isPresented: $confirmingRemoval, titleVisibility: .visible) {
-            Button("Remove friend", role: .destructive, action: action)
-        } message: {
-            Text("You'll stop seeing each other's friends-only places.")
-        }
     }
 
     private var accessibilityText: String {
@@ -252,6 +268,20 @@ struct FollowButton: View {
         case .requested: return "Friend request sent to \(name). Cancel request"
         case .friends: return "Friends with \(name). Remove friend"
         case .pending: return "Updating friendship with \(name)"
+        }
+    }
+}
+
+/// The pill style, or no styling at all for the round checkmark.
+private struct FollowButtonStyle: ButtonStyle {
+    let plain: Bool
+    let pill: PillButtonStyle
+
+    func makeBody(configuration: Configuration) -> some View {
+        if plain {
+            configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
+        } else {
+            pill.makeBody(configuration: configuration)
         }
     }
 }

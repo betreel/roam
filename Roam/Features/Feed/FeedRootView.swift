@@ -44,14 +44,16 @@ struct FeedRootView: View {
         .frame(height: Self.barHeight)
     }
 
-    /// A white pill with "+ Log" in ink, opening Log a place, like the search bar beside it.
+    /// A small white pill with "+ Log", styled like the search bar beside it, opening Log a place.
     private var logPlaceButton: some View {
         Button { router.sheet = .logPlace } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "plus").font(.system(size: 15, weight: .bold))
-                Text("Log").font(.headline)
+            // The same grey and weight as "Search for friends" beside it.
+            HStack(spacing: Theme.Spacing.xs) {
+                Image(systemName: "plus")
+                Text("Log")
             }
-            .foregroundStyle(Roam.ink)
+            .font(.body)
+            .foregroundStyle(Roam.inkMuted)
             .padding(.horizontal, Theme.Spacing.m)
             .frame(height: Self.barHeight)
             .contentShape(Capsule())

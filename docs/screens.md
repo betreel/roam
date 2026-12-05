@@ -85,7 +85,7 @@ when you change a screen. `docs/design-language.md` covers how they look.
 ## Friends
 
 - **Top:** a "Search for friends" bar that slides Add friends up over the tab (× closes it) with its search ready to type,
-  then a white "+ Log" pill that
+  then a small white "+ Log" pill (the same grey as the search) that
   opens Log a place (a search; pick a place to log a visit).
   Notifications are off for now. Scrolling down swaps the row for a dark fade with "Friends" centred; scrolling back up
   brings it back as glass on the fade.
@@ -121,12 +121,13 @@ A full-screen satellite globe of the person's places (been, then going on your o
 over it.
 
 - **Opens halfway.** Swiped all the way down, your own card goes away and the tab bar shows over the globe; tapping
-  Profile in the tab bar, or swiping up on the tab bar, brings the card back halfway. Someone else's lowers to a bubble with their name centred and a
-  small grab pill; tapping it raises the card.
+  Profile in the tab bar, or swiping up on the tab bar, brings the card back halfway. Someone else's does the same: swiped all the way down, the tab you
+  opened them from (such as Friends) shows, and swiping up on it brings the card back.
 - **Top bar:** on your own, back to Discover and recentre on the left, and Settings (gear) on the right. On someone else's,
   back and recentre, and More (Mute or Unmute, Block, Report) on the right.
 - **Header:** their picture, name and @handle. Beside your own name, the edit icon opens Edit profile; on anyone
-  else's, their friendship button (Add, Requested, Accept, Friends) sits at the right edge. Muted shows after their handle.
+  else's, their friendship button sits at the right edge (Add, Requested or Accept; once you're friends, a round
+  checkmark that asks before removing them). Muted shows after their handle.
 - **Bio**, when there is one.
 - **A card of rows**, each with its icon in the colour of the round buttons:
   - **Friends:** on your own, Add friends (requests, then your friends); on someone else's, a plain list of their friends.

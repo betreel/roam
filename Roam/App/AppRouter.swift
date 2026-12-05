@@ -269,6 +269,8 @@ final class AppRouter {
 
     /// Bumped each time the tab bar is swiped up on a tab; Profile brings its card back up when it changes.
     private(set) var tabBarSwipeUps: [AppTab: Int] = [:]
+    /// How far up the finger is while swiping on the tab bar (0 otherwise), so a swiped-away card can follow it.
+    var tabBarLift: CGFloat = 0
 
     func tabBarSwipedUp(_ tab: AppTab) {
         tabBarSwipeUps[tab, default: 0] += 1
