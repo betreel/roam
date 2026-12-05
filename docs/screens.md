@@ -74,9 +74,9 @@ when you change a screen. `docs/design-language.md` covers how they look.
   - Your homes, cities you've been to and cities you've hidden never show.
   - A card opens that city's page. Long-press: Not interested hides it.
   - With nothing to suggest (no friends, nothing rated): "Nothing to suggest yet", "Add friends to see the places they love." and Find people.
-  - **Sent to you** shows above the cards when friends have sent you something (the latest three): each is its photo with its
-    name and where it is, then the friend's note in a full-width speech bubble (with a tail, like Messages) holding their
-    picture, name and what they said. The photo opens the place, city, list or trip; the comment opens the friend's profile. The Sent to you
+  - **Sent to you** shows above the cards when friends have sent you something (the latest three): each is a square photo with
+    its name and where it is across the top, and the friend's note set into the bottom in a speech bubble (with a tail,
+    like Messages) holding their picture, name and what they said. The photo opens the place, city, list or trip; the comment opens the friend's profile. The Sent to you
     page on your profile shows them all the same way.
 
 ## Friends

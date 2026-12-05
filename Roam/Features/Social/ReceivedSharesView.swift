@@ -208,7 +208,8 @@ struct WishlistCover: View {
 }
 
 /// Something a friend sent you (on Discover and on the Sent to you page), laid out like a log on the Friends tab: its
-/// photo with its name and where it is, then the friend's note under it in a speech bubble with their picture and name.
+/// photo with its name and where it is across the top, and the friend's note set into the bottom in a speech bubble with
+/// their picture and name.
 struct PickCard: View {
     let share: DirectShare
 
@@ -217,40 +218,64 @@ struct PickCard: View {
     @State private var cover: (url: URL?, location: CLLocationCoordinate2D?)?
 
     var body: some View {
-        // Its photo, then their note under it like a text message.
-        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-            Button(action: open) {
-                HeroPhotoCard(url: cover?.url, title: share.title, subtitle: line, symbol: symbol, location: cover?.location,
-                              cornerRadius: ActivityCardView.corner)
-            }
-            .buttonStyle(.plain)
-            .tapID("foryou-pick-open-\(share.title)")
-            // Their note like a text message: one speech bubble holding their picture, their name and what they said.
-            HStack(spacing: 0) {
-                HStack(alignment: .commentLead, spacing: Theme.Spacing.s) {
-                    AvatarView(member: share.sender, size: 32)
-                    VStack(alignment: .leading, spacing: -2) {
-                        Text(share.sender.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink)
-                        Text(share.message.isEmpty ? "Sent you this" : share.message)
-                            .font(.subheadline).foregroundStyle(share.message.isEmpty ? Roam.inkMuted : Roam.ink)
-                            .fixedSize(horizontal: false, vertical: true)
+        // The photo, with its name and where it is across the top and the friend's note set into the bottom as a
+        // speech bubble.
+        Button(action: open) {
+            // Square: as tall as it is wide.
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    GeometryReader { size in
+                        PlacePhotoView(url: cover?.url, label: "Photo of \(share.title)", placeholderSymbol: symbol, height: size.size.height,
+                                       showsCredit: false, cornerRadius: 0, location: cover?.location)
                     }
-                    .commentLead(body: .subheadline, spacing: -2)
-                    Spacer(minLength: 0)
                 }
-                .padding(.leading, MessageBubble.tail + 10)
-                .padding(.trailing, 14)
-                .padding(.vertical, 8)
-                // The full width of the photo above it.
-                .frame(maxWidth: .infinity)
-                .background(MessageBubble().fill(Roam.fill))
-            }
-            .contentShape(Rectangle())
-            .onTapGesture { TapRecorder.named("foryou-pick-sender"); router.push(.member(share.sender.id)) }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
+                .overlay(alignment: .top) {
+                    VStack(alignment: .leading, spacing: -3) {
+                        Text(share.title).font(.roamTitle()).foregroundStyle(.white).lineLimit(1)
+                        if !line.isEmpty {
+                            Text(line).font(.subheadline).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(Theme.Spacing.l)
+                    .padding(.bottom, Theme.Spacing.l)
+                    .background(LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom))
+                    .allowsHitTesting(false)
+                }
+                .overlay(alignment: .bottom) { note.padding(Theme.Spacing.s) }
+                .clipShape(RoundedRectangle(cornerRadius: ActivityCardView.corner, style: .continuous))
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .tapID("foryou-pick-open-\(share.title)")
         .task(id: share.id) { cover = await findCover() }
+    }
+
+    /// Their note like a text message: one frosted speech bubble holding their picture, their name and what they said. Tapping it opens their profile.
+    private var note: some View {
+        HStack(alignment: .commentLead, spacing: Theme.Spacing.s) {
+            AvatarView(member: share.sender, size: 32)
+            VStack(alignment: .leading, spacing: -2) {
+                Text(share.sender.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink)
+                Text(share.message.isEmpty ? "Sent you this" : share.message)
+                    .font(.subheadline).foregroundStyle(share.message.isEmpty ? Roam.inkMuted : Roam.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(3)
+            }
+            .commentLead(body: .subheadline, spacing: -2)
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, MessageBubble.tail + 10)
+        .padding(.trailing, 14)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        // Frosted glass, so the photo shows through behind it.
+        .background(MessageBubble().fill(.regularMaterial))
+        .contentShape(Rectangle())
+        .onTapGesture { TapRecorder.named("foryou-pick-sender"); router.push(.member(share.sender.id)) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 
     private var symbol: String {
