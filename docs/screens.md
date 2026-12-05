@@ -85,7 +85,7 @@ when you change a screen. `docs/design-language.md` covers how they look.
 ## Friends
 
 - **Top:** a "Search for friends" bar that slides Add friends up over the tab (× closes it) with its search ready to type,
-  then a white bubble with a green + and "Log" that
+  then a white "+ Log" pill that
   opens Log a place (a search; pick a place to log a visit).
   Notifications are off for now. Scrolling down swaps the row for a dark fade with "Friends" centred; scrolling back up
   brings it back as glass on the fade.
@@ -130,8 +130,8 @@ over it.
 - **Bio**, when there is one.
 - **A card of rows**, each with its icon in the colour of the round buttons:
   - **Friends:** on your own, Add friends (requests, then your friends); on someone else's, a plain list of their friends.
-  - **Lists** on your own (your Wishlist first, then your lists). On someone else's, a Lists row appears when they've
-    shared lists with you, opening a page of them.
+  - **Lists** on your own (your Wishlist first, then your lists). On someone else's, Lists opens the lists they've shared
+    with you ("No lists yet" when there are none).
   - **Passport:** opens their passport (see below). Anyone's opens; it counts only logs whose audience includes you.
   - On your own: **Trips** (see below) and **Sent to you**. On a friend's: **Trips** (all the trips they own or have joined; trips aren't private among friends, and
     open read-only unless you're on them) and

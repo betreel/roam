@@ -386,8 +386,8 @@ struct ProfileGlobeView: View {
                 RowSeparator()
                 SocialNavigationRow(title: "Lists", symbol: "list.bullet", tint: PlaceState.wishlist.markerColor) { router.push(.lists) }
                     .accessibilityIdentifier("profile-lists")
-            } else if !model.sharedLists.isEmpty {
-                // The lists they've shared with you, as one Lists row like your own.
+            } else {
+                // The lists they've shared with you, as one Lists row like your own (an empty page when there are none).
                 RowSeparator()
                 SocialNavigationRow(title: "Lists", symbol: "list.bullet", tint: PlaceState.wishlist.markerColor) {
                     router.push(.sharedLists(name: value.member.displayName, lists: model.sharedLists))

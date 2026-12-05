@@ -599,15 +599,21 @@ struct SharedListsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                ForEach(lists) { list in
-                    ListRow(list: list) { router.push(.list(list.id)) }
-                        .accessibilityIdentifier("list-\(list.title)")
-                    if list.id != lists.last?.id { RowSeparator() }
+            if lists.isEmpty {
+                EmptyStateView(systemImage: "list.bullet", title: "No lists yet",
+                               message: "Lists \(name) shares with you appear here.")
+                    .padding(Theme.Spacing.l)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(lists) { list in
+                        ListRow(list: list) { router.push(.list(list.id)) }
+                            .accessibilityIdentifier("list-\(list.title)")
+                        if list.id != lists.last?.id { RowSeparator() }
+                    }
                 }
+                .roamCard(padding: Theme.Spacing.m)
+                .padding(Theme.Spacing.l)
             }
-            .roamCard(padding: Theme.Spacing.m)
-            .padding(Theme.Spacing.l)
         }
         .contentMargins(.bottom, RoamTabBar.reservedHeight, for: .scrollContent)
         .background(Roam.paper)
