@@ -202,7 +202,7 @@ struct EditProfileView: View {
             }
         }
         .sheet(isPresented: $showsHomePicker) { DestinationPickerSheet(purpose: .homeCity) }
-        .photosPicker(isPresented: $choosingPhoto, selection: $photoItem, matching: .images)
+        .photosPicker(isPresented: $choosingPhoto, selection: $photoItem, matching: .images, preferredItemEncoding: .current)
         .onChange(of: destinations.pickedHomeCity) { _, picked in
             guard let picked else { return }
             destinations.pickedHomeCity = nil

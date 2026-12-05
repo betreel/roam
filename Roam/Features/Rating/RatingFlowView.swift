@@ -352,7 +352,7 @@ struct RatingFlowView: View {
             if let photos = model.photos {
                 Group {
                     if photos.assets.isEmpty {
-                        PhotosPicker(selection: $pickedPhotos, selectionBehavior: .ordered, matching: .images) {
+                        PhotosPicker(selection: $pickedPhotos, selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .current) {
                             bubbleLabel(symbol: "photo.on.rectangle", text: "Add photos", trailing: "plus")
                         }
                         .buttonStyle(.plain)
@@ -360,7 +360,7 @@ struct RatingFlowView: View {
                     } else {
                         // Adding more is a glass bubble on the photos themselves.
                         PhotoCarousel(model: photos) {
-                            PhotosPicker(selection: $pickedPhotos, selectionBehavior: .ordered, matching: .images) {
+                            PhotosPicker(selection: $pickedPhotos, selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .current) {
                                 Label("Add more", systemImage: "plus")
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.white)

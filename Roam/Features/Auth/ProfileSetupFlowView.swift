@@ -142,7 +142,7 @@ private struct SetupSteps: View {
             handleStatus
         case .photo:
             title("Add a profile photo")
-            PhotosPicker(selection: $photoItem, matching: .images) {
+            PhotosPicker(selection: $photoItem, matching: .images, preferredItemEncoding: .current) {
                 ZStack {
                     if let image = model.avatarImage {
                         Image(uiImage: image).resizable().scaledToFill()
