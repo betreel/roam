@@ -340,7 +340,7 @@ struct PlaceGallery: View {
 }
 
 /// A city's Wikipedia summary and lead photo.
-struct CityGuide: Hashable {
+struct CityGuide: Hashable, Codable {
     var title: String
     var extract: String
     var photoURL: URL?
@@ -358,33 +358,70 @@ struct CityGuide: Hashable {
         var content_urls: Pages?
     }
 
-    @MainActor private static var cache: [String: CityGuide] = [:]
+    /// What Wikipedia gave for a name, including that it had nothing, and when.
+    private struct Saved: Codable {
+        var guide: CityGuide?
+        var at: Date
+        /// Articles barely change, so a found one is kept a month; a miss is tried again after a few days.
+        var isCurrent: Bool { Date().timeIntervalSince(at) < (guide == nil ? 3 : 30) * 24 * 3600 }
+    }
+
+    /// Kept on the phone across launches (Wikipedia's text and photos are freely licensed, credited where shown), so a
+    /// page opens with its blurb instead of asking Wikipedia again: finding the right article can take several requests.
+    @MainActor private static var cache: [String: Saved] = loadSaved()
+    private static let savedFile = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("wikipedia-guides.json")
+    /// The most recent this many are kept; each is a paragraph of text.
+    private static let keepAtMost = 500
+
+    @MainActor private static func loadSaved() -> [String: Saved] {
+        guard let data = try? Data(contentsOf: savedFile),
+              let saved = try? JSONDecoder().decode([String: Saved].self, from: data) else { return [:] }
+        return saved.filter { $0.value.isCurrent }
+    }
+
+    @MainActor private static func remember(_ guide: CityGuide?, for key: String) {
+        cache[key] = Saved(guide: guide, at: Date())
+        if cache.count > keepAtMost {
+            for old in cache.sorted(by: { $0.value.at < $1.value.at }).prefix(cache.count - keepAtMost) { cache[old.key] = nil }
+        }
+        let snapshot = cache
+        Task.detached(priority: .utility) {
+            if let data = try? JSONEncoder().encode(snapshot) { try? data.write(to: savedFile, options: .atomic) }
+        }
+    }
 
     /// Tries the plain name, then the name with its region and country, and keeps only an article whose
     /// coordinates are near the city, so "Paris" in Ontario doesn't get the French capital.
     @MainActor static func load(name: String, region: String?, country: String?, coordinate: CLLocationCoordinate2D,
                                  within: CLLocationDistance = 80_000) async -> CityGuide? {
-        let key = "\(name)|\(region ?? "")|\(country ?? "")"
-        if let cached = cache[key] { return cached }
+        // The distance is part of the key: a place's page accepts only an article pinned close by, a city's one further off.
+        let key = "\(name)|\(region ?? "")|\(country ?? "")|\(Int(within))"
+        if let saved = cache[key], saved.isCurrent { return saved.guide }
         let target = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
         // Somewhere saved without its location can't be checked by distance; then the article's title has to be its name.
         let located = CLLocationCoordinate2DIsValid(coordinate) && !(coordinate.latitude == 0 && coordinate.longitude == 0)
         // "New York" is the state's article, so "New York City" is tried too; then the article near the place whose title
         // is its name ("Waterloo, Ontario"); then what Wikipedia's own search finds for the name and where it is.
         var titles = [name, region.map { "\(name), \($0)" }, country.map { "\(name), \($0)" }, "\(name) City"].compactMap({ $0 })
-        var next: [() async -> [String]] = [
+        var next: [() async -> [String]?] = [
             { located ? await nearbyTitles(named: name, at: coordinate) : [] },
             { await searchTitles([name, region, country].compactMap { $0 }.joined(separator: " ")) },
         ]
         var tried = Set<String>()
+        // Whether any request didn't get an answer (offline, say): then "no article" isn't known, so it isn't remembered.
+        var failed = false
         while true {
             if titles.isEmpty {
                 guard !next.isEmpty else { break }
-                titles = await next.removeFirst()()
+                if let found = await next.removeFirst()() { titles = found } else { failed = true }
                 continue
             }
             let title = titles.removeFirst()
-            guard tried.insert(title).inserted, let summary = await fetch(title), summary.type == "standard" else { continue }
+            guard tried.insert(title).inserted else { continue }
+            let answer = await fetch(title)
+            if answer.failed { failed = true }
+            guard let summary = answer.summary, summary.type == "standard" else { continue }
             if located {
                 guard let at = summary.coordinates, CLLocation(latitude: at.lat, longitude: at.lon).distance(from: target) < within else { continue }
             } else {
@@ -396,36 +433,44 @@ struct CityGuide: Hashable {
             // A city-state's article (Singapore, Hong Kong) leads with its flag; its tourism article usually leads with a
             // view of the place, and failing that the article's first real photo.
             if let lead = photo, !isPhotograph(lead.lastPathComponent) {
-                if let tourism = await fetch("Tourism in \(summary.title)")?.thumbnail?.source, isPhotograph(tourism.lastPathComponent) {
+                if let tourism = await fetch("Tourism in \(summary.title)").summary?.thumbnail?.source, isPhotograph(tourism.lastPathComponent) {
                     photo = URL(string: tourism.absoluteString.replacingOccurrences(of: #"/\d+px-"#, with: "/960px-", options: .regularExpression))
                 } else {
                     photo = await firstPhoto(in: summary.title)
                 }
             }
             let guide = CityGuide(title: summary.title, extract: summary.extract, photoURL: photo, pageURL: summary.content_urls?.mobile?.page)
-            cache[key] = guide
+            remember(guide, for: key)
             return guide
         }
+        // No article found. A cancelled search (the page closed) or a failed request found nothing yet, so neither is
+        // remembered as a miss.
+        if !failed, !Task.isCancelled { remember(nil, for: key) }
         return nil
     }
 
-    private static func nearbyTitles(named name: String, at coordinate: CLLocationCoordinate2D) async -> [String] {
+    /// Nil when Wikipedia didn't answer.
+    private static func nearbyTitles(named name: String, at coordinate: CLLocationCoordinate2D) async -> [String]? {
         struct Geo: Decodable { struct Query: Decodable { struct Page: Decodable { var title: String }; var geosearch: [Page] }; var query: Query }
         guard let url = URL(string: "https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=\(coordinate.latitude)%7C\(coordinate.longitude)&gsradius=10000&gslimit=50&format=json") else { return [] }
         var request = URLRequest(url: url)
         request.setValue("Roam/1.0 (iOS travel app)", forHTTPHeaderField: "User-Agent")
-        guard let (data, _) = try? await URLSession.shared.data(for: request), let geo = try? JSONDecoder().decode(Geo.self, from: data) else { return [] }
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let geo = try? JSONDecoder().decode(Geo.self, from: data) else { return [] }
         return geo.query.geosearch.map(\.title).filter { $0 == name || $0.hasPrefix("\(name), ") }
     }
 
-    /// The top few articles Wikipedia's search finds for some words ("Kitchener ON Canada").
-    private static func searchTitles(_ words: String) async -> [String] {
+    /// The top few articles Wikipedia's search finds for some words ("Kitchener ON Canada"); nil when it didn't answer.
+    private static func searchTitles(_ words: String) async -> [String]? {
         struct Found: Decodable { struct Query: Decodable { struct Hit: Decodable { var title: String }; var search: [Hit] }; var query: Query }
         guard let words = words.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
               let url = URL(string: "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=\(words)&srlimit=5&format=json") else { return [] }
         var request = URLRequest(url: url)
         request.setValue("Roam/1.0 (iOS travel app)", forHTTPHeaderField: "User-Agent")
-        guard let (data, _) = try? await URLSession.shared.data(for: request), let found = try? JSONDecoder().decode(Found.self, from: data) else { return [] }
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let found = try? JSONDecoder().decode(Found.self, from: data) else { return [] }
         return found.query.search.map(\.title)
     }
 
@@ -452,14 +497,17 @@ struct CityGuide: Hashable {
         return URL(string: src.hasPrefix("//") ? "https:\(src)" : src)
     }
 
-    private static func fetch(_ title: String) async -> Summary? {
+    /// An article's summary; `failed` when Wikipedia didn't answer at all (a missing article is an answer).
+    private static func fetch(_ title: String) async -> (summary: Summary?, failed: Bool) {
         let path = title.replacingOccurrences(of: " ", with: "_").addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/")))
-        guard let path, let url = URL(string: "https://en.wikipedia.org/api/rest_v1/page/summary/\(path)") else { return nil }
+        guard let path, let url = URL(string: "https://en.wikipedia.org/api/rest_v1/page/summary/\(path)") else { return (nil, false) }
         var request = URLRequest(url: url)
         request.setValue("Roam/1.0 (iOS travel app)", forHTTPHeaderField: "User-Agent")
         guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return try? JSONDecoder().decode(Summary.self, from: data)
+              let status = (response as? HTTPURLResponse)?.statusCode else { return (nil, true) }
+        // 404 is "no such article"; any other non-200 (rate limited, server trouble) is a failure to try again later.
+        guard status == 200 else { return (nil, status != 404) }
+        return (try? JSONDecoder().decode(Summary.self, from: data), false)
     }
 }
 
