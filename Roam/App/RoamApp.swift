@@ -13,6 +13,8 @@ struct RoamApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        // The country and region outlines are read in the background now, ready for the first globe.
+        CountryGeometry.preload()
         let services = AppServices.make()
         Telemetry.shared.start(transport: services.telemetry)
         _services = State(initialValue: services)
