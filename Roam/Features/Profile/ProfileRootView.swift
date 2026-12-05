@@ -193,6 +193,8 @@ struct ProfileGlobeView: View {
                 let session = session
                 profile = ProfileModel(userID: userID, services: services, handle: { session.handle($0) })
             }
+            // The Profile tab waits for Discover at launch unless it's the tab that's open.
+            if isTabRoot, router.selectedTab != .myPlaces { await services.launchOrder.afterDiscover() }
             await reload()
         }
         // Tapping Profile in the tab bar: back to its home page, the card halfway with its top showing (also how a card

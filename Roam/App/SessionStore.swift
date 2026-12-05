@@ -91,7 +91,10 @@ final class SessionStore {
         generation += 1
         let token = generation
         // At launch there's no session yet, so this runs then too; the photo store keeps its photos if they're this account's.
-        if self.session?.userID != session.userID { services.images.signedIn(session.userID) }
+        if self.session?.userID != session.userID {
+            services.images.signedIn(session.userID)
+            services.launchOrder.reset()
+        }
         if let expiredUserID, expiredUserID != session.userID {
             // A different member signed in after expiry: the old route intent is not theirs.
             pendingRouteAfterReauth = nil
@@ -104,6 +107,15 @@ final class SessionStore {
         phase = .launching
         Telemetry.shared.accountChanged(to: session.userID)
         Log.action("auth.signed_in")
+        // The profile saved on the phone last time opens the app straight away while the server's copy loads behind it:
+        // a session's first request is the slowest (about 0.7 s on the beta), and nothing could show until it answered.
+        let saved = services.storage.read(OwnProfile.self, name: Self.savedProfile, userID: session.userID)
+        let launchedFromSaved = saved?.id == session.userID && saved?.setupCheckpoint == .complete
+        if launchedFromSaved, let saved {
+            self.profile = saved
+            phase = .ready
+            Log.action("auth.opened_from_saved_profile")
+        }
         do {
             let profile = try await loadProfile()
             guard token == generation, self.userID == session.userID else { return }
@@ -113,7 +125,8 @@ final class SessionStore {
             }
             if let profile, profile.setupCheckpoint == .complete {
                 self.profile = profile
-                phase = .ready
+                save(profile)
+                if phase != .ready { phase = .ready }
             } else if let profile {
                 self.profile = profile
                 phase = .needsProfile(session)
@@ -127,13 +140,35 @@ final class SessionStore {
                 markSessionExpired()
                 return
             }
+            // Offline or slow: stay open on the saved profile, showing what's on the phone. Any real answer (a disabled
+            // account, say) is handled as before.
+            if launchedFromSaved, Self.isConnectionProblem(error) {
+                Log.error("auth.profile_refresh", error)
+                return
+            }
             phase = .restoreFailed(error.roamMessage)
+        }
+    }
+
+    /// Where the signed-in profile is kept on the phone (account storage, so signing out removes it).
+    private static let savedProfile = "own-profile"
+
+    private func save(_ profile: OwnProfile) {
+        try? services.storage.write(profile, name: Self.savedProfile, userID: profile.id)
+    }
+
+    private static func isConnectionProblem(_ error: Error) -> Bool {
+        if error is URLError { return true }
+        switch error as? RoamError {
+        case .offline, .timeout: return true
+        default: return false
         }
     }
 
     func profileUpdated(_ profile: OwnProfile) {
         guard profile.id == userID else { return }
         self.profile = profile
+        if profile.setupCheckpoint == .complete { save(profile) }
     }
 
     /// Routes an error from any feature: an expired session keeps drafts and asks for sign-in.

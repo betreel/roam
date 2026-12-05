@@ -27,6 +27,8 @@ final class AppServices {
     let storage: AccountStorage
     let location: LocationService
     let images: ImageStore
+    /// Discover first at launch, the other tabs after it.
+    let launchOrder = LaunchOrder()
     /// Where bug reports go (the backend, or nowhere in fixtures).
     let bugReports: any BugReportService
     /// Where the event trail goes; nil means it isn't recorded (fixtures, UI tests).
