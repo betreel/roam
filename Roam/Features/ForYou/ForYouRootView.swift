@@ -390,14 +390,11 @@ struct ForYouRootView: View {
     private func picksSection(_ picks: [DirectShare]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             sectionTitle("Picked for you")
-            let recent = Array(picks.prefix(3))
-            VStack(spacing: 0) {
-                ForEach(recent) { pick in
-                    ReceivedShareRow(share: pick)
-                    if pick.id != recent.last?.id { RowSeparator() }
-                }
+            // Each pick as a big photo card, like the suggestions below, with who sent it and their note under it like a
+            // comment.
+            VStack(spacing: Theme.Spacing.xl) {
+                ForEach(Array(picks.prefix(3))) { pick in PickCard(share: pick) }
             }
-            .roamCard(padding: Theme.Spacing.m)
         }
     }
 
@@ -462,3 +459,4 @@ private struct CityCoverCard: View {
         }
     }
 }
+

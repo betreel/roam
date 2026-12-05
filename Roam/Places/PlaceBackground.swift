@@ -94,6 +94,7 @@ struct WebImage<Placeholder: View, Failure: View>: View {
 
     @State private var image: UIImage?
     @State private var failed = false
+    @Environment(AppServices.self) private var services: AppServices?
 
     var body: some View {
         ZStack {
@@ -109,17 +110,53 @@ struct WebImage<Placeholder: View, Failure: View>: View {
             if let cached = WebImageCache.images[url] { image = cached; return }
             image = nil
             failed = false
-            do {
-                let (data, response) = try await URLSession.shared.data(from: url)
-                guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true,
-                      let loaded = UIImage(data: data) else { failed = true; return }
+            if let loaded = await Self.load(GooglePhotoRefresh.replacements[url] ?? url) {
                 WebImageCache.images[url] = loaded
                 image = loaded
-            } catch {
-                // Cancelled because the view went away: not a failure, it loads again next time.
-                if !Task.isCancelled && (error as? URLError)?.code != .cancelled { failed = true }
+                return
             }
+            guard !Task.isCancelled else { return }
+            // Google's photo links expire: ask for a fresh one (saved for everyone) and try that before giving up.
+            if let services, GooglePhotoRefresh.isGoogle(url), let fresh = await GooglePhotoRefresh.fresh(for: url, services: services),
+               let loaded = await Self.load(fresh) {
+                WebImageCache.images[url] = loaded
+                image = loaded
+                return
+            }
+            if !Task.isCancelled { failed = true }
         }
+    }
+
+    /// The picture at a link, or nil when it doesn't load (cancelled because the view went away counts as nil too).
+    private static func load(_ url: URL) async -> UIImage? {
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true else { return nil }
+        return UIImage(data: data)
+    }
+}
+
+/// Fresh links for Google photos whose links have expired, asked for at most once per link while the app is open.
+@MainActor
+enum GooglePhotoRefresh {
+    /// Expired link to its fresh one.
+    static var replacements: [URL: URL] = [:]
+    private static var asked: [URL: Task<URL?, Never>] = [:]
+
+    static func isGoogle(_ url: URL) -> Bool {
+        guard let host = url.host() else { return false }
+        return host.hasSuffix("googleusercontent.com") || host.hasSuffix("googleapis.com")
+    }
+
+    static func fresh(for url: URL, services: AppServices) async -> URL? {
+        if let known = replacements[url] { return known }
+        if let pending = asked[url] { return await pending.value }
+        let plans = services.plans
+        let task = Task { await plans.refreshGooglePhoto(url) }
+        asked[url] = task
+        let fresh = await task.value
+        if let fresh { replacements[url] = fresh }
+        Log.action("photo.refreshed_expired", ["found": fresh == nil ? "no" : "yes"])
+        return fresh
     }
 }
 

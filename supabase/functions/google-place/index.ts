@@ -96,11 +96,11 @@ async function lookUp(target: Target): Promise<Lookup> {
 
 /// A country's, state's or city's photo: the first landscape-shaped one on its own Google entry. A country needs
 /// Google's country entry; a state or city any political area (Tokyo comes back as a prefecture), never a business.
-async function areaPhoto(code: string | null, name: string, region: string | null, cityKey: string | null = null) {
+async function areaPhoto(code: string | null, name: string, region: string | null, cityKey: string | null = null, force = false) {
   const key = cityKey ?? (region ? `${code}|${region}` : code!);
   const isCountry = !cityKey && !region;
   const cached = isCountry ? await rpc("country_photo", { p_code: code }) : await rpc("area_photo", { p_key: key });
-  if (cached?.fresh) return { photoURL: cached.photoURL ?? null, photoCredit: cached.photoCredit ?? null };
+  if (cached?.fresh && !force) return { photoURL: cached.photoURL ?? null, photoCredit: cached.photoCredit ?? null };
   const search = await fetch("https://places.googleapis.com/v1/places:searchText", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Goog-Api-Key": googleKey!, "X-Goog-FieldMask": "places.types,places.photos" },
@@ -141,6 +141,27 @@ Deno.serve(async request => {
 
     let input;
     try { input = await request.json(); } catch { return json({ message: "roam:validation:Send experienceIDs." }, 400); }
+    // A photo link the app couldn't load (Google's links expire): look up what it belongs to again and send back a fresh
+    // link, saved for everyone.
+    if (typeof input?.photoURL === "string") {
+      const link = input.photoURL;
+      if (!link.startsWith("https://") || link.length > 2000) return json({ message: "roam:validation:Send a photo link." }, 400);
+      const owner = await rpc("google_photo_owner", { p_photo_url: link });
+      if (!owner) return json({ photoURL: null });
+      if (owner.kind === "place") {
+        const found = await lookUp(owner);
+        await rpc("save_google_lookup", {
+          p_experience_id: owner.experienceID, p_google_place_id: found.googlePlaceID, p_rating: found.rating,
+          p_rating_count: found.ratingCount, p_photo_url: found.photoURL, p_photo_credit: found.photoCredit,
+        });
+        return json({ photoURL: found.photoURL });
+      }
+      if (owner.kind === "country") return json(await areaPhoto(owner.code.trim(), owner.name, null, null, true));
+      const key: string = owner.key;
+      if (key.startsWith("city|")) return json(await areaPhoto(null, key.slice(5), null, key, true));
+      const [code, region] = key.split("|");
+      return json(await areaPhoto(code, region, region, null, true));
+    }
     if (typeof input?.city === "string") {
       if (!input.city.trim() || typeof input.name !== "string" || !input.name.trim()) {
         return json({ message: "roam:validation:Send a city and its full name." }, 400);

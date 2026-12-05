@@ -342,6 +342,8 @@ protocol PlanService: AnyObject, Sendable {
     func passport(ownerID: UUID) async throws -> [PassportCountry]
     /// Looks places up on Google for a photo and star rating, at most about once a week each. True when any changed.
     func refreshGoogleDetails(experienceIDs: [UUID]) async -> Bool
+    /// A fresh link for a Google photo whose link no longer loads (they expire), saved for everyone; nil when there's none.
+    func refreshGooglePhoto(_ url: URL) async -> URL?
     /// A country's photo from its own Google entry, with its credit; nil when there isn't one.
     func countryPhoto(code: String, region: String?, name: String) async -> (url: URL, credit: String?)?
     /// A town or city's photo from its own Google entry; `fullName` is "Waterloo, Ontario, Canada".

@@ -271,6 +271,7 @@ extension FixtureBackend: PlanService {
     }
 
     func refreshGoogleDetails(experienceIDs: [UUID]) async -> Bool { false }
+    func refreshGooglePhoto(_ url: URL) async -> URL? { nil }
 
     func countryPhoto(code: String, region: String?, name: String) async -> (url: URL, credit: String?)? { nil }
 

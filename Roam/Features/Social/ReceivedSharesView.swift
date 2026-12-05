@@ -99,13 +99,10 @@ struct ReceivedSharesView: View {
                         EmptyStateView(systemImage: "paperplane", title: "Nothing sent yet",
                                        message: "Places and lists from friends will appear here.")
                     } else {
-                        VStack(spacing: 0) {
-                            ForEach(shares) { share in
-                                ReceivedShareRow(share: share)
-                                if share.id != shares.last?.id { RowSeparator() }
-                            }
+                        // The same cards as Picked for you on Discover: the photo, then who sent it and their note.
+                        LazyVStack(spacing: Theme.Spacing.xl) {
+                            ForEach(shares) { share in PickCard(share: share) }
                         }
-                        .roamCard(padding: Theme.Spacing.m)
                     }
                 }
             }
@@ -206,5 +203,80 @@ struct WishlistCover: View {
             let places = saved.map(\.experience)
             cover = places.first { $0.photoURL != nil } ?? places.first
         }
+    }
+}
+
+/// Something a friend sent you (Picked for you on Discover, and Sent to you): its photo card (a place, city, list or trip), then the friend's picture and
+/// name with their note under it, like a comment.
+struct PickCard: View {
+    let share: DirectShare
+
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+            Button(action: open) { photo }
+                .buttonStyle(.plain)
+                .tapID("foryou-pick-open-\(share.title)")
+            HStack(alignment: .top, spacing: Theme.Spacing.s) {
+                AvatarView(member: share.sender, size: 32)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(share.sender.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink)
+                    Text(share.message.isEmpty ? "Sent you this" : share.message)
+                        .font(.subheadline).foregroundStyle(share.message.isEmpty ? Roam.inkMuted : Roam.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Theme.Spacing.xs)
+            .contentShape(Rectangle())
+            .onTapGesture { TapRecorder.named("foryou-pick-sender"); router.push(.member(share.sender.id)) }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+        }
+    }
+
+    @ViewBuilder private var photo: some View {
+        if let place = share.experience {
+            HeroPhotoCard(url: place.photoURL, title: place.name,
+                          subtitle: [place.locality, place.countryName].compactMap { $0 }.joined(separator: ", "),
+                          symbol: place.iconName, location: place.coordinate)
+        } else if let city = share.city {
+            CityHeroCard(city: city)
+        } else if let list = share.list {
+            ListHeroCard(list: list)
+        } else if let trip = share.trip {
+            if let city = trip.coverCity {
+                CityHeroCard(city: city, subtitle: trip.name)
+            } else {
+                HeroPhotoCard(title: trip.name, subtitle: MyTimeline.range(trip.startDate, trip.endDate) ?? "", symbol: "airplane")
+            }
+        }
+    }
+
+    private func open() {
+        if let place = share.experience { router.push(.experience(place.id)) }
+        else if let city = share.city { router.push(.city(city)) }
+        else if let list = share.list { router.push(.list(list.id)) }
+        else if let trip = share.trip { router.push(.trip(trip.id)) }
+    }
+}
+
+/// A list as a big card, led by the photo of its first place that has one.
+struct ListHeroCard: View {
+    let list: PlaceList
+
+    @Environment(AppServices.self) private var services
+    @State private var cover: ExperienceSummary?
+
+    var body: some View {
+        HeroPhotoCard(url: cover?.photoURL, title: list.title,
+                      subtitle: list.itemCount == 1 ? "List · 1 place" : "List · \(list.itemCount) places",
+                      symbol: "list.bullet", location: cover?.coordinate)
+            .task(id: list.id) {
+                guard let detail = try? await services.plans.list(id: list.id) else { return }
+                let items = detail.items.map(\.experience)
+                cover = items.first { $0.photoURL != nil } ?? items.first
+            }
     }
 }
