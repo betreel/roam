@@ -44,7 +44,7 @@ struct FeedRootView: View {
         .frame(height: Self.barHeight)
     }
 
-    /// A small white pill with "+ Log", styled like the search bar beside it, opening Log a place.
+    /// A small white pill with "+ Log" in ink, opening Log a place.
     private var logPlaceButton: some View {
         Button { router.sheet = .logPlace } label: {
             // The same grey and weight as "Search for friends" beside it.
@@ -52,7 +52,7 @@ struct FeedRootView: View {
                 Image(systemName: "plus").font(.subheadline.weight(.bold))
                 Text("Log").font(.subheadline.weight(.semibold))
             }
-            .foregroundStyle(Roam.inkMuted)
+            .foregroundStyle(Roam.ink)
             .padding(.horizontal, Theme.Spacing.m)
             .frame(height: Self.barHeight)
             .contentShape(Capsule())
@@ -129,6 +129,11 @@ struct FeedRootView: View {
             if changes.consumeFeedStale() { Task { await refresh() } }
         }
         .onChange(of: model?.authError) { _, error in if let error { _ = session.handle(error) } }
+        // Friends' own photos and pictures start downloading as soon as their posts load, ahead of scrolling to them.
+        .onChange(of: model?.items.count) { _, _ in
+            let items = model?.items ?? []
+            services.images.prefetch(items.flatMap { $0.media.map(\.path) } + items.compactMap(\.author.avatarPath))
+        }
         .screenIdentifier("feed-root")
     }
 

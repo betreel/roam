@@ -84,7 +84,7 @@ when you change a screen. `docs/design-language.md` covers how they look.
 ## Friends
 
 - **Top:** a "Search for friends" bar that slides Add friends up over the tab (× closes it) with its search ready to type,
-  then a small white "+ Log" pill (the same grey as the search) that
+  then a small white "+ Log" pill that
   opens Log a place (a search; pick a place to log a visit).
   Notifications are off for now. Scrolling down swaps the row for a dark fade with "Friends" centred; scrolling back up
   brings it back as glass on the fade.
