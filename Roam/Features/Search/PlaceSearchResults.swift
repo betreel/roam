@@ -2,8 +2,8 @@ import CoreLocation
 import SwiftUI
 
 // Roam has exactly three searches, and every search field in the app is one of them:
-//   1. Worldwide places (`PlaceSearchScope.world`): your places, countries, states, cities, then everything Apple knows,
-//      places near you first, as Apple Maps does. No filters.
+//   1. Worldwide places (`PlaceSearchScope.world`): your places, countries and states, then places and towns ranked as
+//      Apple Maps ranks them (near you first, famous places anywhere still found). No filters.
 //   2. A city or an area (`.city`, `.area`): only cities near it and places in or around it, nothing else.
 //   3. Accounts (`AccountSearchResults`): people by name or @handle, or just your friends when picking them.
 // They all type into `RoamSearchField` and list their results the same way.
@@ -97,6 +97,8 @@ final class PlaceSearch {
     private var foundCountries: [String] = []
     /// Places people added to Roam themselves, which Apple doesn't have.
     private var foundOnRoam: [ExperienceSummary] = []
+    /// Apple's ranking of places and towns for a query, so results keep Apple Maps' order.
+    private var suggested: (query: String, results: [PlaceSuggestion]) = ("", [])
 
     /// From the first letter until every part of the search (places, cities, Roam's own) has come back, so "nothing
     /// matches" never flashes up while results are still on their way.
@@ -106,11 +108,31 @@ final class PlaceSearch {
     var phase: ExperienceSearchModel.Phase { model?.phase ?? .idle }
     var finished: Bool { !isSearching && (phase == .noResults || phase == .results) }
 
-    var cities: [Destination] {
-        let scoped = foundCities.filter { scope.contains($0.coordinate, country: $0.countryCode, region: $0.region) }
-        // A city's own search doesn't offer the city itself.
-        if case .city(let city) = scope { return scoped.filter { GeographyKey.normalize($0.name) != GeographyKey.normalize(city.name) } }
-        return scoped
+    var cities: [Destination] { foundCities.filter(fits) }
+
+    /// A town belongs in this search: inside its scope, and not the city whose own search it is.
+    private func fits(_ town: Destination) -> Bool {
+        guard scope.contains(town.coordinate, country: town.countryCode, region: town.region) else { return false }
+        if case .city(let city) = scope { return GeographyKey.normalize(town.name) != GeographyKey.normalize(city.name) }
+        return true
+    }
+
+    enum Ranked {
+        case city(Destination)
+        case place(SearchHit)
+    }
+
+    /// Places and towns in Apple Maps' order, each place with what Roam knows about it.
+    var ranked: [Ranked] {
+        let hits = places
+        guard let model, suggested.query == model.lastQuery else { return hits.map(Ranked.place) }
+        let byID = Dictionary(hits.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return suggested.results.compactMap { result in
+            switch result {
+            case .town(let town): return fits(town) ? .city(town) : nil
+            case .place(let candidate): return byID[candidate.id].map(Ranked.place)
+            }
+        }
     }
     var regions: [Destination] { scope == .world ? foundRegions : [] }
     var countries: [String] { scope == .world ? foundCountries : [] }
@@ -128,7 +150,7 @@ final class PlaceSearch {
         generation += 1
         let current = generation
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else {
-            model?.query = ""; foundCities = []; foundCountries = []; foundRegions = []; foundOnRoam = []
+            model?.query = ""; foundCities = []; foundCountries = []; foundRegions = []; foundOnRoam = []; suggested = ("", [])
             isSearching = false
             return
         }
@@ -138,7 +160,15 @@ final class PlaceSearch {
         try? await Task.sleep(for: Limits.searchDebounce)
         guard !Task.isCancelled else { return }
         services.location.requestAccessIfNeeded()
-        if model == nil { model = ExperienceSearchModel(services: services) }
+        if model == nil {
+            // Apple's places and towns come back together; the places go on to be matched with Roam, and the ranking is
+            // kept so towns sit where Apple puts them.
+            model = ExperienceSearchModel(searchPlaces: { [weak self, places = services.places] text, near in
+                let results = try await places.suggest(query: text, around: near)
+                await MainActor.run { self?.suggested = (text, results) }
+                return results.compactMap(\.place)
+            }, matchExperiences: services.experiences.matches, resolvePlace: services.experiences.resolve)
+        }
         // Inside an area, its name goes with the city search so its towns come first.
         let cityQuery: String
         switch scope {
@@ -194,8 +224,8 @@ final class PlaceSearch {
     }
 }
 
-/// A place search's results, the same everywhere: your own places first, then countries, states, cities, then places,
-/// each a row with its icon, name and where it is. Tapping one opens it, unless the screen picks it instead.
+/// A place search's results, the same everywhere: your own places first, then countries and states, then places and
+/// towns in Apple Maps' order, each a row with its icon, name and where it is. Tapping one opens it, unless the screen picks it instead.
 struct PlaceSearchResults: View {
     let query: String
     let placeSearch: PlaceSearch
@@ -240,16 +270,25 @@ struct PlaceSearchResults: View {
                 Row(pick: .region($0), symbol: "map", title: $0.name, subtitle: CountryName.display($0.countryName, code: $0.countryCode) ?? "")
             }
         }
-        if kinds.contains(.cities) {
-            rows += placeSearch.cities.map { Row(pick: .city($0), symbol: "signpost.right.and.left", title: $0.name, subtitle: $0.subtitle) }
-        }
+        let cityRow = { (city: Destination) in Row(pick: .city(city), symbol: "signpost.right.and.left", title: city.name, subtitle: city.subtitle) }
         if kinds.contains(.places) {
-            rows += placeSearch.onRoam.map { Row(pick: .experience($0), symbol: $0.iconName, title: $0.name, subtitle: $0.areaLine) }
-            rows += placeSearch.places.map { hit in
-                Row(pick: .place(hit), symbol: hit.experience?.iconName ?? hit.candidate.iconName, title: hit.candidate.name,
-                    subtitle: [hit.candidate.locality, CountryName.display(hit.candidate.countryName, code: hit.candidate.countryCode)]
-                        .compactMap { $0 }.uniqued().joined(separator: ", "))
+            // Places and towns as Apple Maps ranks them, near you first.
+            for result in placeSearch.ranked {
+                switch result {
+                case .city(let city): if kinds.contains(.cities) { rows.append(cityRow(city)) }
+                case .place(let hit):
+                    rows.append(Row(pick: .place(hit), symbol: hit.experience?.iconName ?? hit.candidate.iconName, title: hit.candidate.name,
+                                    subtitle: [hit.candidate.locality, CountryName.display(hit.candidate.countryName, code: hit.candidate.countryCode)]
+                                        .compactMap { $0 }.uniqued().joined(separator: ", ")))
+                }
             }
+            // Around a city or in an area, the towns nearby too.
+            if kinds.contains(.cities), placeSearch.scope != .world { rows += placeSearch.cities.map(cityRow) }
+            // Places people added to Roam that Apple doesn't have.
+            rows += placeSearch.onRoam.map { Row(pick: .experience($0), symbol: $0.iconName, title: $0.name, subtitle: $0.areaLine) }
+        } else if kinds.contains(.cities) {
+            // A town picker: towns alone, from Apple's town search.
+            rows += placeSearch.cities.map(cityRow)
         }
         // The same place found twice (yours and Apple's) shows once.
         return rows.uniqued { $0.id }.filter { !excluding.contains($0.id) }

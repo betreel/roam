@@ -6,25 +6,72 @@ import MapKit
 /// Place provider used by every non-fixture build. Results always come from MapKit.
 final class MapKitPlaceSearchProvider: PlaceSearchProviding, @unchecked Sendable {
     func searchPlaces(query: String, around destination: Destination?) async throws -> [PlaceCandidate] {
+        try await suggest(query: query, around: destination).compactMap(\.place)
+    }
+
+    /// Like Apple Maps' search box: Apple's own suggestions first, places and towns in its order (near you first, famous
+    /// places anywhere still found), then the other places the full search finds. Around a destination, it leans there.
+    func suggest(query: String, around destination: Destination?) async throws -> [PlaceSuggestion] {
+        let region = await Self.searchRegion(around: destination)
+        async let suggested = suggestions(.everything, query: query, region: region, limit: Self.suggestionLimit)
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = query
         request.resultTypes = [.pointOfInterest, .address, .physicalFeature]
-        if let destination {
-            request.region = MKCoordinateRegion(center: destination.coordinate,
-                                                latitudinalMeters: destination.radiusMeters * 2,
-                                                longitudinalMeters: destination.radiusMeters * 2)
-        } else if let nearby = await Self.nearbyRegion() {
-            // Like Apple Maps: nearby matches first, with famous places elsewhere still found.
-            request.region = nearby
-        } else {
-            // Without a region, results depend on device location and can come back empty.
-            request.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 20, longitude: 0),
-                                                span: MKCoordinateSpan(latitudeDelta: 140, longitudeDelta: 359))
+        request.region = region
+        let found = try await run(MKLocalSearch(request: request))
+        // The full search alone still answers if suggestions fail.
+        let centre = CLLocation(latitude: region.center.latitude, longitude: region.center.longitude)
+        let leansSomewhere = region.span.latitudeDelta < 90
+        var results: [PlaceSuggestion] = ((try? await suggested) ?? []).enumerated().compactMap { rank, item in
+            guard let candidate = Self.candidate(from: item) else { return nil }
+            guard candidate.isLocality else { return .place(candidate) }
+            guard let town = Self.destination(from: item) else { return nil }
+            // A town far from you only when it's clearly what's meant: Apple ranks it near the top ("paris"), or its whole
+            // name is typed. "coffee" shouldn't offer Coffee Springs, Alabama.
+            let far = leansSomewhere && CLLocation(latitude: town.latitude, longitude: town.longitude).distance(from: centre) > Self.nearbyTownReach
+            let clearMatch = rank < 3 || GeographyKey.normalize(town.name) == GeographyKey.normalize(query)
+            return far && !clearMatch ? nil : .town(town)
         }
-        let items = try await run(MKLocalSearch(request: request))
-        // Towns and cities aren't places to log (they'd come out as Day Trips): they have their own city results and pages.
-        return items.compactMap(Self.candidate(from:)).filter { !$0.isLocality }
+        // Towns from the full search aren't offered (they'd come out as places to log, as Day Trips): only Apple's
+        // suggestions offer towns, where it ranks them.
+        results += found.compactMap(Self.candidate(from:)).filter { !$0.isLocality }.map(PlaceSuggestion.place)
+        return Self.townsNamedFirst(Self.distinct(results), query: query)
     }
+
+    /// Typing a town's whole name ("kitchener") puts that town first, as Apple Maps does, ahead of its station or airport.
+    static func townsNamedFirst(_ results: [PlaceSuggestion], query: String) -> [PlaceSuggestion] {
+        let typed = GeographyKey.normalize(query)
+        let named: (PlaceSuggestion) -> Bool = { if case .town(let town) = $0 { return GeographyKey.normalize(town.name) == typed }; return false }
+        return results.filter(named) + results.filter { !named($0) }
+    }
+
+    /// Each place and town once. The suggestions and the full search can name the same place with different IDs, so the
+    /// same name within about 150 m counts as the same place too.
+    static func distinct(_ results: [PlaceSuggestion]) -> [PlaceSuggestion] {
+        var kept: [PlaceSuggestion] = []
+        var keptPlaces: [PlaceCandidate] = []
+        var ids = Set<String>()
+        for result in results {
+            switch result {
+            case .town(let town):
+                if ids.insert("town:\(town.id)").inserted { kept.append(result) }
+            case .place(let candidate):
+                guard ids.insert(candidate.id).inserted else { continue }
+                let name = GeographyKey.normalize(candidate.name)
+                let spot = CLLocation(latitude: candidate.latitude, longitude: candidate.longitude)
+                let twin = keptPlaces.contains {
+                    GeographyKey.normalize($0.name) == name && CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: spot) < 150
+                }
+                if !twin { kept.append(result); keptPlaces.append(candidate) }
+            }
+        }
+        return kept
+    }
+
+    /// How many of Apple's suggestions are looked up per search: about what Apple Maps lists as you type.
+    static let suggestionLimit = 12
+    /// Towns within this distance of where a search leans always show.
+    static let nearbyTownReach: CLLocationDistance = 150_000
 
     @MainActor private static let locationManager = CLLocationManager()
 
@@ -35,34 +82,52 @@ final class MapKitPlaceSearchProvider: PlaceSearchProviding, @unchecked Sendable
         return MKCoordinateRegion(center: location.coordinate, latitudinalMeters: 60_000, longitudinalMeters: 60_000)
     }
 
+    /// Where a search leans: a destination when there is one, else near you, else the whole world (without a region,
+    /// results depend on device location and can come back empty).
+    @MainActor static func searchRegion(around destination: Destination?) -> MKCoordinateRegion {
+        if let destination {
+            return MKCoordinateRegion(center: destination.coordinate, latitudinalMeters: destination.radiusMeters * 2,
+                                      longitudinalMeters: destination.radiusMeters * 2)
+        }
+        return nearbyRegion() ?? MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 20, longitude: 0),
+                                                    span: MKCoordinateSpan(latitudeDelta: 140, longitudeDelta: 359))
+    }
+
+    private let resolved = ResolvedSuggestions()
+
+    /// Apple's type-ahead suggestions, each looked up to the place it names, in Apple's order.
+    private func suggestions(_ kind: SearchCompleter.Kind, query: String, region: MKCoordinateRegion?, limit: Int) async throws -> [MKMapItem] {
+        let completer = await SearchCompleter(kind: kind, region: region)
+        let completions = try await completer.completions(for: query)
+        let wanted = completions.prefix(limit).map { (key: "\(kind.rawValue)|\($0.title)|\($0.subtitle)", completion: $0) }
+        return try await withThrowingTaskGroup(of: (Int, MKMapItem?).self) { group in
+            for (index, entry) in wanted.enumerated() {
+                group.addTask {
+                    if let known = await self.resolved.item(for: entry.key) { return (index, known) }
+                    let request = MKLocalSearch.Request(completion: entry.completion)
+                    if kind == .towns { request.resultTypes = .address }
+                    guard let item = (try? await self.run(MKLocalSearch(request: request)))?.first else { return (index, nil) }
+                    await self.resolved.store(item, for: entry.key)
+                    return (index, item)
+                }
+            }
+            var found: [(Int, MKMapItem)] = []
+            for try await (index, item) in group { if let item { found.append((index, item)) } }
+            return found.sorted { $0.0 < $1.0 }.map(\.1)
+        }
+    }
+
     func searchDestinations(query: String) async throws -> [Destination] {
-        let completer = await DestinationCompleter()
-        let completions: [MKLocalSearchCompletion]
+        let items: [MKMapItem]
         do {
-            completions = try await completer.completions(for: query)
+            items = try await suggestions(.towns, query: query, region: await Self.nearbyRegion(), limit: 6)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
             throw RoamError.server("Destination search is unavailable right now.")
         }
-        // Resolve the top suggestions to coordinates and canonical region/country in parallel.
-        let resolved = try await withThrowingTaskGroup(of: (Int, Destination?).self) { group in
-            for (index, completion) in completions.prefix(6).enumerated() {
-                group.addTask {
-                    let request = MKLocalSearch.Request(completion: completion)
-                    request.resultTypes = .address
-                    let items = (try? await self.run(MKLocalSearch(request: request))) ?? []
-                    return (index, items.first.flatMap(Self.destination(from:)))
-                }
-            }
-            var found: [(Int, Destination)] = []
-            for try await (index, destination) in group {
-                if let destination { found.append((index, destination)) }
-            }
-            return found.sorted { $0.0 < $1.0 }.map(\.1)
-        }
         var seen = Set<String>()
-        return resolved.filter { seen.insert($0.id).inserted }
+        return items.compactMap(Self.destination(from:)).filter { seen.insert($0.id).inserted }
     }
 
     func searchRegions(query: String) async throws -> [Destination] {

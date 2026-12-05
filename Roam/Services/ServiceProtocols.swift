@@ -103,8 +103,18 @@ struct GeoBounds: Hashable, Sendable, Codable {
     }
 }
 
+/// One result of a search, as Apple Maps ranks them: a place to go or a town.
+enum PlaceSuggestion: Sendable {
+    case place(PlaceCandidate)
+    case town(Destination)
+
+    var place: PlaceCandidate? { if case .place(let place) = self { return place }; return nil }
+}
+
 protocol PlaceSearchProviding: AnyObject, Sendable {
     func searchPlaces(query: String, around destination: Destination?) async throws -> [PlaceCandidate]
+    /// Places and towns together in one ranked list, the way Apple Maps orders them as you type.
+    func suggest(query: String, around destination: Destination?) async throws -> [PlaceSuggestion]
     func searchDestinations(query: String) async throws -> [Destination]
     func pointsOfInterest(in region: MKCoordinateRegion, category: ExperienceCategory?) async throws -> [PlaceCandidate]
     func destination(for coordinate: CLLocationCoordinate2D) async throws -> Destination?
@@ -114,6 +124,9 @@ protocol PlaceSearchProviding: AnyObject, Sendable {
 
 extension PlaceSearchProviding {
     func searchRegions(query: String) async throws -> [Destination] { [] }
+    func suggest(query: String, around destination: Destination?) async throws -> [PlaceSuggestion] {
+        try await searchPlaces(query: query, around: destination).map(PlaceSuggestion.place)
+    }
 }
 
 protocol ExperienceService: AnyObject, Sendable {
