@@ -5,6 +5,7 @@ struct FeedRootView: View {
     @Environment(AppServices.self) private var services
     @Environment(AppRouter.self) private var router
     @Environment(SessionStore.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(ActivityChangeStore.self) private var changes
     @State private var model: FeedModel?
     @State private var scroll = ScrollPosition(edge: .top)
@@ -108,10 +109,14 @@ struct FeedRootView: View {
             guard session.userID != nil else { model = nil; return }
             let feed = services.feed
             let plans = services.plans
-            model = FeedModel(service: feed, notifications: services.notifications,
-                              fetchPlacePhotos: { await plans.refreshGoogleDetails(experienceIDs: $0) }) { cursor in
-                try await feed.friendsActivity(cursor: cursor)
+            let storage = services.storage
+            let saved = session.userID.map { me in
+                SavedFeed(read: { storage.read([ActivityItem].self, name: "friends-feed", userID: me) },
+                          write: { try? storage.write($0, name: "friends-feed", userID: me) })
             }
+            model = FeedModel(service: feed, notifications: services.notifications,
+                              fetchPlacePhotos: { await plans.refreshGoogleDetails(experienceIDs: $0) },
+                              source: { cursor in try await feed.friendsActivity(cursor: cursor) }, saved: saved)
             // Discover loads first at launch unless this tab is the one open.
             if router.selectedTab != .friends { await services.launchOrder.afterDiscover() }
             await refresh()
@@ -120,11 +125,10 @@ struct FeedRootView: View {
         .onChange(of: router.scrollToTopRequests[.friends]) { _, _ in
             withAnimation { scroll.scrollTo(edge: .top); barsHidden = false }
         }
-        .onChange(of: router.selectedTab) { _, tab in
-            if tab == .friends { Task { await refresh() } }
-        }
-        .onChange(of: router.path(for: .friends).isEmpty) { _, atRoot in
-            if atRoot, router.selectedTab == .friends { Task { await refresh() } }
+        // The feed loads once per app open (behind Discover) and isn't reloaded on switching tabs. It loads again on pull
+        // to refresh, after your own changes, and when the app comes back after a while.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, model?.isStale == true { Task { await refresh() } }
         }
         .onChange(of: changes.revision) { _, _ in
             model?.apply(changes)

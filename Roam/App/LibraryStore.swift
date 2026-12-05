@@ -39,12 +39,15 @@ final class LibraryStore {
     }
 
     func reset() {
+        // Signing in at launch resets a store that's already empty; telling open screens it changed made them load early,
+        // ahead of Discover. Only clearing something real (signing out, another account) is news.
+        let hadSomething = hasSnapshot || library != .empty || !pending.isEmpty
         accountGeneration += 1
         hasSnapshot = false
         lastError = nil
         library = .empty
         pending = [:]
-        revision += 1
+        if hadSomething { revision += 1 }
     }
 
     func isBookmarked(_ id: UUID) -> Bool { pending[id] ?? library.bookmarked.contains(id) }

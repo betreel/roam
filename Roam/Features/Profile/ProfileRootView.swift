@@ -214,12 +214,15 @@ struct ProfileGlobeView: View {
             if isTabRoot, selected != .myPlaces { detent = .half }
         }
         .onChange(of: library.revision) { _, _ in if isSelf { Task { await places?.load() } } }
-        .onChange(of: session.profile) { _, updated in
-            // An edit to your own profile refreshes the header.
-            if updated?.id == userID { Task { await profile?.load() } }
+        .onChange(of: session.profile) { old, updated in
+            // An edit to your own profile refreshes the header. Opening the app swaps the saved profile for the server's
+            // copy; that's only an edit if something you see changed.
+            guard let updated, updated.id == userID, let old else { return }
+            if old.summary != updated.summary || old.bio != updated.bio || old.homeCity != updated.homeCity {
+                Task { await profile?.load() }
+            }
         }
         .onChange(of: changes.revision) { _, _ in profile?.activity.apply(changes) }
-        .onChange(of: router.path(for: .myPlaces).isEmpty) { _, isRoot in if isTabRoot, isRoot { Task { await reload() } } }
         .screenIdentifier(isTabRoot ? "myplaces-root" : "profile-root")
     }
 

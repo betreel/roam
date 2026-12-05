@@ -67,7 +67,15 @@ final class MyPlacesModel {
         self.services = services
         self.ownerID = ownerID
         self.isSelf = isSelf
+        // Your own places open on what they showed last time, while fresh ones load.
+        if isSelf, let kept = services.storage.read(MyPlacesSnapshot.self, name: Self.savedName, userID: ownerID) {
+            show(kept)
+            Log.action("myplaces.opened_from_saved")
+        }
     }
+
+    /// Where your own places are kept on the phone (account storage, so signing out removes them).
+    private static let savedName = "my-places"
 
     /// Saved places you haven't planned or been to, away from your home cities.
     var travelWishlist: [PlaceMapItem] {
@@ -83,20 +91,17 @@ final class MyPlacesModel {
             let (beenEntries, wishlistEntries, trips) = try await (been, wishlist, summaries)
             // Every trip's details in one request.
             let details = await services.plans.trips(ids: trips.map(\.id))
+            let snapshot = MyPlacesSnapshot(
+                been: beenEntries, wishlist: wishlistEntries, trips: trips, details: details,
+                homeCities: HomeCities.distinct((try? await services.plans.homeCities()) ?? homeCities),
+                savedCities: (try? await services.plans.savedCities()) ?? savedCities,
+                savedCountries: (try? await services.plans.savedCountries()) ?? savedCountries,
+                savedRegions: (try? await services.plans.savedRegionList()) ?? savedRegions,
+                passport: (try? await services.plans.passport(ownerID: ownerID)) ?? passport,
+                lists: (try? await services.plans.myLists()) ?? lists)
+            show(snapshot)
+            try? services.storage.write(snapshot, name: Self.savedName, userID: ownerID)
             let planned = details.values.flatMap { $0.places.filter(\.isPlanned).map(\.experience) }
-            homeCities = HomeCities.distinct((try? await services.plans.homeCities()) ?? homeCities)
-            savedCities = (try? await services.plans.savedCities()) ?? savedCities
-            savedCountries = (try? await services.plans.savedCountries()) ?? savedCountries
-            savedRegions = (try? await services.plans.savedRegionList()) ?? savedRegions
-            passport = (try? await services.plans.passport(ownerID: ownerID)) ?? passport
-            lists = (try? await services.plans.myLists()) ?? lists
-            self.trips = trips
-            tripDetails = details
-            pins = PlaceMapItem.items(been: beenEntries.map(\.experience), planned: planned, wishlist: wishlistEntries.map(\.experience))
-            countries = MyPlacesCountry.countries(pins)
-            scores = Dictionary(beenEntries.compactMap { entry in entry.ownerScore.map { (entry.id, $0) } }, uniquingKeysWith: { first, _ in first })
-            timeline = MyTimeline.past(been: beenEntries, trips: trips, details: details, homes: homeCities, today: MyTimeline.today())
-            hasLoaded = true
             error = nil
             // Saved places with no photo yet ask Google in the background, then refresh once.
             let missing = wishlistEntries.filter { $0.experience.photoURL == nil }.map(\.id)
@@ -108,6 +113,25 @@ final class MyPlacesModel {
         } catch {
             self.error = error.roamMessage
         }
+    }
+
+    /// Everything your places screens show, from one load (or the copy kept from last time).
+    private func show(_ snapshot: MyPlacesSnapshot) {
+        let planned = snapshot.details.values.flatMap { $0.places.filter(\.isPlanned).map(\.experience) }
+        homeCities = snapshot.homeCities
+        savedCities = snapshot.savedCities
+        savedCountries = snapshot.savedCountries
+        savedRegions = snapshot.savedRegions
+        passport = snapshot.passport
+        lists = snapshot.lists
+        trips = snapshot.trips
+        tripDetails = snapshot.details
+        pins = PlaceMapItem.items(been: snapshot.been.map(\.experience), planned: planned, wishlist: snapshot.wishlist.map(\.experience))
+        countries = MyPlacesCountry.countries(pins)
+        scores = Dictionary(snapshot.been.compactMap { entry in entry.ownerScore.map { (entry.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        timeline = MyTimeline.past(been: snapshot.been, trips: snapshot.trips, details: snapshot.details, homes: snapshot.homeCities,
+                                   today: MyTimeline.today())
+        hasLoaded = true
     }
 
     /// Someone else's globe: the places of theirs you can see, and their homes from their passport.
@@ -173,4 +197,18 @@ enum HomeCities {
             .uniqued { "\($0.countryCode ?? "")|\(GeographyKey.normalize($0.name))" }
             .sorted { first, second in cities.firstIndex(of: first) ?? 0 < cities.firstIndex(of: second) ?? 0 }
     }
+}
+
+/// What your own places screens were built from, kept on the phone for next time.
+struct MyPlacesSnapshot: Codable, Sendable {
+    var been: [ListEntry]
+    var wishlist: [ListEntry]
+    var trips: [TripSummary]
+    var details: [UUID: TripDetail]
+    var homeCities: [Destination]
+    var savedCities: [Destination]
+    var savedCountries: [String]
+    var savedRegions: [SavedRegion]
+    var passport: [PassportCountry]
+    var lists: [PlaceList]
 }
