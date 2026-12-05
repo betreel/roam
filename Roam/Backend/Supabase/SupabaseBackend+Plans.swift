@@ -137,8 +137,31 @@ extension SupabaseBackend: PlanService {
         await areaPhoto(["city": fullName, "name": fullName])
     }
 
-    /// Asks the google-place function for an area's photo (it keeps each for a week).
+    /// An area's photo from the google-place function (it keeps each for a week). Lookups made within a moment of each
+    /// other are sent together as one request.
     private func areaPhoto(_ body: [String: String]) async -> (url: URL, credit: String?)? {
+        await areaPhotoBatcher.photo(body, batch: { [self] bodies in await areaPhotos(bodies) }, single: { [self] body in await singleAreaPhoto(body) })
+    }
+
+    /// Several areas' photos in one request. `.unsupported` when the server is an older one that doesn't take `areas`.
+    private func areaPhotos(_ bodies: [[String: String]]) async -> AreaPhotoBatcher.Answer {
+        guard let snapshot = try? await requestSnapshot(), snapshot.userID != nil else { return .failed }
+        var request = URLRequest(url: config.supabaseURL.appendingPathComponent("functions/v1/google-place"))
+        request.httpMethod = "POST"
+        snapshot.headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["areas": bodies])
+        guard let (body, response) = try? await send(request), let status = (response as? HTTPURLResponse)?.statusCode else { return .failed }
+        if status == 400 { return .unsupported }
+        guard status == 200, let result = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let photos = result["photos"] as? [Any], photos.count == bodies.count else { return .failed }
+        return .photos(photos.map { item in
+            guard let item = item as? [String: Any], let photo = (item["photoURL"] as? String).flatMap(URL.init(string:)) else { return nil }
+            return (photo, item["photoCredit"] as? String)
+        })
+    }
+
+    private func singleAreaPhoto(_ body: [String: String]) async -> (url: URL, credit: String?)? {
         guard let snapshot = try? await requestSnapshot(), snapshot.userID != nil else { return nil }
         var request = URLRequest(url: config.supabaseURL.appendingPathComponent("functions/v1/google-place"))
         request.httpMethod = "POST"

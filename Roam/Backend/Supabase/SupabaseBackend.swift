@@ -7,6 +7,8 @@ final class SupabaseBackend: @unchecked Sendable {
     let client: SupabaseClient
     let config: AppConfig
     private let rpcFetch: PostgrestClient.FetchHandler
+    /// City, state and country photo lookups made together (a screen of cards) go to google-place as one request.
+    let areaPhotoBatcher = AreaPhotoBatcher()
 
     /// `authStorage` defaults to the Keychain; tests inject isolated in-memory storage per client.
     init(config: AppConfig, authStorage: (any AuthLocalStorage)? = nil, rpcFetch: PostgrestClient.FetchHandler? = nil) {

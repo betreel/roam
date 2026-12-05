@@ -100,6 +100,8 @@ Real Sign in with Apple (token exchange, reauthentication and revocation) needs 
     `URLCache`; city and country photo links for three days. Pictures ready to draw are held in memory up to 100 MB
     (uploaded) and 80 MB (web), by unpacked size (`ImageMemoryCache`). The Friends feed and Discover
     download photos ahead of scrolling, and an expired Google link fetches a fresh one (`google-place` with `photoURL`).
+    City, state and country photo lookups made within 40 ms of each other go to `google-place` as one request
+    (`areas`, up to 40; `AreaPhotoBatcher`), falling back to one each against an older server.
   - Wikipedia blurbs are kept on the phone for a month (a page with no article for three days), in
     `Caches/wikipedia-guides.json`; Discover looks up its first ten cities' blurbs ahead of time.
 - **Set aside, not deleted:**
