@@ -10,7 +10,7 @@ enum PlaceIcon {
 
     /// Apple's place types (MKPointOfInterestCategory, without the prefix) to SF Symbols.
     private static let byAppleType: [String: String] = [
-        "Airport": "airplane", "AmusementPark": "ferriswheel", "Aquarium": "fish", "ATM": "banknote",
+        "Airport": "airplane", "AmusementPark": "balloon.2", "Aquarium": "fish", "ATM": "banknote",
         "Bakery": "birthday.cake", "Bank": "building.columns", "Beach": "beach.umbrella", "Brewery": "mug",
         "Cafe": "cup.and.saucer", "Campground": "tent", "CarRental": "car", "EVCharger": "bolt.car",
         "FireStation": "flame", "FitnessCenter": "dumbbell", "FoodMarket": "basket", "GasStation": "fuelpump",
@@ -23,7 +23,7 @@ enum PlaceIcon {
         // Added in iOS 18.
         "AnimalService": "pawprint", "Automotive": "car", "Baseball": "baseball", "Basketball": "basketball",
         "Beauty": "comb", "Bowling": "figure.bowling", "Castle": "building.columns", "ConventionCenter": "person.3",
-        "Distillery": "wineglass", "Fairground": "ferriswheel", "Fishing": "fish", "Fortress": "building.columns",
+        "Distillery": "wineglass", "Fairground": "balloon.2", "Fishing": "fish", "Fortress": "building.columns",
         "Golf": "figure.golf", "GoKart": "car", "Hiking": "figure.hiking", "Kayaking": "figure.water.fitness",
         "Landmark": "star", "MiniGolf": "figure.golf", "MusicVenue": "music.mic", "NationalMonument": "building.columns",
         "Planetarium": "moon.stars", "RockClimbing": "figure.climbing", "RVPark": "bus", "SkatePark": "skateboard",

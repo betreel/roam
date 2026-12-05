@@ -116,29 +116,6 @@ extension View {
     func notInterested(_ action: @escaping () -> Void) -> some View { modifier(NotInterestedMenu(action: action)) }
 }
 
-/// Search results split into areas to browse and specific places to open.
-struct DiscoverResults: Equatable {
-    var destinations: [Destination] = []
-    /// Places already on Roam come first, with what friends said about them.
-    var onRoam: [ExperienceSummary] = []
-    var places: [SearchHit] = []
-
-    var isEmpty: Bool { destinations.isEmpty && places.isEmpty && onRoam.isEmpty }
-
-    /// Towns come back from both searches, so place results keep only points of interest.
-    init(destinations: [Destination] = [], candidates: [PlaceCandidate] = [], matches: [String: ExperienceSummary] = [:], onRoam: [ExperienceSummary] = []) {
-        self.destinations = destinations
-        // Towns saved on Roam as Day Trips are cities, not places: they show under Cities instead.
-        let onRoam = onRoam.filter { $0.category != .dayTrips }
-        self.onRoam = onRoam
-        let known = Set(onRoam.map(\.id))
-        let knownNames = Set(onRoam.map { $0.name.lowercased() })
-        places = candidates.filter { !$0.isLocality && !knownNames.contains($0.name.lowercased()) }
-            .map { SearchHit(candidate: $0, experience: matches[$0.id]) }
-            .filter { $0.experience.map { !known.contains($0.id) } ?? true }
-    }
-}
-
 /// Discover: search for somewhere, then see what your friends and the community found there.
 /// Sources stay separate and in a fixed order.
 struct ForYouRootView: View {
@@ -151,8 +128,6 @@ struct ForYouRootView: View {
     @State private var query = ""
     @State private var placeSearch = PlaceSearch()
     @State private var scroll = ScrollPosition(edge: .top)
-    @State private var results: LoadPhase<DiscoverResults> = .idle
-    @State private var openError: String?
     @State private var barsHidden = false
     @State private var scrolledDown = false
     @State private var navigationBarHidden = true
@@ -300,91 +275,6 @@ struct ForYouRootView: View {
         .screenIdentifier("foryou-root")
     }
 
-    @ViewBuilder private var searchResults: some View {
-        if let openError {
-            Section { Text(openError).foregroundStyle(Roam.signal) }.listRowBackground(Roam.paperRaised)
-        }
-        switch results {
-        case .idle, .loading:
-            Section {
-                HStack { ProgressView(); Text("Searching…").foregroundStyle(Roam.inkMuted) }
-            }
-            .listRowBackground(Roam.paperRaised)
-        case .failed(let message):
-            Section { InlineRetryView(message: message) { Task { await search(query) } } }
-                .listRowBackground(Roam.paperRaised)
-        case .loaded(let found) where found.isEmpty:
-            Section {
-                Text("Nothing matches \u{201C}\(query)\u{201D}.").foregroundStyle(Roam.inkMuted)
-                    .accessibilityIdentifier("discover-no-results")
-            }
-            .listRowBackground(Roam.paperRaised)
-        case .loaded(let found):
-            if !found.places.isEmpty || !found.onRoam.isEmpty {
-                Section("Places") {
-                    ForEach(found.onRoam) { place in
-                        Button { router.push(.experience(place.id)) } label: { placeResultLabel(name: place.name, category: place.category, area: place.areaLine, experience: place) }
-                            .tapID("discover-place-\(place.name)")
-                    }
-                    ForEach(found.places) { hit in placeResult(hit) }
-                }
-                .listRowBackground(Roam.paperRaised)
-            }
-            if !found.destinations.isEmpty {
-                Section("Cities and towns") {
-                    ForEach(found.destinations) { destination in
-                        Button { choose(destination) } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(destination.name).font(.headline).foregroundStyle(Roam.ink)
-                                if !destination.subtitle.isEmpty {
-                                    Text(destination.subtitle).font(.footnote).foregroundStyle(Roam.inkMuted)
-                                }
-                            }
-                            .frame(maxWidth: .infinity, minHeight: Theme.minimumHitTarget, alignment: .leading)
-                        }
-                        .tapID("discover-result-\(destination.name)")
-                    }
-                }
-                .listRowBackground(Roam.paperRaised)
-            }
-        }
-    }
-
-    private func placeResult(_ hit: SearchHit) -> some View {
-        Button { Task { await open(hit) } } label: {
-            placeResultLabel(name: hit.candidate.name, category: hit.category,
-                             area: [hit.candidate.locality, hit.candidate.countryName].compactMap { $0 }.uniqued().joined(separator: ", "), experience: hit.experience)
-        }
-        .tapID("discover-place-\(hit.candidate.name)")
-    }
-
-    private func placeResultLabel(name: String, category: ExperienceCategory?, area: String, experience: ExperienceSummary?) -> some View {
-        HStack(spacing: Theme.Spacing.m) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.headline).foregroundStyle(Roam.ink)
-                Text([category?.title, area].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.footnote).foregroundStyle(Roam.inkMuted)
-                if let count = experience?.followingCount, count > 0 {
-                    Text("\(count) \(count == 1 ? "friend" : "friends") rated this").font(.subheadline).foregroundStyle(Roam.ink)
-                }
-            }
-            Spacer(minLength: Theme.Spacing.s)
-            if Score.isShown, let score = experience?.followingScore {
-                Text(score.formatted).font(.system(.body, design: .rounded).bold()).monospacedDigit().foregroundStyle(Roam.ink)
-            }
-        }
-        .frame(minHeight: Theme.minimumHitTarget)
-    }
-
-    private func open(_ hit: SearchHit) async {
-        do {
-            let summary: ExperienceSummary
-            if let known = hit.experience { summary = known } else { summary = try await services.experiences.resolve(hit.candidate) }
-            openError = nil
-            router.push(.experience(summary.id))
-        } catch { openError = error.roamMessage }
-    }
-
     private var landing: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
             if let model, !model.picks.isEmpty { picksSection(model.picks) }
@@ -453,28 +343,6 @@ struct ForYouRootView: View {
         query = ""
         searchFocused = false
     }
-
-    private func search(_ text: String) async {
-        services.location.requestAccessIfNeeded()
-        results = .loading
-        do {
-            async let foundDestinations = services.places.searchDestinations(query: text)
-            async let foundPlaces = services.places.searchPlaces(query: text, around: nil)
-            async let foundOnRoam = services.plans.searchRoamPlaces(query: text)
-            let (destinationList, candidates) = try await (foundDestinations, foundPlaces)
-            let onRoam = (try? await foundOnRoam) ?? []
-            let matches = (try? await services.experiences.matches(for: candidates)) ?? [:]
-            guard !Task.isCancelled, text == query else { return }
-            let found = DiscoverResults(destinations: destinationList, candidates: candidates, matches: matches, onRoam: onRoam)
-            results = .loaded(found)
-        } catch is CancellationError {
-        } catch {
-            guard text == query else { return }
-            results = .failed(error.roamMessage)
-        }
-    }
-
-
 }
 
 /// A city's card, like an upcoming trip's: led by its Google photo, else a photo from a place there.

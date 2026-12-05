@@ -323,29 +323,6 @@ final class ResearchBriefTests: XCTestCase {
     }
 }
 
-final class DiscoverResultsTests: XCTestCase {
-    private func candidate(_ name: String, isLocality: Bool) -> PlaceCandidate {
-        PlaceCandidate(provider: .fixture, providerPlaceID: name, name: name, address: nil, locality: nil, region: nil, countryCode: nil, countryName: nil,
-                       latitude: 0, longitude: 0, phone: nil, website: nil, providerCategory: nil, timeZoneIdentifier: nil, isLocality: isLocality, suggestedCategory: nil)
-    }
-
-    func testTownsAreNotListedAsPlaces() {
-        let results = DiscoverResults(candidates: [candidate("Cafe", isLocality: false), candidate("Porto", isLocality: true)])
-        XCTAssertEqual(results.places.map(\.candidate.name), ["Cafe"])
-    }
-
-    func testAKnownPlaceKeepsItsFriendData() {
-        let cafe = candidate("Cafe", isLocality: false)
-        let known = ExperienceSummary(id: UUID(), placeID: UUID(), name: "Cafe", latitude: 0, longitude: 0, followingCount: 2,
-                                      viewer: ViewerExperienceState(isBookmarked: false, hasVisits: false))
-        XCTAssertEqual(DiscoverResults(candidates: [cafe], matches: [cafe.id: known]).places.first?.experience?.followingCount, 2)
-    }
-
-    func testNoMatchesIsEmpty() {
-        XCTAssertTrue(DiscoverResults().isEmpty)
-    }
-}
-
 final class TripTitleTests: XCTestCase {
     private let tokyo = TripLocation(city: "Tokyo", countryCode: "JP", country: "Japan")
     private let kyoto = TripLocation(city: "Kyoto", countryCode: "JP", country: "Japan")
@@ -365,18 +342,6 @@ final class TripTitleTests: XCTestCase {
 
     func testUnknownLocationsGiveNoTitle() {
         XCTAssertNil(TripTitle.from([]))
-    }
-}
-
-final class SearchDedupeTests: XCTestCase {
-    func testAPlaceAlreadyOnRoamIsNotListedTwice() {
-        let candidate = PlaceCandidate(provider: .mapkit, providerPlaceID: "x", name: "Casa Loma", address: nil, locality: nil, region: nil, countryCode: nil, countryName: nil,
-                                       latitude: 0, longitude: 0, phone: nil, website: nil, providerCategory: nil, timeZoneIdentifier: nil, isLocality: false, suggestedCategory: nil)
-        let known = ExperienceSummary(id: UUID(), placeID: UUID(), name: "Casa Loma", latitude: 0, longitude: 0, followingCount: 1,
-                                      viewer: ViewerExperienceState(isBookmarked: false, hasVisits: false))
-        let results = DiscoverResults(candidates: [candidate], onRoam: [known])
-        XCTAssertEqual(results.onRoam.count, 1)
-        XCTAssertTrue(results.places.isEmpty)
     }
 }
 

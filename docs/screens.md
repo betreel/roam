@@ -53,8 +53,11 @@ when you change a screen. `docs/design-language.md` covers how they look.
 - **Back:** a back button at the top left of pushed pages. Opening a place or city from another map stays on the same
   map (see City page), so there's no slide.
 - **Search:** there are exactly three, and every search field is one of them (`RoamSearchField`).
-  1. **Worldwide places** (Discover, Log a place, onboarding, city pickers): countries, states, cities, then everything Apple Maps knows, places near you first. No filters. A city picker keeps
-     only the cities; onboarding keeps only places.
+  1. **Worldwide places** (Discover, Log a place, onboarding, city pickers, adding to a list): your own places, countries
+     and states, then places and towns in the order Apple Maps' search box gives them: near you first, famous places
+     anywhere still found ("Eiffel Tower" from Waterloo is Paris's). Apple's suggestions come first, then the rest of
+     what its full search finds, each place once. No filters. A city picker keeps only the cities; Log a place leaves
+     out countries and states; onboarding keeps only places.
   2. **A city or area** (city page, Add places when logging a city, "Where in Norway?"): only cities near it and places in
      or around it.
   3. **Accounts** (Find people, and picking friends for Send, trip invites and "went with", which lists only your
