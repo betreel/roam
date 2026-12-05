@@ -277,8 +277,10 @@ struct ForYouRootView: View {
                 model = ForYouModel(plans: services.plans, saved: saved)
             }
             model?.showSaved()
+            if model?.cities.isEmpty == false { services.launchOrder.discoverShown(from: "saved") }
             await model?.loadPicks()
             await model?.loadCities(countryCode: nil)
+            if model?.cities.isEmpty == false { services.launchOrder.discoverShown(from: "server") }
             // Discover's in: the other tabs can load now.
             services.launchOrder.discoverLoaded()
             model?.saveForNextTime()
