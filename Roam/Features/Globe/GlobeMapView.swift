@@ -442,8 +442,9 @@ struct GlobeMapView: UIViewRepresentable {
             return MKOverlayRenderer(overlay: overlay)
         }
 
-        /// Countries are filled only from far enough out to see whole countries; closer in, the map is left clear.
-        private static let countryLevelDistance: CLLocationDistance = 1_200_000
+        /// Countries and regions are filled from far out down to about city level (regions can be small, like Île-de-France
+        /// or Istanbul's province); closer in than that, the map is left clear.
+        private static let countryLevelDistance: CLLocationDistance = 150_000
         private var showsCountries = true
         private var dotRadius: CGFloat = PinDotRenderer.screenRadius(cameraDistance: 20_000_000)
 
