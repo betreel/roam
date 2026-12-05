@@ -15,8 +15,27 @@ final class ForYouModel {
     private var generation = 0
     private var cityGeneration = 0
 
-    init(plans: any PlanService) {
+    /// Discover's last answer kept on the phone (nil elsewhere, and in fixtures).
+    private let saved: SavedDiscover?
+
+    init(plans: any PlanService, saved: SavedDiscover? = nil) {
         self.plans = plans
+        self.saved = saved
+    }
+
+    /// Discover opens with what it showed last time while the server works out fresh suggestions (about 0.4 s on the
+    /// beta, over a second for the slowest), then swaps them in.
+    func showSaved() {
+        guard let snapshot = saved?.read(), picks.isEmpty, cityPhase.value == nil else { return }
+        picks = snapshot.picks
+        cityPhase = .loaded(snapshot.cities)
+        Log.action("discover.opened_from_saved", ["cities": "\(snapshot.cities.count)"])
+    }
+
+    /// Keeps what Discover is showing now for next time.
+    func saveForNextTime() {
+        guard let saved, let cities = cityPhase.value else { return }
+        saved.write(DiscoverSnapshot(picks: picks, cities: cities))
     }
 
     var places: [DiscoverPlace] { phase.value ?? [] }
@@ -125,6 +144,7 @@ struct DiscoverResults: Equatable {
 struct ForYouRootView: View {
     @Environment(AppServices.self) private var services
     @Environment(AppRouter.self) private var router
+    @Environment(SessionStore.self) private var session
     @Environment(DestinationStore.self) private var destinations
     @Environment(LibraryStore.self) private var library
     @State private var model: ForYouModel?
@@ -248,9 +268,20 @@ struct ForYouRootView: View {
             Task { @MainActor in navigationBarHidden = true }
         }
         .task {
-            if model == nil { model = ForYouModel(plans: services.plans) }
+            if model == nil {
+                let storage = services.storage
+                let saved = session.userID.map { me in
+                    SavedDiscover(read: { storage.read(DiscoverSnapshot.self, name: "discover", userID: me) },
+                                  write: { try? storage.write($0, name: "discover", userID: me) })
+                }
+                model = ForYouModel(plans: services.plans, saved: saved)
+            }
+            model?.showSaved()
             await model?.loadPicks()
             await model?.loadCities(countryCode: nil)
+            // Discover's in: the other tabs can load now.
+            services.launchOrder.discoverLoaded()
+            model?.saveForNextTime()
             // The suggestions' photos are looked up and downloaded now, ahead of scrolling to them, and their Wikipedia
             // blurbs too (kept on the phone a month), so a city's page opens with its blurb.
             for city in (model?.cities ?? []).prefix(10) {
@@ -472,3 +503,15 @@ private struct CityCoverCard: View {
     }
 }
 
+
+/// What Discover showed last time: its picks and suggested cities.
+struct DiscoverSnapshot: Codable, Sendable {
+    var picks: [DirectShare]
+    var cities: [DiscoverCity]
+}
+
+/// Reads and writes Discover's last answer in the signed-in account's storage, which signing out wipes.
+struct SavedDiscover {
+    let read: () -> DiscoverSnapshot?
+    let write: (DiscoverSnapshot) -> Void
+}

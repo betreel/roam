@@ -112,6 +112,8 @@ struct FeedRootView: View {
                               fetchPlacePhotos: { await plans.refreshGoogleDetails(experienceIDs: $0) }) { cursor in
                 try await feed.friendsActivity(cursor: cursor)
             }
+            // Discover loads first at launch unless this tab is the one open.
+            if router.selectedTab != .friends { await services.launchOrder.afterDiscover() }
             await refresh()
         }
         .refreshable { await refresh() }

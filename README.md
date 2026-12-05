@@ -102,6 +102,9 @@ Real Sign in with Apple (token exchange, reauthentication and revocation) needs 
     download photos ahead of scrolling, and an expired Google link fetches a fresh one (`google-place` with `photoURL`).
     City, state and country photo lookups made within 40 ms of each other go to `google-place` as one request
     (`areas`, up to 40; `AreaPhotoBatcher`), falling back to one each against an older server.
+  - Opening the app: your profile and Discover's last suggestions are kept on the phone (account storage, wiped on
+    sign-out), so the app opens on them while fresh copies load behind; offline it stays open on them. Discover loads
+    first, and the Friends and Profile tabs wait for it (at most 3 s) unless they're the open tab (`LaunchOrder`).
   - Wikipedia blurbs are kept on the phone for a month (a page with no article for three days), in
     `Caches/wikipedia-guides.json`; Discover looks up its first ten cities' blurbs ahead of time.
 - **Set aside, not deleted:**

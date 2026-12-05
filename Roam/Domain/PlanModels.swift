@@ -342,7 +342,7 @@ struct DiscoverPlace: Codable, Hashable, Identifiable, Sendable {
 
 /// A city Roam suggests: on Discover, or a country or state page. Its points add up its best places and count your
 /// upcoming trips and wishlist.
-struct DiscoverCity: Decodable, Hashable, Identifiable, Sendable {
+struct DiscoverCity: Codable, Hashable, Identifiable, Sendable {
     /// Roam's own city, used to hide it ("Not interested").
     var cityID: UUID?
     var destination: Destination
