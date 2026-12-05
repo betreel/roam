@@ -160,6 +160,8 @@ final class PhotoDraftModel {
         guard valid(id, operation: operation, epoch: epoch), let asset = assets.first(where: { $0.id == id }) else { return }
         update(id) { $0.status = .uploading; $0.error = nil; $0.width = prepared.width; $0.height = prepared.height }
         guard persist() else { fail(id, message: persistenceError ?? "Your photo couldn't be kept."); return }
+        // How long the spinner shows: the upload plus the server's check of the photo (`prepare-media`).
+        let span = Log.span("photo.upload", ["kb": "\(prepared.data.count / 1024)"])
         do {
             var staged = try await media.stage(jpegData: prepared.data, width: prepared.width, height: prepared.height,
                                                purpose: .visit, uploadAttemptID: asset.uploadAttemptID)
@@ -177,7 +179,9 @@ final class PhotoDraftModel {
             operations[id] = nil
             error = nil
             _ = persist()
+            span.end()
         } catch {
+            span.end(["ok": "false"])
             guard valid(id, operation: operation, epoch: epoch) else { return }
             if error as? RoamError == .mediaExpired { update(id) { $0.needsNewAttempt = true } }
             fail(id, message: error.roamMessage)
