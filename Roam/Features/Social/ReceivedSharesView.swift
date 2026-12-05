@@ -4,6 +4,8 @@ struct SocialNavigationRow: View {
     let title: String
     let symbol: String
     var subtitle: String? = nil
+    /// A line of its own under the subtitle (a friend's note with what they sent).
+    var note: String? = nil
     var place: ExperienceSummary? = nil
     /// A city someone sent: its photo, like a city card.
     var city: Destination? = nil
@@ -46,6 +48,9 @@ struct SocialNavigationRow: View {
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle).font(.footnote).foregroundStyle(Roam.inkMuted).lineLimit(2)
                     }
+                    if let note, !note.isEmpty {
+                        Text(note).font(.footnote).foregroundStyle(Roam.inkMuted).lineLimit(2)
+                    }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold))
@@ -64,10 +69,10 @@ struct ReceivedShareRow: View {
     @Environment(AppRouter.self) private var router
 
     var body: some View {
-        let sender = "From \(share.sender.displayName)"
-        let context = share.message.isEmpty ? sender : "\(sender) · \(share.message)"
+        // Who sent it, then their note on the line below.
         SocialNavigationRow(title: share.title, symbol: share.list != nil ? "list.bullet" : share.city != nil ? "building.2" : "airplane",
-                            subtitle: context, place: share.experience, city: share.city, listID: share.list?.id) {
+                            subtitle: "From \(share.sender.displayName)", note: share.message,
+                            place: share.experience, city: share.city, listID: share.list?.id) {
             if let place = share.experience { router.push(.experience(place.id)) }
             else if let city = share.city { router.push(.city(city)) }
             else if let list = share.list { router.push(.list(list.id)) }
