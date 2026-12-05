@@ -408,7 +408,7 @@ struct ProfileGlobeView: View {
                 SocialNavigationRow(title: "Sent to you", symbol: "paperplane", tint: .indigo) { router.push(.receivedShares) }
                     .accessibilityIdentifier("open-received-shares")
             } else if value.relationship.friendState == .friends {
-                // A friend's: the trips you're both on, and everything you've sent each other.
+                // A friend's: their trips (not private among friends), and everything you've sent each other.
                 RowSeparator()
                 SocialNavigationRow(title: "Trips", symbol: PlaceState.planned.markerSymbol, tint: PlaceState.planned.markerColor) {
                     router.push(.tripsWith(userID, name: value.member.displayName))

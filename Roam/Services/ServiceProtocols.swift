@@ -316,6 +316,8 @@ protocol NotificationService: AnyObject, Sendable {
 
 protocol PlanService: AnyObject, Sendable {
     func myTrips() async throws -> [TripSummary]
+    /// A friend's trips (owned or joined), which friends can see.
+    func memberTrips(memberID: UUID) async throws -> [TripSummary]
     func trip(id: UUID) async throws -> TripDetail
     func saveTrip(_ draft: TripDraft) async throws -> TripSummary
     func setTripDates(_ draft: TripDraft) async throws -> TripSummary

@@ -68,6 +68,10 @@ extension FixtureBackend: PlanService {
                   isOwn: row.owner == viewer, itemCount: row.items.count)
     }
 
+    func memberTrips(memberID: UUID) async throws -> [TripSummary] {
+        try await myTrips().filter { $0.owner.id == memberID }
+    }
+
     func myTrips() async throws -> [TripSummary] {
         let me = try await authenticatedActor()
         return trips.values.filter { canEditTrip($0, viewer: me) }.sorted { $0.createdAt > $1.createdAt }.map { tripSummary($0, viewer: me) }

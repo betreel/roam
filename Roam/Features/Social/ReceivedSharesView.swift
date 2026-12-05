@@ -214,6 +214,7 @@ struct PickCard: View {
     let share: DirectShare
 
     @Environment(AppServices.self) private var services
+    @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
     @State private var cover: (url: URL?, location: CLLocationCoordinate2D?)?
     /// A long note opened out to show all of it.
@@ -259,51 +260,67 @@ struct PickCard: View {
     }
 
     /// Their note like a text message: one frosted speech bubble holding their picture, their name and what they said.
+    /// Your message bubble's light purple (a deeper violet in dark mode), solid so the photo doesn't muddy it.
+    static let yourBubble = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
+        ? UIColor(red: 0.24, green: 0.22, blue: 0.40, alpha: 1) : UIColor(red: 0.91, green: 0.90, blue: 0.99, alpha: 1) })
+
+    /// Something you sent (on a friend's Shared page): your message, so the bubble faces the other way, like Messages.
+    private var isMine: Bool { share.sender.id == session.userID }
+
     private var note: some View {
-        HStack(alignment: .commentLead, spacing: Theme.Spacing.s) {
-            AvatarView(member: share.sender, size: 32)
+        let mine = isMine
+        let picture = AvatarView(member: share.sender, size: 32)
+            .highPriorityGesture(TapGesture().onEnded { openSender() })
+            .accessibilityAddTraits(.isButton)
+        let words = VStack(alignment: .leading, spacing: -2) {
+            Text(mine ? "You" : share.sender.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink)
                 .highPriorityGesture(TapGesture().onEnded { openSender() })
                 .accessibilityAddTraits(.isButton)
-            VStack(alignment: .leading, spacing: -2) {
-                Text(share.sender.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink)
-                    .highPriorityGesture(TapGesture().onEnded { openSender() })
-                    .accessibilityAddTraits(.isButton)
-                Text(share.message.isEmpty ? "Sent you this" : (expanded ? share.message : wholeWords(share.message)))
-                    .font(.subheadline).foregroundStyle(share.message.isEmpty ? Roam.inkMuted : Roam.ink)
-                    .lineLimit(expanded ? nil : 1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGSize.self) { $0.size } action: { shownHeight = $0.height; lineWidth = $0.width }
-                    // Tapping the message opens a long one out over more of the photo; tapping again shrinks it.
-                    .contentShape(Rectangle())
-                    .highPriorityGesture(TapGesture().onEnded {
-                        guard expanded || fullHeight > shownHeight + 1 else { return }
-                        TapRecorder.named("foryou-pick-expand")
-                        withAnimation(.spring(duration: 0.3)) { expanded.toggle() }
-                    })
-                    .accessibilityHint(expanded ? "Shows less" : (fullHeight > shownHeight + 1 ? "Shows the whole message" : ""))
-                    // The same note laid out in full at the same width, unseen, to tell whether it's cut short.
-                    .background(alignment: .topLeading) {
-                        Text(share.message).font(.subheadline)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .hidden()
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
-                    }
-            }
-            .commentLead(body: .subheadline, spacing: -2)
-            Spacer(minLength: 0)
+            Text(share.message.isEmpty ? (mine ? "You sent this" : "Sent you this") : (expanded ? share.message : wholeWords(share.message)))
+                .font(.subheadline).foregroundStyle(share.message.isEmpty ? Roam.inkMuted : Roam.ink)
+                .lineLimit(expanded ? nil : 1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { shownHeight = $0.height; lineWidth = $0.width }
+                // Tapping the message opens a long one out over more of the photo; tapping again shrinks it.
+                .contentShape(Rectangle())
+                .highPriorityGesture(TapGesture().onEnded {
+                    guard expanded || fullHeight > shownHeight + 1 else { return }
+                    TapRecorder.named("foryou-pick-expand")
+                    withAnimation(.spring(duration: 0.3)) { expanded.toggle() }
+                })
+                .accessibilityHint(expanded ? "Shows less" : (fullHeight > shownHeight + 1 ? "Shows the whole message" : ""))
+                // The same note laid out in full at the same width, unseen, to tell whether it's cut short.
+                .background(alignment: .topLeading) {
+                    Text(share.message).font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .hidden()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                }
         }
-        .padding(.leading, MessageBubble.tail + 10)
-        .padding(.trailing, 14)
+        .commentLead(body: .subheadline, spacing: -2)
+        // The same layout either way (picture on the left); only the bubble flips: yours has its tail at the bottom right.
+        return HStack(alignment: .commentLead, spacing: Theme.Spacing.s) {
+            picture
+            words
+        }
+        .padding(.leading, mine ? 14 : MessageBubble.tail + 10)
+        .padding(.trailing, mine ? MessageBubble.tail + 10 : 14)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
-        // Frosted glass, so the photo shows through behind it.
-        .background(MessageBubble().fill(.thinMaterial))
+        // Theirs: frosted glass, so a little of the photo shows through. Yours: solid light purple, like the Shared row.
+        .background {
+            Group {
+                if mine { MessageBubble().fill(Self.yourBubble) } else { MessageBubble().fill(.regularMaterial) }
+            }
+            .scaleEffect(x: mine ? -1 : 1)
+        }
         // The bubble never leaves the page: only the picture and name (their profile) and the photo around it (what they
         // sent) go anywhere. A tap on the bubble's empty space does nothing.
-        .contentShape(MessageBubble())
+        .contentShape(Rectangle())
         .onTapGesture { TapRecorder.named("foryou-pick-bubble") }
     }
+
 
     /// The note cut to the whole words that fit on one line, then "…" ("Get the…", never "Get the t…").
     private func wholeWords(_ text: String) -> String {

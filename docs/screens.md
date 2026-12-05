@@ -133,8 +133,10 @@ over it.
   - **Lists** on your own (your Wishlist first, then your lists). On someone else's, a Lists row appears when they've
     shared lists with you, opening a page of them.
   - **Passport:** opens their passport (see below). Anyone's opens; it counts only logs whose audience includes you.
-  - On your own: **Trips** (see below) and **Sent to you**. On a friend's: **Trips** (the trips you're both on) and
-    **Shared** (everything you've sent each other, newest first, as Sent to you cards).
+  - On your own: **Trips** (see below) and **Sent to you**. On a friend's: **Trips** (all the trips they own or have joined; trips aren't private among friends, and
+    open read-only unless you're on them) and
+    **Shared** (everything you've sent each other, newest first, as Sent to you cards; what you sent shows as your
+    message: a light purple bubble with its tail on the right).
 - **Home cities** (rows with a black house), under the rows. Each opens its city page. Long-press one of your own to
   remove it.
 - **Activity:** their logs that you can see, newest first, as on the Friends tab.

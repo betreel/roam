@@ -424,8 +424,8 @@ struct CountryCoverCard: View {
     }
 }
 
-/// The trips you and a friend are both on (either of you owning it, the other an accepted member), from their profile:
-/// upcoming first, then past.
+/// A friend's trips (ones they own or have joined; trips aren't private among friends), from their profile: upcoming
+/// first, then past. Each opens read-only unless you're on it too.
 struct TripsWithView: View {
     let friendID: UUID
     let name: String
@@ -445,7 +445,7 @@ struct TripsWithView: View {
                     let today = MyTimeline.today()
                     let upcoming = value.filter { $0.phase(today: today) != .past }
                     if value.isEmpty {
-                        Text("You and \(name) aren't on any trips together yet.").font(.subheadline).foregroundStyle(Roam.inkMuted)
+                        Text("\(name) hasn't planned any trips yet.").font(.subheadline).foregroundStyle(Roam.inkMuted)
                     }
                     if !upcoming.isEmpty {
                         section("Upcoming") {
@@ -468,7 +468,7 @@ struct TripsWithView: View {
         }
         .contentMargins(.bottom, RoamTabBar.reservedHeight, for: .scrollContent)
         .background(Roam.paper)
-        .navigationTitle("Trips with \(name)")
+        .navigationTitle("\(name)'s trips")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }
@@ -485,15 +485,14 @@ struct TripsWithView: View {
     private func load() async {
         if trips.value == nil { trips = .loading }
         do {
-            let mine = try await services.plans.myTrips()
+            let theirs = try await services.plans.memberTrips(memberID: friendID)
             var found: [UUID: TripDetail] = [:]
-            for trip in mine { found[trip.id] = try? await services.plans.trip(id: trip.id) }
+            for trip in theirs { found[trip.id] = try? await services.plans.trip(id: trip.id) }
             details = found
-            trips = .loaded(mine.filter { trip in
-                trip.owner.id == friendID || (found[trip.id]?.members.contains { $0.member.id == friendID && $0.accepted } ?? false)
-            })
+            trips = .loaded(theirs)
         } catch {
             if trips.value == nil { trips = .failed(session.handle(error)) }
         }
     }
+
 }

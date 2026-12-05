@@ -4,6 +4,7 @@ import Supabase
 
 extension SupabaseBackend: PlanService {
     func myTrips() async throws -> [TripSummary] { try await rpc("my_trips") }
+    func memberTrips(memberID: UUID) async throws -> [TripSummary] { try await rpc("member_trips", ["p_member": RPC.uuid(memberID)]) }
 
     func trip(id: UUID) async throws -> TripDetail {
         try await rpc("trip_detail", ["p_trip_id": RPC.uuid(id)])
