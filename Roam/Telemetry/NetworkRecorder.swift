@@ -20,6 +20,15 @@ final class NetworkRecorder: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         if let transaction, transaction.isReusedConnection == false, let start = transaction.connectStartDate, let end = transaction.connectEndDate {
             props["connect_ms"] = "\(Int(end.timeIntervalSince(start) * 1_000))"
         }
+        // Waiting for the server (request sent until its first byte back) apart from connecting and downloading, so a slow
+        // call shows whether the server or the network took the time.
+        if let sent = transaction?.requestEndDate, let first = transaction?.responseStartDate {
+            props["wait_ms"] = "\(max(0, Int(first.timeIntervalSince(sent) * 1_000)))"
+        }
+        // A function's own breakdown (`Server-Timing: auth;dur=12, db;dur=40`), where it sends one.
+        if let timing = (task.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Server-Timing") {
+            props["server_timing"] = String(timing.prefix(200))
+        }
         if let error = task.error as? URLError { props["error"] = "\(error.code.rawValue)" }
         Telemetry.shared.record(.network, name, durationMs: Int(metrics.taskInterval.duration * 1_000), props: props)
     }

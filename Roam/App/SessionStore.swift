@@ -90,7 +90,8 @@ final class SessionStore {
     func didAuthenticate(_ session: AuthSession) async {
         generation += 1
         let token = generation
-        if self.session?.userID != session.userID { services.images.clear() }
+        // At launch there's no session yet, so this runs then too; the photo store keeps its photos if they're this account's.
+        if self.session?.userID != session.userID { services.images.signedIn(session.userID) }
         if let expiredUserID, expiredUserID != session.userID {
             // A different member signed in after expiry: the old route intent is not theirs.
             pendingRouteAfterReauth = nil
