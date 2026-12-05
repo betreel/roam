@@ -74,12 +74,15 @@ when you change a screen. `docs/design-language.md` covers how they look.
   - Your homes, cities you've been to and cities you've hidden never show.
   - A card opens that city's page. Long-press: Not interested hides it.
   - With nothing to suggest (no friends, nothing rated): "Nothing to suggest yet", "Add friends to see the places they love." and Find people.
-  - Friends' picks show above the cards when there are any. A pick opens its place or trip.
+  - **Sent to you** shows above the cards when friends have sent you something (the latest three): each is laid out like a
+    log on the Friends tab, its photo with its name and where it is, then a slim card with the friend's comment (picture,
+    name, note). The photo opens the place, city, list or trip; the comment opens the friend's profile. The Sent to you
+    page on your profile shows them all the same way.
 
 ## Friends
 
-- **Top:** a green "+ Log a place" bubble on the left opens Log a place (a search; pick a place to log a visit). On the
-  right, Add friends, then your profile.
+- **Top:** a "Search for friends" bar that opens Add friends with its search ready to type, then a round green + that
+  opens Log a place (a search; pick a place to log a visit).
   Notifications are off for now. Scrolling down swaps the row for a dark fade with "Friends" centred; scrolling back up
   brings it back as glass on the fade.
 - One card per dated friend log, newest first. A log is a visit; there are no separate posts. Only logs the log's
@@ -92,7 +95,8 @@ when you change a screen. `docs/design-language.md` covers how they look.
   opens a small white card in the middle of the screen listing everyone (tap outside to close), each opening their profile. There's no separate "With…" line.
 - Logs sit straight on the page, with no card around them; the photos set them apart. Each log: a photo, either theirs (square; swipe between several, with dots at the bottom) or, with none, the
   place's Google photo at its usual size. Set into the top of the photo is one small line: their picture, name · date,
-  which opens their profile (with no photo at all, the line sits on its own). Tapping a photo opens the log's own page; double-tapping likes it. Under the photo, a slim card with the place's name, city and country opens the place (with no photo, it's the standard place row instead). The note's first line (with "…" if there's more) sits bottom left in the photo, level with like and comment in white on the bottom right, on a dark fade (under the card when there's no photo); comment opens the log as its own page (the log, then the author's note as the first comment, then the comments as plain rows, with no "Comments" heading, long-press to delete yours or report someone else's, and a white field pinned at the bottom with your picture (which slides away once the comment wraps) and a send arrow). Double-tapping a photo likes it. A card never opens a page of its own.
+  which opens their profile (with no photo at all, the line sits on its own). Tapping a photo opens the log's own page; double-tapping likes it. Under the photo, a slim card with the place's name, city and country opens the place (with no photo, it's the standard place row instead). The note's first line (with "…" if there's more) sits bottom left in the photo, level with like and comment in white on the bottom right, on a dark fade (under the card when there's no photo); comment opens the log as its own page (the log, then the author's note as the first comment, then the comments as plain rows (each picture centred on the
+name and first line), with no "Comments" heading, long-press to delete yours or report someone else's, and a white field pinned at the bottom with your picture (which slides away once the comment wraps) and a send arrow). Double-tapping a photo likes it. A card never opens a page of its own.
 - Likes and comments belong to the log. The comment field stays above the keyboard, and retry keeps the draft. A log is
   deleted from its place page; a tagged friend can remove their own tag.
 

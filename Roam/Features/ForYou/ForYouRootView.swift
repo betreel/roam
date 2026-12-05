@@ -389,7 +389,7 @@ struct ForYouRootView: View {
 
     private func picksSection(_ picks: [DirectShare]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            sectionTitle("Picked for you")
+            sectionTitle("Sent to you")
             // Each pick as a big photo card, like the suggestions below, with who sent it and their note under it like a
             // comment.
             VStack(spacing: Theme.Spacing.xl) {

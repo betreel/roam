@@ -100,7 +100,7 @@ struct ReceivedSharesView: View {
                         EmptyStateView(systemImage: "paperplane", title: "Nothing sent yet",
                                        message: "Places and lists from friends will appear here.")
                     } else {
-                        // The same cards as Picked for you on Discover: the photo, then who sent it and their note.
+                        // The same cards as Sent to you on Discover: the photo, then who sent it and their note.
                         LazyVStack(spacing: Theme.Spacing.xl) {
                             ForEach(shares) { share in PickCard(share: share) }
                         }
@@ -207,9 +207,8 @@ struct WishlistCover: View {
     }
 }
 
-/// Something a friend sent you (Picked for you on Discover, and Sent to you), laid out like a log on the Friends tab: its
-/// photo, a slim card under it with its name and where it is, then the friend's picture and name with their note under it,
-/// like a comment.
+/// Something a friend sent you (on Discover and on the Sent to you page), laid out like a log on the Friends tab: its
+/// photo with its name and where it is, then a slim card under it with the friend's comment (picture, name, note).
 struct PickCard: View {
     let share: DirectShare
 
@@ -218,48 +217,30 @@ struct PickCard: View {
     @State private var cover: (url: URL?, location: CLLocationCoordinate2D?)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            // The slim card sits close under its photo, as on the Friends tab.
-            VStack(spacing: Theme.Spacing.m) {
-                Button(action: open) {
-                    PlacePhotoView(url: cover?.url, label: "Photo of \(share.title)", placeholderSymbol: symbol, height: 220,
-                                   showsCredit: false, cornerRadius: ActivityCardView.corner, location: cover?.location)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .tapID("foryou-pick-photo-\(share.title)")
-                Button(action: open) {
-                    HStack(spacing: Theme.Spacing.s) {
-                        VStack(alignment: .leading, spacing: -2) {
-                            Text(share.title).font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink).lineLimit(1)
-                            if !line.isEmpty { Text(line).font(.caption).foregroundStyle(Roam.inkMuted).lineLimit(1) }
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Roam.inkMuted)
-                            .accessibilityHidden(true)
-                    }
-                    .padding(.horizontal, Theme.Spacing.m)
-                    .padding(.vertical, Theme.Spacing.s)
-                    .frame(maxWidth: .infinity)
-                    .floatingBubble(RoundedRectangle(cornerRadius: ActivityCardView.corner, style: .continuous), clear: true)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .tapID("foryou-pick-open-\(share.title)")
+        // The slim card sits close under its photo, as on the Friends tab.
+        VStack(spacing: Theme.Spacing.m) {
+            Button(action: open) {
+                HeroPhotoCard(url: cover?.url, title: share.title, subtitle: line, symbol: symbol, location: cover?.location,
+                              cornerRadius: ActivityCardView.corner)
             }
-            // Like a comment: the picture centred on the name and first line.
+            .buttonStyle(.plain)
+            .tapID("foryou-pick-open-\(share.title)")
+            // Their comment: picture, name, then what they said (centred on the name and first line).
             HStack(alignment: .commentLead, spacing: Theme.Spacing.s) {
                 AvatarView(member: share.sender, size: 32)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: -3) {
                     Text(share.sender.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink)
                     Text(share.message.isEmpty ? "Sent you this" : share.message)
                         .font(.subheadline).foregroundStyle(share.message.isEmpty ? Roam.inkMuted : Roam.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .commentLead(body: .subheadline, spacing: 1)
+                .commentLead(body: .subheadline, spacing: -3)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, Theme.Spacing.xs)
+            .padding(.horizontal, Theme.Spacing.m)
+            .padding(.vertical, Theme.Spacing.s)
+            .frame(maxWidth: .infinity)
+            .floatingBubble(RoundedRectangle(cornerRadius: ActivityCardView.corner, style: .continuous), clear: true)
             .contentShape(Rectangle())
             .onTapGesture { TapRecorder.named("foryou-pick-sender"); router.push(.member(share.sender.id)) }
             .accessibilityElement(children: .combine)

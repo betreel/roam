@@ -202,6 +202,13 @@ struct FindPeopleView: View {
         }
         .background(Roam.paper)
         .toolbar(.hidden, for: .navigationBar)
+        .onAppear {
+            // Opened from the Friends tab's search bar: ready to type.
+            if router.focusFindPeopleSearch {
+                router.focusFindPeopleSearch = false
+                focused = true
+            }
+        }
         .task {
             guard let me = session.userID else { return }
             if requests == nil { requests = FollowListModel(userID: me, segment: .requests, service: services.social) }

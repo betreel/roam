@@ -265,6 +265,9 @@ final class AppRouter {
 
     func showFindPeople() { push(.findPeople) }
 
+    /// Set just before opening Add friends from the Friends tab's search bar, so its search starts ready to type.
+    var focusFindPeopleSearch = false
+
     /// The map is a city's page: the one you're in.
     func openExplore() { push(.cityAt(latitude: nil, longitude: nil)) }
 

@@ -15,45 +15,48 @@ struct FeedRootView: View {
 
     private static let barHeight: CGFloat = 44
 
-    /// "+ Log a place" on the left, then Add friends and your profile, each in its own glass circle, as on Discover.
+    /// A "Search for friends" bar that opens Add friends (your requests and friends, with the search ready to type), then a
+    /// round green + to log a place.
     private var topBar: some View {
         HStack(spacing: Theme.Spacing.s) {
-            logPlaceButton
-            Spacer(minLength: 0)
-            // Just Add friends for now; notifications come back later.
             Button {
+                router.focusFindPeopleSearch = true
                 router.showFindPeople()
-            } label: { barGlyph("person.badge.plus", color: Roam.friends) }
+            } label: {
+                HStack(spacing: Theme.Spacing.s) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Roam.inkMuted)
+                    Text("Search for friends").foregroundStyle(Roam.inkMuted)
+                    Spacer(minLength: 0)
+                }
+                .font(.body)
+                .padding(.horizontal, Theme.Spacing.l)
+                .frame(height: Self.barHeight)
+                .contentShape(Capsule())
+            }
             .buttonStyle(.plain)
-            .accessibilityLabel("Friends and requests")
+            .floatingBubble(Capsule())
+            .accessibilityLabel("Search for friends")
             .tapID("open-friends")
-            .floatingBubble(Circle())
+            logPlaceButton
             // The beta's bug button, always right-most.
             BugReportButton()
         }
         .frame(height: Self.barHeight)
     }
 
-    /// A green bubble like "+ Add visit", in the Log button's green.
+    /// A round green +, in the Log button's green.
     private var logPlaceButton: some View {
         Button { router.sheet = .logPlace } label: {
-            Label("Log a place", systemImage: "plus")
-                .font(.headline)
+            Image(systemName: "plus")
+                .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(PlaceState.visited.markerColor)
-                .padding(.horizontal, Theme.Spacing.l)
-                .frame(height: Self.barHeight)
-                .contentShape(Capsule())
+                .frame(width: Self.barHeight, height: Self.barHeight)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .floatingBubble(Capsule(), tint: PlaceState.visited.markerColor.opacity(0.15))
+        .floatingBubble(Circle(), tint: PlaceState.visited.markerColor.opacity(0.15))
+        .accessibilityLabel("Log a place")
         .tapID("log-place")
-    }
-
-    private func barGlyph(_ symbol: String, color: Color = Roam.ink) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: 18, weight: .regular))
-            .foregroundStyle(color)
-            .frame(width: Self.barHeight, height: Self.barHeight)
     }
 
     var body: some View {
