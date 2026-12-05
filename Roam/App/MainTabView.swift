@@ -197,8 +197,10 @@ struct RouteDestinationView: View {
             PlaceGroupView(title: title, subtitle: subtitle, ids: ids)
         case .homeCity(let city):
             HomeCityView(city: city)
-        case .city(let destination, let ownerID):
-            CityPageView(destination: destination, ownerID: ownerID)
+        // A city page looks the same however it's opened (from a friend's passport too): your own view, with friends'
+        // activity in its section.
+        case .city(let destination, _):
+            CityPageView(destination: destination)
         case .cityAt(let latitude, let longitude):
             CityAtView(coordinate: latitude.flatMap { lat in longitude.map { CLLocationCoordinate2D(latitude: lat, longitude: $0) } })
         case .wishlistCountry(let code, let title):

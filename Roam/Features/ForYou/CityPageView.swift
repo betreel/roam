@@ -396,10 +396,11 @@ struct CityPageView: View {
 
     private func cityHeader(showsPhoto: Bool) -> some View {
         // Log ticks straight away; it's saved once both dates are picked or you leave the page.
-        CityHeader(destination: destination, hasBeen: mySpotCount > 0 || markedVisited || loggingDates, spotCount: mySpotCount, isHome: isOwn && isHome, showsPlanWithAI: loadedSpots && (mySpotCount == 0 || isHome),
-                   onToggleHome: isOwn && loadedSpots ? { Task { await setHome(!isHome) } } : nil,
+        CityHeader(destination: destination, hasBeen: mySpotCount > 0 || markedVisited || loggingDates, spotCount: mySpotCount, isHome: isHome, showsPlanWithAI: loadedSpots && (mySpotCount == 0 || isHome),
+                   // Your own buttons, even on a friend's view of the city (theirs is only the list of spots).
+                   onToggleHome: loadedSpots ? { Task { await setHome(!isHome) } } : nil,
                    // No trips to your own home; Plan offers AI planning there instead.
-                   trips: isOwn && !isHome ? trips.filter { $0.phase(today: MyTimeline.today()) != .past } : nil,
+                   trips: !isHome ? trips.filter { $0.phase(today: MyTimeline.today()) != .past } : nil,
                    onAddToTrip: { trip in Task { await add(to: trip) } },
                    onNewTrip: { planningNewTrip = true },
                    // Marking it been asks when you were there; unmarking just removes it.
@@ -439,9 +440,10 @@ struct CityPageView: View {
         let span = Log.span("load.city"); defer { span.end() }
         let own = await loadSpots(of: session.userID)
         mySpotCount = own.count
-        if isOwn { spots = own; homes = (try? await services.plans.homeCities()) ?? homes }
+        if isOwn { spots = own }
+        homes = (try? await services.plans.homeCities()) ?? homes
         // Saving or logging a place here updates its pin.
-        if isOwn, let me = session.userID, let saved = try? await services.lists.want(ownerID: me) {
+        if let me = session.userID, let saved = try? await services.lists.want(ownerID: me) {
             wishlist = saved.filter { CityMatch.same($0.experience, destination) }
         }
     }
@@ -454,7 +456,9 @@ struct CityPageView: View {
         mySpotCount = own.count
         spots = isOwn ? own : await theirs
         loadedSpots = true
-        if isOwn {
+        // Your own state for the city's buttons (Log, Wishlist, Trip, Home), even on someone else's view of it, whose spots
+        // fill the list.
+        do {
             homes = (try? await services.plans.homeCities()) ?? []
             trips = (try? await services.plans.myTrips()) ?? []
             saved = (try? await services.plans.savedCities()) ?? []
@@ -477,7 +481,7 @@ struct CityPageView: View {
                 }
             }
         }
-        if isOwn, let me = session.userID, let saved = try? await services.lists.want(ownerID: me) {
+        if let me = session.userID, let saved = try? await services.lists.want(ownerID: me) {
             wishlist = saved.filter { CityMatch.same($0.experience, destination) }
         }
         if model == nil { model = ForYouModel(plans: services.plans) }
