@@ -96,6 +96,11 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
 
 ## Buttons
 
+- Every photo has a credit line under it in a place's gallery: "Photo: <name> via Google", or for one from someone's
+  visit "Photo: <their name>" ("Photo: You" for your own).
+- All pictures load through the shared loaders (`WebImage` for web photos, `ImageStore` for uploaded ones): kept on the
+  phone, shown at once when already downloaded, a plain tile while loading (never a spinner, and the map only once it's
+  certain there's no photo), and an expired Google link fetches a fresh one.
 - **Round action buttons** (place, city, country pages): a 38pt circle with the symbol at `.headline`, the state colour
   at 0.15 opacity behind it (solid colour with a white symbol once that state is on), and a `.caption2` caption
   underneath. Spread them evenly. Once a state is on, its button fills in; buttons that no longer apply grey out.
