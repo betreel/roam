@@ -299,7 +299,8 @@ the standard `RowSeparator` between rows, starting at the text.
   - A date chip: × clears it, and tapping it opens a calendar. Tapping a day picks it; Done picks the day shown.
   - The note has no Done button: tapping anywhere off it drops the cursor and puts the keyboard away, as does scrolling.
   - "Part of": a trip happening nearby, or Home, or any trip.
-  - Add photos opens the picker; photos then swipe in a carousel.
+  - Add photos opens the picker; photos then swipe in a carousel. Each picked photo shows straight away as a plain tile
+    (with the upload spinner) that the photo fills in once it's read, and adding more moves to the first new one.
   - A note, and who can see the visit.
   - Save saves the visit. A ranked log first asks "Which did you like more?" between pairs of places (Undo, Too tough,
     Skip), then closes.

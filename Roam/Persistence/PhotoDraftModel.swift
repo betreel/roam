@@ -49,6 +49,8 @@ final class PhotoDraftModel {
     private let now: () -> Date
     private var retiredStages: [StagedMedia] = []
     private var operations: [UUID: UUID] = [:]
+    /// Tiles reserved for photos still being read, with the generation they were reserved in.
+    private var reservedEpochs: [UUID: Int] = [:]
     private var generation = 0
     private var disposed = false
     private var persistenceError: String?
@@ -107,12 +109,27 @@ final class PhotoDraftModel {
     }
 
     func add(data: Data) async {
-        guard editable(), reserveSlot() else { return }
-        let id = UUID(), operation = UUID(), epoch = generation
-        operations[id] = operation
+        guard let id = reserve() else { return }
+        await fill(id, data: data)
+    }
+
+    /// A tile for a photo that's still being read from the library, so it shows the moment it's picked. `fill` gives it
+    /// the photo, `readFailed` marks it failed, and `remove` drops it if reading was abandoned.
+    func reserve() -> UUID? {
+        guard editable(), reserveSlot() else { return nil }
+        let id = UUID()
+        operations[id] = UUID()
+        reservedEpochs[id] = generation
         assets.append(PhotoDraftAsset(localID: id, status: .preparing, error: nil, width: 0, height: 0,
                                       staged: nil, existing: nil, uploadAttemptID: UUID()))
-        guard persist() else { fail(id, message: persistenceError ?? "Your photo couldn't be kept."); return }
+        guard persist() else { fail(id, message: persistenceError ?? "Your photo couldn't be kept."); return nil }
+        return id
+    }
+
+    /// A reserved tile's photo: shrunk, kept with the draft, then uploaded.
+    func fill(_ id: UUID, data: Data) async {
+        guard let operation = operations[id], let epoch = reservedEpochs.removeValue(forKey: id),
+              valid(id, operation: operation, epoch: epoch) else { return }
         do {
             let prepared = try await Task.detached(priority: .userInitiated) { try ImageProcessor.prepare(data) }.value
             guard valid(id, operation: operation, epoch: epoch), !Task.isCancelled else {
@@ -126,6 +143,12 @@ final class PhotoDraftModel {
             guard valid(id, operation: operation, epoch: epoch) else { return }
             fail(id, message: error.roamMessage)
         }
+    }
+
+    /// A reserved tile whose photo couldn't be read stays, failed, until it's removed or chosen again.
+    func readFailed(_ id: UUID) {
+        guard reservedEpochs.removeValue(forKey: id) != nil else { return }
+        fail(id, message: "This selected photo couldn't be read. Remove it or choose it again.")
     }
 
     /// Picker failures remain chosen failed assets until explicitly removed.
@@ -191,6 +214,7 @@ final class PhotoDraftModel {
     func remove(assetID: UUID) async {
         guard editable(), let asset = assets.first(where: { $0.id == assetID }) else { return }
         operations[assetID] = nil
+        reservedEpochs[assetID] = nil
         assets.removeAll { $0.id == assetID }
         if let staged = asset.staged { retiredStages.append(staged) }
         storage.removePhoto(assetID: assetID, draftID: draftID, userID: ownerID)
