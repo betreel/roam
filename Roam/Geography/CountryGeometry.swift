@@ -35,7 +35,55 @@ final class CountryGeometry: @unchecked Sendable {
     /// Shaded polygons for visited countries, or for a US state or Canadian province or territory given its ISO 3166-2
     /// code ("US-CA", "CA-ON"). Unknown codes return nothing (pin without shading).
     func polygons(for isoCodes: Set<String>) -> [MKPolygon] {
-        isoCodes.compactMap { $0.contains("-") ? subdivision($0) : shape(for: $0) }.flatMap(\.polygons)
+        isoCodes.flatMap { key -> [MKPolygon] in
+            if key.contains("#") { return piece(key).map { [$0] } ?? [] }
+            return (key.contains("-") ? subdivision(key) : shape(for: key))?.polygons ?? []
+        }
+    }
+
+    // MARK: Landmasses
+
+    /// Each landmass (one piece of a country's or region's outline: mainland Norway, Svalbard, Vancouver Island) shades on
+    /// its own, keyed "NO#0", "CA-BC#3". The piece a coordinate is on, or the nearest one just off its coast.
+    func pieceKey(at coordinate: CLLocationCoordinate2D, in code: String) -> String? {
+        guard let shape = code.contains("-") ? subdivision(code) : shape(for: code), !shape.polygons.isEmpty else { return nil }
+        let point = MKMapPoint(coordinate)
+        if let inside = shape.polygons.firstIndex(where: { $0.boundingMapRect.contains(point) && Self.contains(coordinate, in: $0) }) {
+            return "\(shape.isoCode)#\(inside)"
+        }
+        let nearest = shape.polygons.indices.min { Self.distance(from: point, to: shape.polygons[$0]) < Self.distance(from: point, to: shape.polygons[$1]) }
+        return nearest.map { "\(shape.isoCode)#\($0)" }
+    }
+
+    /// Every landmass of a country or region, for when it's saved as a whole.
+    func pieceKeys(of code: String) -> [String] {
+        guard let shape = code.contains("-") ? subdivision(code) : shape(for: code) else { return [] }
+        return shape.polygons.indices.map { "\(shape.isoCode)#\($0)" }
+    }
+
+    private var pieces: [String: MKPolygon] = [:]
+
+    /// One landmass as its own polygon, titled with its key so the globe can colour it apart from the rest.
+    private func piece(_ key: String) -> MKPolygon? {
+        lock.lock()
+        if let known = pieces[key] { lock.unlock(); return known }
+        lock.unlock()
+        let parts = key.split(separator: "#")
+        guard parts.count == 2, let index = Int(parts[1]) else { return nil }
+        let code = String(parts[0])
+        guard let shape = code.contains("-") ? subdivision(code) : shape(for: code), shape.polygons.indices.contains(index) else { return nil }
+        let original = shape.polygons[index]
+        let copy = MKPolygon(points: original.points(), count: original.pointCount, interiorPolygons: original.interiorPolygons)
+        copy.title = key
+        lock.lock(); pieces[key] = copy; lock.unlock()
+        return copy
+    }
+
+    private static func distance(from point: MKMapPoint, to polygon: MKPolygon) -> Double {
+        let points = polygon.points()
+        var best = Double.greatestFiniteMagnitude
+        for index in 0..<polygon.pointCount { best = min(best, point.distance(to: points[index])) }
+        return best
     }
 
     /// Countries shaded by state, province or territory instead of as a whole.
@@ -57,12 +105,7 @@ final class CountryGeometry: @unchecked Sendable {
     }
 
     private static func distance(from point: MKMapPoint, to shape: CountryShape) -> Double {
-        var best = Double.greatestFiniteMagnitude
-        for polygon in shape.polygons {
-            let points = polygon.points()
-            for index in 0..<polygon.pointCount { best = min(best, point.distance(to: points[index])) }
-        }
-        return best
+        shape.polygons.map { distance(from: point, to: $0) }.min() ?? .greatestFiniteMagnitude
     }
 
     /// Every state, province or territory of a country shaded by subdivision.
