@@ -256,7 +256,7 @@ struct ForYouRootView: View {
                 let place = city.destination
                 if let photo = await AreaPhotos.city(services, name: place.name, region: place.region, country: place.countryName,
                                                      coordinate: place.coordinate) {
-                    WebImageCache.prefetch([photo.url])
+                    WebImageCache.prefetch([photo.url], services: services)
                 }
             }
         }

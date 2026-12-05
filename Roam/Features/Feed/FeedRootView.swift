@@ -133,6 +133,8 @@ struct FeedRootView: View {
         .onChange(of: model?.items.count) { _, _ in
             let items = model?.items ?? []
             services.images.prefetch(items.flatMap { $0.media.map(\.path) } + items.compactMap(\.author.avatarPath))
+            // And the places' Google photos, with fresh links for any that have expired.
+            WebImageCache.prefetch(items.compactMap(\.experience.photoURL), services: services)
         }
         .screenIdentifier("feed-root")
     }
