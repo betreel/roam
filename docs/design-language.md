@@ -151,7 +151,8 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
   3. **Full:** solid and edge to edge, white inner cards, and the tab bar shows.
 
   The header stays fixed; scrolling replaces it with a dark fade showing just the name.
-- **Sheets:** a round × at the top right closes them. If something is filled in, the × asks "Discard …?". Save sits at
+- **Sheets:** a round × at the top right closes them. A long form (Log a place) floats its title and × like the tab
+  tops: scrolling swaps the title for the fade, reading down hides both, any move up brings them back. If something is filled in, the × asks "Discard …?". Save sits at
   the bottom as see-through glass. Nothing is kept as a draft.
 - **Confirmations:** one confirmation only, raised from the button that triggered it, with "Delete" as the destructive
   choice.

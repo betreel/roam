@@ -22,6 +22,10 @@ struct RatingFlowView: View {
     @State private var fromComparison = false
     /// Where the note box is, so a tap anywhere else on the form puts the keyboard away.
     @State private var noteFrame: CGRect = .zero
+    /// The form has moved off the top: the × floats on the fade.
+    @State private var scrolledDown = false
+    /// Reading down hides the title and ×; any move back up brings them back.
+    @State private var barsHidden = false
 
     var body: some View {
         NavigationStack {
@@ -29,32 +33,21 @@ struct RatingFlowView: View {
                 if let model { content(model) }
                 else { ProgressView("Loading…") }
             }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        guard let model else { dismiss(); return }
-                        if model.completion != nil { dismiss() }
-                        else if model.hasNonemptyDraft { showsCancel = true }
-                        else { close(model) }
+            .toolbar(.hidden, for: .navigationBar)
+            // The title and × float at the top, as Discover and Friends' top rows do: the form scrolls on underneath,
+            // reading down swaps them for the fade with the title small, and any move back up brings them back.
+            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: Self.barHeight + Theme.Spacing.s) }
+            .overlay(alignment: .top) {
+                if barsHidden {
+                    ScrolledTitleFade(title: title).transition(.opacity)
+                } else {
+                    ZStack(alignment: .top) {
+                        if scrolledDown { ScrolledTitleFade(depth: Self.barHeight + Theme.Spacing.xl).transition(.opacity) }
+                        topBar
+                            .padding(.horizontal, Theme.Spacing.l)
+                            .padding(.top, Theme.Spacing.m)
                     }
-                    label: { Image(systemName: "xmark") }
-                    .accessibilityLabel("Close")
-                    .disabled(model?.isBusy == true)
-                    .accessibilityIdentifier("rating-close")
-                    // No drafts: closing with something filled in asks to discard it, popping up from the ×. Only a save
-                    // that was sent but not confirmed is kept, so it can be checked safely.
-                    .confirmationDialog("Discard this log?", isPresented: $showsCancel, titleVisibility: .visible) {
-                        if model?.hasPendingSave == true {
-                            Button("Keep it to check later") { model?.keepDraft(); dismiss() }
-                        } else {
-                            Button("Discard", role: .destructive) { if let model { close(model) } }
-                        }
-                        Button("Keep editing", role: .cancel) {}
-                    } message: {
-                        if model?.hasPendingSave == true { Text("Saving wasn't confirmed yet.") }
-                    }
+                    .transition(.opacity)
                 }
             }
             .interactiveDismissDisabled(model?.completion == nil && (model?.hasNonemptyDraft == true || model?.isBusy == true))
@@ -84,6 +77,52 @@ struct RatingFlowView: View {
         }
         .roamSheetStyle()
         .screenIdentifier("rating-flow", sheet: true)
+    }
+
+    private static let barHeight: CGFloat = 44
+
+    /// The title in the middle (only while the page is at the top, so it never sits on the fade) and the × on the right.
+    private var topBar: some View {
+        ZStack {
+            if !scrolledDown {
+                Text(title).font(.headline).foregroundStyle(Roam.ink).accessibilityAddTraits(.isHeader).transition(.opacity)
+            }
+            HStack {
+                Spacer(minLength: 0)
+                closeButton
+            }
+        }
+        .frame(height: Self.barHeight)
+    }
+
+    private var closeButton: some View {
+        Button {
+            guard let model else { dismiss(); return }
+            if model.completion != nil { dismiss() }
+            else if model.hasNonemptyDraft { showsCancel = true }
+            else { close(model) }
+        } label: {
+            Image(systemName: "xmark").font(.headline).foregroundStyle(Roam.ink)
+                .frame(width: Self.barHeight, height: Self.barHeight)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .floatingBubble(Circle())
+        .accessibilityLabel("Close")
+        .disabled(model?.isBusy == true)
+        .tapID("rating-close")
+        // No drafts: closing with something filled in asks to discard it, popping up from the ×. Only a save
+        // that was sent but not confirmed is kept, so it can be checked safely.
+        .confirmationDialog("Discard this log?", isPresented: $showsCancel, titleVisibility: .visible) {
+            if model?.hasPendingSave == true {
+                Button("Keep it to check later") { model?.keepDraft(); dismiss() }
+            } else {
+                Button("Discard", role: .destructive) { if let model { close(model) } }
+            }
+            Button("Keep editing", role: .cancel) {}
+        } message: {
+            if model?.hasPendingSave == true { Text("Saving wasn't confirmed yet.") }
+        }
     }
 
     private func savingFromComparison(_ model: RatingFlowModel) -> Bool {
@@ -148,6 +187,11 @@ struct RatingFlowView: View {
             .padding(Theme.Spacing.l)
         }
         .accessibilityIdentifier("rating-scroll")
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { old, new in
+            if (new > 1) != scrolledDown { withAnimation(.easeOut(duration: 0.15)) { scrolledDown = new > 1 } }
+            if new <= 40 || new < old - 4 { if barsHidden { withAnimation(.easeOut(duration: 0.2)) { barsHidden = false } } }
+            else if new > old && !barsHidden { withAnimation(.easeOut(duration: 0.2)) { barsHidden = true } }
+        }
         // Tapping off the note (or any field) drops the cursor and the keyboard; there's no Done button.
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
             guard !noteFrame.contains(tap.location) else { return }
@@ -162,7 +206,7 @@ struct RatingFlowView: View {
             if [.details, .saving, .result].contains(model.step) && !savingFromComparison(model) {
                 let working = model.step != .details || waitingForPhotos
                 // Photos still uploading don't stop Save: it waits for them (usually they're done by the time it's tapped).
-                let canSave = !working && model.photos?.canCommitOnceUploaded != false && model.category != nil
+                let canSave = !working && model.photos?.canCommitOnceUploaded != false
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     Button {
@@ -268,33 +312,12 @@ struct RatingFlowView: View {
         }
     }
 
-    private func pickerRow<Control: View>(_ title: String, symbol: String, @ViewBuilder control: () -> Control) -> some View {
-        HStack(spacing: Theme.Spacing.m) {
-            Image(systemName: symbol).frame(width: 24).accessibilityHidden(true)
-            Text(title)
-            Spacer(minLength: Theme.Spacing.m)
-            control().fixedSize()
-        }
-        .frame(minHeight: Theme.minimumHitTarget)
-    }
-
     private func sentiment(_ model: RatingFlowModel) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            if !model.categoryLocked {
-                pickerRow("Category", symbol: model.category?.symbolName ?? "square.grid.2x2") {
-                    Picker("Category", selection: Binding(get: { model.category }, set: { if let category = $0 { model.selectCategory(category) } })) {
-                        Text("Choose").tag(ExperienceCategory?.none)
-                        ForEach(ExperienceCategory.allCases) { Text($0.title).tag(Optional($0)) }
-                    }
-                    .labelsHidden()
-                    .accessibilityIdentifier("rating-category-picker")
-                }
-                .roamCard(padding: Theme.Spacing.m)
-            }
             Text("How was it?").font(.title2.weight(.semibold))
             // A three-stop slider. Roam works out the score itself from how this place compares with your others, so
             // all it needs here is which way you lean.
-            FeelingSlider(selection: $feeling, enabled: model.category != nil) { picked in
+            FeelingSlider(selection: $feeling) { picked in
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(250))
                     model.selectSentiment(picked)
@@ -303,7 +326,6 @@ struct RatingFlowView: View {
             if request.mode == .firstLog {
                 Button("Skip ranking") { model.logWithoutRanking() }
                     .buttonStyle(QuietButtonStyle())
-                    .disabled(model.category == nil)
                     .tapID("rating-skip-ranking")
             }
         }
@@ -313,21 +335,9 @@ struct RatingFlowView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.l) {
             // How it was, always first. Picking a feeling ranks the place when you save; leaving it logs it unranked.
             if request.mode != .addVisit && request.mode != .editVisit {
-                FeelingSlider(selection: Binding(get: { model.sentiment }, set: { _ in }), enabled: model.category != nil) { picked in
+                FeelingSlider(selection: Binding(get: { model.sentiment }, set: { _ in })) { picked in
                     model.setFeeling(picked)
                 }
-            }
-            // The category, when it isn't known yet, as its own bubble.
-            if !model.categoryLocked {
-                pickerRow("Category", symbol: model.category?.symbolName ?? "square.grid.2x2") {
-                    Picker("Category", selection: Binding(get: { model.category }, set: { if let category = $0 { model.selectCategory(category) } })) {
-                        Text("Choose").tag(ExperienceCategory?.none)
-                        ForEach(ExperienceCategory.allCases) { Text($0.title).tag(Optional($0)) }
-                    }
-                    .labelsHidden()
-                    .accessibilityIdentifier("rating-details-category")
-                }
-                .roamCard(padding: Theme.Spacing.m)
             }
             // Three rows: the date beside which trip it was part of, then photos across the width, then the note.
             HStack(spacing: Theme.Spacing.m) {
@@ -500,7 +510,6 @@ struct RatingFlowView: View {
 /// Didn't like / Neutral / Liked it, with a glass bubble over the one picked. Logging a place, and a city.
 struct FeelingSlider: View {
     @Binding var selection: Sentiment?
-    var enabled: Bool
     var onPick: (Sentiment) -> Void
 
     private let stops: [Sentiment] = [.disliked, .fine, .liked]
@@ -568,8 +577,6 @@ struct FeelingSlider: View {
                         pick(stops[index])
                     }
             )
-            .opacity(enabled ? 1 : 0.4)
-            .allowsHitTesting(enabled)
         }
         .frame(height: 44)
         .accessibilityIdentifier("rating-feeling-slider")

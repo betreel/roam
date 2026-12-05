@@ -294,8 +294,12 @@ the standard `RowSeparator` between rows, starting at the text.
 ## Sheets
 
 - **Log a place (opened from Log or + Add visit):**
+  - The title and a glass × float at the top. Once the form scrolls, the title gives way to the dark fade with the ×
+    on it; reading further down hides both (the title shows small on the fade), and any move back up brings them back.
   - The name with its city under it.
-  - The feeling picker: Didn't like, Neutral or Liked it. It starts at Neutral.
+  - The feeling picker: Didn't like, Neutral or Liked it. It starts at Neutral and works straight away. Nobody is asked
+    for a category: it comes from the place (Roam's, or Apple's place type), and a place with neither ranks with
+    Activities.
   - A date chip: × clears it, and tapping it opens a calendar. Tapping a day picks it; Done picks the day shown.
   - The note has no Done button: tapping anywhere off it drops the cursor and puts the keyboard away, as does scrolling.
   - "Part of": a trip happening nearby, or Home, or any trip.
