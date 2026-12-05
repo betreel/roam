@@ -48,13 +48,12 @@ struct FeedRootView: View {
     private var logPlaceButton: some View {
         Button { router.sheet = .logPlace } label: {
             // The same grey and weight as "Search for friends" beside it.
-            HStack(spacing: 5) {
-                Image(systemName: "plus").font(.subheadline.weight(.medium))
-                Text("Log").font(.subheadline)
+            HStack(spacing: 4) {
+                Image(systemName: "plus").font(.subheadline.weight(.bold))
+                Text("Log").font(.subheadline.weight(.semibold))
             }
             .foregroundStyle(Roam.inkMuted)
-            // Roomier at the sides, so the pill doesn't look skinny next to the search bar.
-            .padding(.horizontal, Theme.Spacing.l + 2)
+            .padding(.horizontal, Theme.Spacing.m)
             .frame(height: Self.barHeight)
             .contentShape(Capsule())
         }
