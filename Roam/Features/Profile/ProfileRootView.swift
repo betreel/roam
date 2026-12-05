@@ -255,7 +255,8 @@ struct ProfileGlobeView: View {
                 Label(value.relationship.isMuted ? "Unmute" : "Mute", systemImage: value.relationship.isMuted ? "speaker.wave.2" : "speaker.slash")
             }
             .tapID("profile-mute")
-            Button(role: .destructive) { confirmingBlock = true } label: { Label("Block", systemImage: "hand.raised") }
+            // The same colour as Mute and Report; the confirmation that follows is where it's marked as serious.
+            Button { confirmingBlock = true } label: { Label("Block", systemImage: "hand.raised") }
                 .tapID("profile-block")
             Button { reportTarget = .member(userID) } label: { Label("Report", systemImage: "flag") }
                 .tapID("profile-report")
