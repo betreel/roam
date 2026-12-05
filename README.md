@@ -104,7 +104,9 @@ Real Sign in with Apple (token exchange, reauthentication and revocation) needs 
     (`areas`, up to 40; `AreaPhotoBatcher`), falling back to one each against an older server.
   - Opening the app: your profile and Discover's last suggestions are kept on the phone (account storage, wiped on
     sign-out), so the app opens on them while fresh copies load behind; offline it stays open on them. Discover loads
-    first, and the Friends and Profile tabs wait for it (at most 3 s) unless they're the open tab (`LaunchOrder`).
+    first, and the Friends and Profile tabs wait for it (at most 3 s) unless they're the open tab (`LaunchOrder`). The
+    Friends feed's first page and your places (Profile) are kept the same way. The feed loads once per app open and isn't
+    reloaded on switching tabs: only on pull to refresh, after your own changes, or coming back after 10+ minutes.
   - Wikipedia blurbs are kept on the phone for a month (a page with no article for three days), in
     `Caches/wikipedia-guides.json`; Discover looks up its first ten cities' blurbs ahead of time.
 - **Set aside, not deleted:**

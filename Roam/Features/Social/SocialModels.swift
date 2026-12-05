@@ -49,16 +49,34 @@ final class FeedModel {
     /// Places already asked about, so each is fetched at most once.
     private var askedForPhotos: Set<UUID> = []
     private var generation = 0
+    /// A refresh under way; another ask while it runs waits for it instead of sending the same request again.
+    private var running: Task<Void, Never>?
+    /// When the feed last loaded from the server.
+    private(set) var lastLoaded: Date?
+    /// The first page kept on the phone for next time (the home feed only).
+    private let saved: SavedFeed?
 
     /// `source` defaults to the home feed; profiles pass their own activity page.
     init(service: any FeedService, notifications: any NotificationService,
          fetchPlacePhotos: (([UUID]) async -> Bool)? = nil,
-         source: ((String?) async throws -> Page<ActivityItem>)? = nil) {
+         source: ((String?) async throws -> Page<ActivityItem>)? = nil,
+         saved: SavedFeed? = nil) {
         self.service = service
         self.notifications = notifications
         self.fetchPlacePhotos = fetchPlacePhotos
         self.load = source ?? { try await service.friendsActivity(cursor: $0) }
+        self.saved = saved
+        // Opens on last time's posts while the fresh ones load.
+        if let kept = saved?.read(), !kept.isEmpty {
+            items = kept
+            hasLoaded = true
+            Log.action("feed.opened_from_saved", ["items": "\(kept.count)"])
+        }
     }
+
+    /// Older than this, coming back to the app loads the feed again.
+    static let staleAfter: TimeInterval = 10 * 60
+    var isStale: Bool { lastLoaded.map { Date().timeIntervalSince($0) > Self.staleAfter } ?? true }
 
     /// Logs with no photo of their own show the place's Google photo, which is only saved once someone looks the place up.
     /// So fetch any that are missing from this page, then load the page again and fill them in.
@@ -78,6 +96,14 @@ final class FeedModel {
     }
 
     func refresh() async {
+        if let running { await running.value; return }
+        let task = Task { await reload() }
+        running = task
+        await task.value
+        running = nil
+    }
+
+    private func reload() async {
         let span = Log.span("load.feed"); defer { span.end() }
         generation += 1
         let token = generation
@@ -90,8 +116,10 @@ final class FeedModel {
             items = uniqueByID(page.items)
             nextCursor = page.nextCursor
             hasLoaded = true
+            lastLoaded = Date()
             error = nil
             pageError = nil
+            saved?.write(items)
             Task { await fillPlacePhotos(page: page, cursor: nil, token: token) }
         } catch {
             guard token == generation, !(error is CancellationError) else { return }
@@ -535,4 +563,10 @@ final class SharedWantsModel {
             if let error = error as? RoamError, error == .sessionExpired || error == .notSignedIn { authError = error }
         }
     }
+}
+
+/// Reads and writes the feed's first page in the signed-in account's storage, which signing out wipes.
+struct SavedFeed {
+    let read: () -> [ActivityItem]?
+    let write: ([ActivityItem]) -> Void
 }
