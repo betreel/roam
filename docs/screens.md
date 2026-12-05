@@ -117,7 +117,9 @@ The third tab (it was My Places). There's no profile picture at the top of the t
 Anyone else's profile opens the same way from their name.
 
 A full-screen satellite globe of the person's places (been, then going on your own, then saved), with a swipe-up card
-over it.
+over it. Countries are shaded green, blue or yellow; the US, Canada, Australia, China, India and Russia by state,
+province or territory instead, each with its own border. A whole country saved shades all of its regions (just one for
+a saved state), unless a place there already shades it green or blue.
 
 - **Opens halfway.** Swiped all the way down, your own card goes away and the tab bar shows over the globe; tapping
   Profile in the tab bar, or swiping up on the tab bar, brings the card back halfway. Someone else's does the same: swiped all the way down, the tab you

@@ -441,13 +441,14 @@ struct ProfileGlobeView: View {
     @ViewBuilder private var globe: some View {
         if let places, places.hasLoaded {
             let pins = places.pins
+            let tints = PlaceMapItem.tints(pins, savedCountries: places.savedCountries, savedRegions: places.savedRegions)
             GlobeMapView(pins: pins.map { MapPin(id: $0.id.uuidString, name: $0.experience.name, category: nil, latitude: $0.experience.latitude, longitude: $0.experience.longitude) },
-                         shadedCountryCodes: Set(PlaceMapItem.countryTints(pins).keys),
+                         shadedCountryCodes: Set(tints.keys),
                          focusRegion: nil,
                          focusToken: recenterToken,
                          onSelectPin: { pin in if let id = UUID(uuidString: pin.id) { router.push(.experience(id)) } },
                          globeCenter: PlaceMapItem.startingRegion(pins).center,
-                         countryTints: PlaceMapItem.countryTints(pins),
+                         countryTints: tints,
                          pinTints: Dictionary(uniqueKeysWithValues: pins.map { ($0.id.uuidString, UIColor($0.state.markerColor)) }))
                 .mapAccessibility(isSelf ? "Globe of the places you've been, planned and saved" : "Globe of their places",
                                   identifier: "myplaces-map")

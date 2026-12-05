@@ -96,10 +96,50 @@ struct PlaceMapItem: Identifiable, Hashable {
         var tints: [String: UIColor] = [:]
         for state in [PlaceState.wishlist, .planned, .visited] {
             for item in items where item.state == state {
-                if let code = item.experience.countryCode?.uppercased() { tints[code] = UIColor(state.markerColor) }
+                if let code = shadingCode(item.experience) { tints[code] = UIColor(state.markerColor) }
             }
         }
         return tints
+    }
+
+    /// The tints for your own globe: your places', then what you've saved as a whole in yellow where nothing's there yet.
+    /// A whole saved country shades every one of its states or provinces (each with its border) in the countries shaded by
+    /// subdivision; a saved state shades just that one.
+    static func tints(_ items: [PlaceMapItem], savedCountries: [String], savedRegions: [SavedRegion]) -> [String: UIColor] {
+        var tints = countryTints(items)
+        let saved = UIColor(PlaceState.wishlist.markerColor)
+        for country in savedCountries.map({ $0.uppercased() }) {
+            if CountryGeometry.shadedBySubdivision.contains(country) {
+                for code in CountryGeometry.shared.subdivisionCodes(in: country) where tints[code] == nil { tints[code] = saved }
+            } else if tints[country] == nil {
+                tints[country] = saved
+            }
+        }
+        for region in savedRegions {
+            let country = region.countryCode.uppercased()
+            if CountryGeometry.shadedBySubdivision.contains(country) {
+                if let code = CountryGeometry.shared.subdivisionCode(named: region.name, country: country), tints[code] == nil {
+                    tints[code] = saved
+                }
+            } else if tints[country] == nil {
+                tints[country] = saved
+            }
+        }
+        return tints
+    }
+
+    /// What a place shades on the globe: its country, or in the US and Canada its state, province or territory (found from
+    /// where it is, since a place's stored region can be missing). Worked out once per place.
+    nonisolated(unsafe) private static var shadingCodes: [UUID: String] = [:]
+    private static let shadingLock = NSLock()
+
+    private static func shadingCode(_ place: ExperienceSummary) -> String? {
+        guard let country = place.countryCode?.uppercased() else { return nil }
+        guard CountryGeometry.shadedBySubdivision.contains(country) else { return country }
+        if let known = shadingLock.withLock({ shadingCodes[place.id] }) { return known }
+        let code = CountryGeometry.shared.subdivisionCode(at: place.coordinate, country: country) ?? country
+        shadingLock.withLock { shadingCodes[place.id] = code }
+        return code
     }
 
     /// Start on the largest group of nearby places, so a map isn't zoomed out to nothing by one far-off trip.
