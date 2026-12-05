@@ -36,16 +36,17 @@ struct RatingFlowView: View {
             .toolbar(.hidden, for: .navigationBar)
             // The title and × float at the top, as Discover and Friends' top rows do: the form scrolls on underneath,
             // reading down swaps them for the fade with the title small, and any move back up brings them back.
-            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: Self.barHeight + Theme.Spacing.s) }
+            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: Self.barTop + Self.barHeight + Theme.Spacing.s) }
             .overlay(alignment: .top) {
                 if barsHidden {
-                    ScrolledTitleFade(title: title).transition(.opacity)
+                    // The title small on the fade, a little way down from the sheet's top edge.
+                    ScrolledTitleFade(title: title, inset: Theme.Spacing.m).transition(.opacity)
                 } else {
                     ZStack(alignment: .top) {
-                        if scrolledDown { ScrolledTitleFade(depth: Self.barHeight + Theme.Spacing.xl).transition(.opacity) }
+                        if scrolledDown { ScrolledTitleFade(depth: Self.barTop + Self.barHeight + Theme.Spacing.xl).transition(.opacity) }
                         topBar
                             .padding(.horizontal, Theme.Spacing.l)
-                            .padding(.top, Theme.Spacing.m)
+                            .padding(.top, Self.barTop)
                     }
                     .transition(.opacity)
                 }
@@ -80,6 +81,8 @@ struct RatingFlowView: View {
     }
 
     private static let barHeight: CGFloat = 44
+    /// The bar's gap from the sheet's top edge: the same as the system × on Roam's other sheets.
+    private static let barTop: CGFloat = Theme.Spacing.l
 
     /// The title in the middle (only while the page is at the top, so it never sits on the fade) and the × on the right.
     private var topBar: some View {
