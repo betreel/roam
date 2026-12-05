@@ -82,7 +82,7 @@ struct CityLogSheet: View {
             }
             // Save where the place log's is: see-through glass in the bottom buttons' spot.
             .tabBarSpotButton(true, title: saving ? "Saving…" : "Save", identifier: "city-log-save", systemImage: nil, tint: nil,
-                              enabled: !saving && photos?.canCommit != false) {
+                              enabled: !saving && photos?.canCommitOnceUploaded != false) {
                 Task { await save() }
             }
             .sheet(isPresented: $addingPlaces) {
@@ -185,6 +185,8 @@ struct CityLogSheet: View {
         saving = true
         defer { saving = false }
         error = nil
+        // "Saving…" covers any photo still uploading; it's attached once it's up.
+        await photos?.waitUntilUploaded()
         let from = start.map { LocalDate(date: $0, timeZone: .current) }
         let to = end.map { LocalDate(date: $0, timeZone: .current) }
         do {
