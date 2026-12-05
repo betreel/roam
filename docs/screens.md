@@ -77,8 +77,8 @@ when you change a screen. `docs/design-language.md` covers how they look.
   - **Sent to you** shows above the cards when friends have sent you something (the latest three): each is a square photo with
     its name and where it is across the top, and the friend's note set into the bottom in a speech bubble (with a tail,
     like Messages) holding their picture, name and what they said. A long note
-    shows one line with a > in the bubble's corner; tapping it turns it down and opens the whole note over more of the
-    photo. The friend's picture or name opens their profile; the message itself does nothing; the photo
+    shows one line ending in …; tapping the message opens the whole note over more of the photo, and tapping again
+    shrinks it. The friend's picture or name opens their profile; tapping the message only opens or shrinks it; the photo
     around it opens the place, city, list or trip. The Sent to you
     page on your profile shows them all the same way.
 

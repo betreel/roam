@@ -218,7 +218,7 @@ struct PickCard: View {
     @State private var cover: (url: URL?, location: CLLocationCoordinate2D?)?
     /// A long note opened out to show all of it.
     @State private var expanded = false
-    /// The note's height in full and as shown (one line until opened); a > shows when it doesn't all fit.
+    /// The note's height in full and as shown (one line until opened): tapping opens it when it doesn't all fit.
     @State private var fullHeight: CGFloat = 0
     @State private var shownHeight: CGFloat = 0
 
@@ -284,32 +284,20 @@ struct PickCard: View {
             Spacer(minLength: 0)
         }
         .padding(.leading, MessageBubble.tail + 10)
-        .padding(.trailing, 26)
+        .padding(.trailing, 14)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
-        // A long note: > in the bottom right corner opens it out over more of the photo, and turns down to close it.
-        .overlay(alignment: .bottomTrailing) {
-            if expanded || fullHeight > shownHeight + 1 {
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.bold)).foregroundStyle(Roam.inkMuted)
-                    .rotationEffect(.degrees(expanded ? 90 : 0))
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
-                    .highPriorityGesture(TapGesture().onEnded {
-                        TapRecorder.named("foryou-pick-expand")
-                        withAnimation(.spring(duration: 0.3)) { expanded.toggle() }
-                    })
-                    .accessibilityLabel(expanded ? "Show less" : "Show the whole message")
-                    .accessibilityAddTraits(.isButton)
-                    .padding(.trailing, 4)
-                    .padding(.bottom, 2)
-            }
-        }
         // Frosted glass, so the photo shows through behind it.
         .background(MessageBubble().fill(.thinMaterial))
-        // The message itself goes nowhere: only the picture and name (their profile) and the photo around it (what they sent).
+        // Tapping the message opens a long one out over more of the photo, and tapping again shrinks it; it never leaves the
+        // page. Only the picture and name (their profile) and the photo around it (what they sent) go anywhere.
         .contentShape(MessageBubble())
-        .highPriorityGesture(TapGesture())
+        .highPriorityGesture(TapGesture().onEnded {
+            guard expanded || fullHeight > shownHeight + 1 else { return }
+            TapRecorder.named("foryou-pick-expand")
+            withAnimation(.spring(duration: 0.3)) { expanded.toggle() }
+        })
+        .accessibilityHint(expanded || fullHeight > shownHeight + 1 ? (expanded ? "Shows less" : "Shows the whole message") : "")
     }
 
     /// Their picture or name opens their profile; the rest of the card, message included, opens what they sent.
