@@ -25,7 +25,7 @@ Deno.test("EXIF, IPTC and comment metadata rejected", async () => {
     await rejects(data);
   }
 });
-Deno.test("corrupt entropy cannot pass header checks", async () => {
+Deno.test("a scan with no image data is rejected", async () => {
   const source = photo(); let scan = -1;
   for (let i = 2; i < source.length - 1; i++) if (source[i] === 255 && source[i + 1] === 218) { scan = i; break; }
   if (scan < 0) throw new Error("Missing test scan");

@@ -1,14 +1,17 @@
-import jpeg from "jpeg-js";
-
 export type Inspection = { width: number; height: number; byteSize: number; sha256: string };
 
-/** Bound allocation from actual frame headers, reject location-capable metadata, then fully
- * decode with strict entropy handling. Caller MIME and dimensions are never trusted. */
+/** Walks the actual markers: frame size from the real headers, location-capable metadata rejected, every scan must
+ * carry image data, then a SHA256 of the exact bytes. Caller MIME and dimensions are never trusted.
+ *
+ * No full pixel decode: in pure JavaScript it was most of each upload's server time (203 of 227 ms locally, far more on
+ * the hosted beta's small machine), and the app re-encodes every photo itself before uploading. What the decode alone
+ * caught is a well-formed file with garbled image data, which only a client bypassing the app can make, and which
+ * viewers' own decoders show safely as a broken photo. See DECISIONS (2026-12-06, media inspection). */
 export async function inspectJPEG(bytes: Uint8Array): Promise<Inspection> {
   const fail = (message: string): never => { throw new Error(message); };
   if (bytes.length > 3 * 1024 * 1024) fail("Photos must be 3 MB or smaller.");
   if (bytes.length < 4 || bytes[0] !== 255 || bytes[1] !== 216 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) fail("Upload a complete JPEG photo.");
-  let offset = 2, width = 0, height = 0, scans = 0, ended = false;
+  let offset = 2, width = 0, height = 0, scans = 0, emptyScan = false, ended = false;
   const ascii = (start: number, length: number) => String.fromCharCode(...bytes.subarray(start, start + length));
   while (offset < bytes.length) {
     if (bytes[offset++] !== 255) fail("Invalid JPEG marker.");
@@ -35,19 +38,19 @@ export async function inspectJPEG(bytes: Uint8Array): Promise<Inspection> {
     offset = end;
     if (marker === 218) {
       scans++;
+      const data = offset;
       while (offset < bytes.length) {
         if (bytes[offset] !== 255) { offset++; continue; }
         const next = bytes[offset + 1];
         if (next === 0 || (next >= 208 && next <= 215)) { offset += 2; continue; }
         break;
       }
+      // A scan with no image data after it (a header with the picture cut off) isn't a photo.
+      if (offset === data) emptyScan = true;
     }
   }
   if (!ended || !width || !height || !scans) fail("The JPEG is incomplete.");
-  try {
-    const image = jpeg.decode(bytes, { useTArray: true, tolerantDecoding: false, maxResolutionInMP: 4.2, maxMemoryUsageInMB: 128 });
-    if (image.width !== width || image.height !== height || image.data.length !== width * height * 4) fail("JPEG dimensions are inconsistent.");
-  } catch { fail("This JPEG could not be decoded. Choose another photo."); }
+  if (emptyScan) fail("This JPEG has no image data. Choose another photo.");
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return { width, height, byteSize: bytes.length, sha256: Array.from(digest, x => x.toString(16).padStart(2, "0")).join("") };
 }
