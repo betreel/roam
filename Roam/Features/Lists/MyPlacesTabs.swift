@@ -163,9 +163,7 @@ struct TripsView: View {
         if trips.value == nil { trips = .loading }
         do {
             let loaded = try await services.plans.myTrips()
-            var found: [UUID: TripDetail] = [:]
-            for trip in loaded { found[trip.id] = try? await services.plans.trip(id: trip.id) }
-            details = found
+            details = await services.plans.trips(ids: loaded.map(\.id))
             trips = .loaded(loaded)
         } catch {
             if trips.value == nil { trips = .failed(session.handle(error)) }
@@ -486,9 +484,7 @@ struct TripsWithView: View {
         if trips.value == nil { trips = .loading }
         do {
             let theirs = try await services.plans.memberTrips(memberID: friendID)
-            var found: [UUID: TripDetail] = [:]
-            for trip in theirs { found[trip.id] = try? await services.plans.trip(id: trip.id) }
-            details = found
+            details = await services.plans.trips(ids: theirs.map(\.id))
             trips = .loaded(theirs)
         } catch {
             if trips.value == nil { trips = .failed(session.handle(error)) }

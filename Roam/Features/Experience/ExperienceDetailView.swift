@@ -833,13 +833,9 @@ private struct DetailDeletion: Codable, Identifiable {
 enum PlannedPlaces {
     @MainActor static func trips(holding id: UUID, services: AppServices) async -> [String] {
         let today = MyTimeline.today()
-        var names: [String] = []
-        for trip in (try? await services.plans.myTrips()) ?? [] where trip.phase(today: today) != .past {
-            if let detail = try? await services.plans.trip(id: trip.id), detail.places.contains(where: { $0.id == id && $0.isPlanned }) {
-                names.append(trip.name)
-            }
-        }
-        return names
+        let upcoming = ((try? await services.plans.myTrips()) ?? []).filter { $0.phase(today: today) != .past }
+        let details = await services.plans.trips(ids: upcoming.map(\.id))
+        return upcoming.filter { details[$0.id]?.places.contains(where: { $0.id == id && $0.isPlanned }) == true }.map(\.name)
     }
 }
 

@@ -10,6 +10,21 @@ extension SupabaseBackend: PlanService {
         try await rpc("trip_detail", ["p_trip_id": RPC.uuid(id)])
     }
 
+    /// Up to 50 trips in one request (`trip_details`); an older server without it is asked one trip at a time.
+    func trips(ids: [UUID]) async -> [UUID: TripDetail] {
+        guard !ids.isEmpty else { return [:] }
+        var found: [UUID: TripDetail] = [:]
+        for start in stride(from: 0, to: ids.count, by: 50) {
+            let chunk = Array(ids[start..<min(start + 50, ids.count)])
+            if let details: [TripDetail] = try? await rpc("trip_details", ["p_trip_ids": RPC.uuids(chunk)]) {
+                for detail in details { found[detail.summary.id] = detail }
+            } else {
+                for id in chunk { found[id] = try? await trip(id: id) }
+            }
+        }
+        return found
+    }
+
     func saveTrip(_ draft: TripDraft) async throws -> TripSummary {
         try await rpc("save_trip", [
             "p_trip_id": RPC.uuid(draft.id), "p_name": RPC.string(draft.name), "p_description": RPC.string(draft.description),
