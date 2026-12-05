@@ -13,7 +13,7 @@ struct FeedRootView: View {
     @State private var scrolledDown = false
     @State private var navigationBarHidden = true
 
-    private static let barHeight: CGFloat = 44
+    private static let barHeight: CGFloat = 48
 
     /// A "Search for friends" bar that slides up Add friends (your requests and friends, with the search ready to type), then
     /// a white Log bubble.
@@ -49,8 +49,8 @@ struct FeedRootView: View {
         Button { router.sheet = .logPlace } label: {
             // The same grey and weight as "Search for friends" beside it.
             HStack(spacing: 4) {
-                Image(systemName: "plus").font(.subheadline.weight(.bold))
-                Text("Log").font(.subheadline.weight(.semibold))
+                Image(systemName: "plus").font(.subheadline.weight(.semibold))
+                Text("Log").font(.subheadline.weight(.medium))
             }
             .foregroundStyle(Roam.ink)
             .padding(.horizontal, Theme.Spacing.m)
