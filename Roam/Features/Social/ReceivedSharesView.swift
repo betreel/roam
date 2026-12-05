@@ -212,6 +212,9 @@ struct WishlistCover: View {
 /// their picture and name.
 struct PickCard: View {
     let share: DirectShare
+    /// Shown in your conversation with them (their Shared page), where tapping a long message opens it out. Elsewhere,
+    /// tapping the message opens that conversation at it.
+    var inConversation = false
 
     @Environment(AppServices.self) private var services
     @Environment(SessionStore.self) private var session
@@ -282,14 +285,12 @@ struct PickCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { shownHeight = $0.height; lineWidth = $0.width }
-                // Tapping the message opens a long one out over more of the photo; tapping again shrinks it.
+                // In your conversation with them, tapping opens a long message out (and back); elsewhere it opens that
+                // conversation at this message.
                 .contentShape(Rectangle())
-                .highPriorityGesture(TapGesture().onEnded {
-                    guard expanded || fullHeight > shownHeight + 1 else { return }
-                    TapRecorder.named("foryou-pick-expand")
-                    withAnimation(.spring(duration: 0.3)) { expanded.toggle() }
-                })
-                .accessibilityHint(expanded ? "Shows less" : (fullHeight > shownHeight + 1 ? "Shows the whole message" : ""))
+                .highPriorityGesture(TapGesture().onEnded { tapMessage() })
+                .accessibilityHint(inConversation ? (expanded ? "Shows less" : (fullHeight > shownHeight + 1 ? "Shows the whole message" : ""))
+                                                  : "Opens your messages with them")
                 // The same note laid out in full at the same width, unseen, to tell whether it's cut short.
                 .background(alignment: .topLeading) {
                     Text(share.message).font(.subheadline)
@@ -334,6 +335,19 @@ struct PickCard: View {
             if width(candidate) <= lineWidth { return candidate }
         }
         return text
+    }
+
+    /// In the conversation, a long message opens out (and back); anywhere else, the message opens your conversation with
+    /// them, scrolled to it, so the things you send each other read like a text thread.
+    private func tapMessage() {
+        if inConversation {
+            guard expanded || fullHeight > shownHeight + 1 else { return }
+            TapRecorder.named("foryou-pick-expand")
+            withAnimation(.spring(duration: 0.3)) { expanded.toggle() }
+        } else if share.sender.id != session.userID {
+            TapRecorder.named("foryou-pick-conversation")
+            router.push(.sharedBetween(share.sender.id, name: share.sender.displayName, focus: share.id))
+        }
     }
 
     /// Their picture or name opens their profile; the rest of the card, message included, opens what they sent.
@@ -413,29 +427,40 @@ struct MessageBubble: Shape {
 struct SharedBetweenView: View {
     let friendID: UUID
     let name: String
+    /// A message to open at (tapped on Discover or Sent to you).
+    var focus: UUID? = nil
 
     @Environment(AppServices.self) private var services
     @Environment(SessionStore.self) private var session
     @State private var phase: LoadPhase<[DirectShare]> = .idle
 
     var body: some View {
-        ScrollView {
-            Group {
-                switch phase {
-                case .idle, .loading: SkeletonList(rows: 3)
-                case .failed(let error): InlineRetryView(message: error) { Task { await load() } }
-                case .loaded(let shares):
-                    if shares.isEmpty {
-                        EmptyStateView(systemImage: "paperplane", title: "Nothing shared yet",
-                                       message: "Places, lists and trips you and \(name) send each other appear here.")
-                    } else {
-                        LazyVStack(spacing: Theme.Spacing.xl) {
-                            ForEach(shares) { share in PickCard(share: share) }
+        ScrollViewReader { reader in
+            ScrollView {
+                Group {
+                    switch phase {
+                    case .idle, .loading: SkeletonList(rows: 3)
+                    case .failed(let error): InlineRetryView(message: error) { Task { await load() } }
+                    case .loaded(let shares):
+                        if shares.isEmpty {
+                            EmptyStateView(systemImage: "paperplane", title: "Nothing shared yet",
+                                           message: "Places, lists and trips you and \(name) send each other appear here.")
+                        } else {
+                            // Like a text thread: oldest at the top, the newest at the bottom.
+                            LazyVStack(spacing: Theme.Spacing.xl) {
+                                ForEach(shares) { share in PickCard(share: share, inConversation: true).id(share.id) }
+                            }
                         }
                     }
                 }
+                .padding(Theme.Spacing.l)
             }
-            .padding(Theme.Spacing.l)
+            .defaultScrollAnchor(.bottom)
+            .onChange(of: phase.value?.count) { _, _ in
+                // Opened from a message: straight to it; otherwise the newest, at the bottom, as in Messages.
+                guard let shares = phase.value, let target = focus ?? shares.last?.id else { return }
+                Task { @MainActor in reader.scrollTo(target, anchor: focus == nil ? .bottom : .center) }
+            }
         }
         .contentMargins(.bottom, RoamTabBar.reservedHeight, for: .scrollContent)
         .background(Roam.paper)
@@ -448,7 +473,7 @@ struct SharedBetweenView: View {
 
     private func load() async {
         if phase.value == nil { phase = .loading }
-        do { phase = .loaded(try await services.plans.sharedBetween(otherID: friendID)) }
+        do { phase = .loaded(Array(try await services.plans.sharedBetween(otherID: friendID).reversed())) }
         catch { if phase.value == nil { phase = .failed(session.handle(error)) } }
     }
 }

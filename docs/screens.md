@@ -78,7 +78,7 @@ when you change a screen. `docs/design-language.md` covers how they look.
     its name and where it is across the top, and the friend's note set into the bottom in a speech bubble (with a tail,
     like Messages) holding their picture, name and what they said. A long note
     shows one line ending in …; tapping the message opens the whole note over more of the photo, and tapping again
-    shrinks it. The friend's picture or name opens their profile; tapping the message only opens or shrinks it; the photo
+    shrinks it. The friend's picture or name opens their profile; tapping the message opens your conversation with them (their Shared page) at that message; the photo
     around it opens the place, city, list or trip. The Sent to you
     page on your profile shows them all the same way.
 
@@ -136,7 +136,8 @@ over it.
   - **Passport:** opens their passport (see below). Anyone's opens; it counts only logs whose audience includes you.
   - On your own: **Trips** (see below) and **Sent to you**. On a friend's: **Trips** (all the trips they own or have joined; trips aren't private among friends, and
     open read-only unless you're on them) and
-    **Shared** (everything you've sent each other, newest first, as Sent to you cards; what you sent shows as your
+    **Shared** (everything you've sent each other, like a text thread: oldest at the top, newest at the bottom,
+    opening at the bottom or at the message you tapped; tapping a long message there opens it out; what you sent shows as your
     message: a light purple bubble with its tail on the right).
 - **Home cities** (rows with a black house), under the rows. Each opens its city page. Long-press one of your own to
   remove it.

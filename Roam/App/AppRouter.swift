@@ -68,7 +68,7 @@ enum AppRoute: Hashable, Sendable {
     /// Trips you and a friend are both on, from their profile.
     case tripsWith(UUID, name: String)
     /// Everything you and a friend have sent each other, from their profile.
-    case sharedBetween(UUID, name: String)
+    case sharedBetween(UUID, name: String, focus: UUID? = nil)
     case taste
     case member(UUID)
     case activity(UUID)
