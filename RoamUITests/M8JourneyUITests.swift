@@ -84,13 +84,9 @@ final class M8JourneyUITests: RoamUITestCase {
 
     /// First log of the open place with its suggested category; returns the result's score label.
     @discardableResult
-    private func log(sentiment: String = "liked", note: String? = nil, tie: Bool = false, category: String? = nil) -> String {
+    private func log(sentiment: String = "liked", note: String? = nil, tie: Bool = false) -> String {
         waitFor(element("detail-log")).tap()
         waitFor(element("rating-flow"))
-        if let category {
-            ratingControl("rating-category-picker").tap()
-            waitFor(app.buttons[category]).tap()
-        }
         ratingControl("rating-sentiment-\(sentiment)").tap()
         waitFor(element("rating-details"))
         if let note {

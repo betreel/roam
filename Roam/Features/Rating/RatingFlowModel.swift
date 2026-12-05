@@ -63,17 +63,16 @@ final class RatingFlowModel {
     var saveEdit: ((VisitPayload, UUID) async throws -> Void)?
 
     var draftName: String { "rating-draft-\(request.experience.id.uuidString.lowercased())-\(request.mode.rawValue)" }
-    /// What the place already is, from Roam or from Apple's place type.
-    private var knownCategory: ExperienceCategory? { request.experience.category ?? request.suggestedCategory }
-    /// A place that's already categorised isn't asked again; only one with no category gets the picker.
-    var categoryLocked: Bool { request.mode != .firstLog || request.categoryLocked || knownCategory != nil }
+    /// What the place is, from Roam or from Apple's place type. Nobody is asked: a place neither knows ranks with
+    /// Activities.
+    private var knownCategory: ExperienceCategory { request.experience.category ?? request.suggestedCategory ?? .activities }
     var isBusy: Bool { step == .saving || step == .loading }
     var hasPendingSave: Bool { pendingRating != nil || pendingVisit != nil }
     var canEdit: Bool { !isBusy && !hasPendingSave && completion == nil }
     var canUndo: Bool { step == .comparison && session?.canUndo == true }
     var hasNonemptyDraft: Bool {
         sentiment != startingSentiment || visit != initialVisit || hasPendingSave
-            || category != (request.experience.category ?? request.suggestedCategory)
+            || category != knownCategory
             || photos?.assets.contains(where: { $0.status != .existing }) == true
             || (photos.map { $0.assets.compactMap { $0.existing?.id } != initialVisit.mediaIDs } ?? false)
     }
@@ -112,8 +111,9 @@ final class RatingFlowModel {
            // No drafts: a log always starts fresh, except one whose save was sent but not confirmed (checked safely).
            draft.pendingRating != nil || draft.pendingVisit != nil {
             operationID = draft.operationID
+            // A save sent before categories were filled in for you keeps the one it was sent with.
             let known = request.experience.category ?? request.suggestedCategory
-            category = (request.mode != .firstLog || request.categoryLocked || known != nil) ? known : draft.category
+            category = ((request.mode != .firstLog || request.categoryLocked || known != nil) ? known : draft.category) ?? .activities
             // A first log always has a feeling: one saved without (from before Neutral was the default) starts at Neutral.
             sentiment = draft.sentiment ?? (request.mode == .firstLog ? .fine : nil)
             visit = draft.visit
@@ -153,7 +153,7 @@ final class RatingFlowModel {
         } else {
             storage.remove(name: name, userID: accountID)
             operationID = UUID()
-            category = request.experience.category ?? request.suggestedCategory
+            category = request.experience.category ?? request.suggestedCategory ?? .activities
             // A new log starts at Neutral (it's ranked, comparing as usual); you can change it before saving.
             sentiment = request.mode == .firstLog ? .fine : nil
             visit = initial
@@ -197,14 +197,6 @@ final class RatingFlowModel {
     func setAudience(_ audience: Audience) {
         guard canEdit else { return }
         visit.audience = audience
-        persist()
-    }
-
-    func selectCategory(_ value: ExperienceCategory) {
-        guard canEdit, !categoryLocked else { return }
-        category = value
-        session = nil
-        ranking = nil
         persist()
     }
 

@@ -41,7 +41,7 @@ struct CityLogSheet: View {
                         Text(city.subtitle).font(.subheadline).foregroundStyle(Theme.secondaryText)
                     }
                     .accessibilityElement(children: .combine)
-                    FeelingSlider(selection: $sentiment, enabled: true) { _ in }
+                    FeelingSlider(selection: $sentiment) { _ in }
                     DateRangeRow(start: $start, end: $end)
                     // The places you went here: rows with the add button as the last thing in the same card, like upcoming
                     // trips on My Places; with none yet, just the button.

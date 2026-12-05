@@ -95,8 +95,6 @@ final class M5MemoryUITests: RoamUITestCase {
         launch(scenario: "media-partial-failure", tab: "search")
         openDetail(query: "terrace", name: "Terrace Steps Café")
         waitFor(element("detail-log")).tap()
-        ratingControl("rating-category-picker").tap()
-        waitFor(app.buttons["Food & Drink"]).tap()
         ratingControl("rating-sentiment-liked").tap()
         ratingControl("rating-edit-photos").tap()
         waitFor(element("photo-editor"))

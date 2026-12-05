@@ -95,10 +95,12 @@ struct ScrolledTitleFade: View {
     var title: String?
     /// How far the fade runs past the top safe area.
     var depth: CGFloat = 64
+    /// Extra room above the title where there's no clock to sit under (a sheet's top edge).
+    var inset: CGFloat = 0
 
     var body: some View {
         GeometryReader { proxy in
-            let top = proxy.safeAreaInsets.top
+            let top = proxy.safeAreaInsets.top + inset
             ZStack(alignment: .top) {
                 // Down from the very top of the screen, so the clock and the name both sit on the dark.
                 LinearGradient(colors: [.black.opacity(0.6), .black.opacity(0.25), .clear], startPoint: .top, endPoint: .bottom)

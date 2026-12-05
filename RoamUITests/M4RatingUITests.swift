@@ -22,12 +22,6 @@ final class M4RatingUITests: RoamUITestCase {
         return target
     }
 
-    private func chooseCategory(_ title: String) {
-        ratingControl("rating-category-picker").tap()
-        waitFor(app.buttons[title]).tap()
-        XCTAssertTrue(element("rating-category").label.contains(title))
-    }
-
     private func chooseSentiment(_ name: String) {
         ratingControl("rating-sentiment-\(name)").tap()
         waitFor(element("rating-details"))
@@ -55,7 +49,6 @@ final class M4RatingUITests: RoamUITestCase {
             openDetail(query: "terrace", name: "Terrace Steps Café")
             waitFor(element("detail-log")).tap()
             waitFor(element("rating-flow"))
-            chooseCategory(category)
             chooseSentiment("liked")
             XCTAssertFalse(element("rating-result").exists)
             ratingControl("rating-okay").tap()
@@ -75,12 +68,10 @@ final class M4RatingUITests: RoamUITestCase {
         launch(tab: "search")
         openDetail(query: "terrace", name: "Terrace Steps Café")
         waitFor(element("detail-log")).tap()
-        chooseCategory("Food & Drink")
         chooseSentiment("liked")
         ratingControl("rating-okay").tap()
         waitFor(element("rating-comparison"))
         XCTAssertTrue(element("rating-place").label.contains("Terrace Steps Café"))
-        XCTAssertTrue(element("rating-category").label.contains("Food & Drink"))
         XCTAssertFalse(element("rating-undo").isEnabled)
         capture("m4-08-comparison")
         ratingControl("rating-too-tough").tap()
@@ -94,7 +85,6 @@ final class M4RatingUITests: RoamUITestCase {
         launch(tab: "search")
         openDetail(query: "terrace", name: "Terrace Steps Café")
         waitFor(element("detail-log")).tap()
-        chooseCategory("Food & Drink")
         capture("m4-23-sentiment-category")
         chooseSentiment("liked")
         ratingControl("rating-edit-note").tap()
@@ -164,7 +154,6 @@ final class M4RatingUITests: RoamUITestCase {
         launch(tab: "search")
         openDetail(query: "terrace", name: "Terrace Steps Café")
         waitFor(element("detail-log")).tap()
-        chooseCategory("Food & Drink")
         chooseSentiment("fine")
         element("rating-close").tap()
         waitFor(app.buttons["Keep draft"]).tap()
@@ -187,7 +176,6 @@ final class M4RatingUITests: RoamUITestCase {
             launch(scenario: "empty", tab: "search")
             openDetail(query: "terrace", name: "Terrace Steps Café")
             waitFor(element("detail-log")).tap()
-            chooseCategory("Food & Drink")
             chooseSentiment(entry.0)
             ratingControl("rating-okay").tap()
             waitFor(element("rating-result"), timeout: 15)
@@ -201,7 +189,6 @@ final class M4RatingUITests: RoamUITestCase {
         launch(tab: "search", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         openDetail(query: "terrace", name: "Terrace Steps Café")
         waitFor(element("detail-log")).tap()
-        chooseCategory("Food & Drink")
         chooseSentiment("liked")
         ratingControl("rating-okay").tap()
         waitFor(element("rating-comparison"))
@@ -265,7 +252,6 @@ final class M4RatingUITests: RoamUITestCase {
         search.tap(); search.typeText("terrace")
         let row = waitFor(element("experience-row-Terrace Steps Café"))
         waitFor(element("log-Terrace Steps Café")).tap()
-        chooseCategory("Food & Drink")
         chooseSentiment("liked")
         XCTAssertEqual(app.keyboards.count, 0, "Row Log dismisses the Search keyboard before presenting rating details")
         ratingControl("rating-okay").tap()

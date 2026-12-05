@@ -93,9 +93,7 @@ final class M4RatingFlowTests: XCTestCase {
         for category in ExperienceCategory.allCases {
             let acknowledged = result(category)
             let service = RatingFlowTestService(responses: [.success(acknowledged)])
-            // A place with no category yet: the first logger picks it.
-            let model = RatingFlowModel(request: request(category: nil), accountID: UUID(), ranking: service, storage: try storage())
-            model.selectCategory(category)
+            let model = RatingFlowModel(request: request(category: category), accountID: UUID(), ranking: service, storage: try storage())
             model.selectSentiment(.liked)
             XCTAssertEqual(model.step, .details, "Details follows sentiment before Okay")
             XCTAssertNil(model.completion)
@@ -104,7 +102,7 @@ final class M4RatingFlowTests: XCTestCase {
             XCTAssertEqual(model.completion, .rating(acknowledged))
             let commits = await service.commits
             XCTAssertEqual(commits.count, 1)
-            XCTAssertEqual(commits.first?.category, category, "An unlocked metadata suggestion can be confirmed in another category")
+            XCTAssertEqual(commits.first?.category, category, "Ranks in the place's own category")
             XCTAssertEqual(commits.first?.answers, [])
             XCTAssertNotNil(commits.first?.visit)
         }
@@ -366,8 +364,6 @@ final class M4RatingFlowTests: XCTestCase {
         let service = RatingFlowTestService(rankings: [CategoryRanking(category: .foodDrink, revision: 2, liked: [TieGroup(entries: [own]), TieGroup(entries: [other])])],
                                             responses: [.success(result())])
         let model = RatingFlowModel(request: request, accountID: anchor.ownerID, ranking: service, storage: try storage())
-        XCTAssertTrue(model.categoryLocked)
-        model.selectCategory(.culture)
         XCTAssertEqual(model.category, .foodDrink)
         model.selectSentiment(.liked)
         XCTAssertEqual(model.visit.mediaIDs, [asset.id])
@@ -486,12 +482,15 @@ final class M4RatingFlowTests: XCTestCase {
         XCTAssertTrue(rated.isEmpty, "Logging never creates a rating by itself")
     }
 
-    func testAPlaceWithNoKnownCategoryAsksBeforeSaving() throws {
-        let model = RatingFlowModel(request: quickRequest(category: nil), accountID: UUID(), ranking: RatingFlowTestService(), storage: try storage())
-        XCTAssertEqual(model.step, .details)
-        XCTAssertNil(model.category)
-        model.selectCategory(.culture)
-        XCTAssertEqual(model.category, .culture)
+    func testAPlaceWithNoKnownCategoryRanksWithActivitiesWithoutAsking() async throws {
+        let service = RatingFlowTestService(responses: [.success(result(.activities))])
+        let model = RatingFlowModel(request: request(category: nil), accountID: UUID(), ranking: service, storage: try storage())
+        XCTAssertEqual(model.category, .activities)
+        XCTAssertFalse(model.hasNonemptyDraft, "The filled-in category isn't an edit to discard")
+        model.selectSentiment(.liked)
+        await model.okay()
+        let commits = await service.commits
+        XCTAssertEqual(commits.first?.category, .activities)
     }
 
     func testRankingStaysAvailableFromLogAPlace() throws {
