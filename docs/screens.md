@@ -74,14 +74,15 @@ when you change a screen. `docs/design-language.md` covers how they look.
   - Your homes, cities you've been to and cities you've hidden never show.
   - A card opens that city's page. Long-press: Not interested hides it.
   - With nothing to suggest (no friends, nothing rated): "Nothing to suggest yet", "Add friends to see the places they love." and Find people.
-  - **Sent to you** shows above the cards when friends have sent you something (the latest three): each is laid out like a
-    log on the Friends tab, its photo with its name and where it is, then a slim card with the friend's comment (picture,
-    name, note). The photo opens the place, city, list or trip; the comment opens the friend's profile. The Sent to you
+  - **Sent to you** shows above the cards when friends have sent you something (the latest three): each is its photo with its
+    name and where it is, then the friend's note in a full-width speech bubble (with a tail, like Messages) holding their
+    picture, name and what they said. The photo opens the place, city, list or trip; the comment opens the friend's profile. The Sent to you
     page on your profile shows them all the same way.
 
 ## Friends
 
-- **Top:** a "Search for friends" bar that opens Add friends with its search ready to type, then a round green + that
+- **Top:** a "Search for friends" bar that slides Add friends up over the tab (× closes it) with its search ready to type,
+  then a round green + that
   opens Log a place (a search; pick a place to log a visit).
   Notifications are off for now. Scrolling down swaps the row for a dark fade with "Friends" centred; scrolling back up
   brings it back as glass on the fade.

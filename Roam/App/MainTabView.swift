@@ -282,6 +282,8 @@ struct SheetContent: View {
             RatingFlowView(request: request) { completion in saved(request, completion) }
         case .logPlace:
             LogPlaceSheet { request, completion in saved(request, completion) }
+        case .findPeople:
+            FindPeopleView(asSheet: true)
         }
     }
 }

@@ -208,7 +208,7 @@ struct WishlistCover: View {
 }
 
 /// Something a friend sent you (on Discover and on the Sent to you page), laid out like a log on the Friends tab: its
-/// photo with its name and where it is, then a slim card under it with the friend's comment (picture, name, note).
+/// photo with its name and where it is, then the friend's note under it in a speech bubble with their picture and name.
 struct PickCard: View {
     let share: DirectShare
 
@@ -217,30 +217,34 @@ struct PickCard: View {
     @State private var cover: (url: URL?, location: CLLocationCoordinate2D?)?
 
     var body: some View {
-        // The slim card sits close under its photo, as on the Friends tab.
-        VStack(spacing: Theme.Spacing.m) {
+        // Its photo, then their note under it like a text message.
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
             Button(action: open) {
                 HeroPhotoCard(url: cover?.url, title: share.title, subtitle: line, symbol: symbol, location: cover?.location,
                               cornerRadius: ActivityCardView.corner)
             }
             .buttonStyle(.plain)
             .tapID("foryou-pick-open-\(share.title)")
-            // Their comment: picture, name, then what they said (centred on the name and first line).
-            HStack(alignment: .commentLead, spacing: Theme.Spacing.s) {
-                AvatarView(member: share.sender, size: 32)
-                VStack(alignment: .leading, spacing: -3) {
-                    Text(share.sender.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink)
-                    Text(share.message.isEmpty ? "Sent you this" : share.message)
-                        .font(.subheadline).foregroundStyle(share.message.isEmpty ? Roam.inkMuted : Roam.ink)
-                        .fixedSize(horizontal: false, vertical: true)
+            // Their note like a text message: one speech bubble holding their picture, their name and what they said.
+            HStack(spacing: 0) {
+                HStack(alignment: .commentLead, spacing: Theme.Spacing.s) {
+                    AvatarView(member: share.sender, size: 32)
+                    VStack(alignment: .leading, spacing: -2) {
+                        Text(share.sender.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink)
+                        Text(share.message.isEmpty ? "Sent you this" : share.message)
+                            .font(.subheadline).foregroundStyle(share.message.isEmpty ? Roam.inkMuted : Roam.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .commentLead(body: .subheadline, spacing: -2)
+                    Spacer(minLength: 0)
                 }
-                .commentLead(body: .subheadline, spacing: -3)
-                Spacer(minLength: 0)
+                .padding(.leading, MessageBubble.tail + 10)
+                .padding(.trailing, 14)
+                .padding(.vertical, 8)
+                // The full width of the photo above it.
+                .frame(maxWidth: .infinity)
+                .background(MessageBubble().fill(Roam.fill))
             }
-            .padding(.horizontal, Theme.Spacing.m)
-            .padding(.vertical, Theme.Spacing.s)
-            .frame(maxWidth: .infinity)
-            .floatingBubble(RoundedRectangle(cornerRadius: ActivityCardView.corner, style: .continuous), clear: true)
             .contentShape(Rectangle())
             .onTapGesture { TapRecorder.named("foryou-pick-sender"); router.push(.member(share.sender.id)) }
             .accessibilityElement(children: .combine)
@@ -283,5 +287,34 @@ struct PickCard: View {
         else if let city = share.city { router.push(.city(city)) }
         else if let list = share.list { router.push(.list(list.id)) }
         else if let trip = share.trip { router.push(.trip(trip.id)) }
+    }
+}
+
+/// A text-message speech bubble, like Messages: one smooth outline whose tail curls out of the bottom-left corner,
+/// towards the sender's picture. Content inside needs `tail` extra room on its leading side.
+struct MessageBubble: Shape {
+    /// How far in from the left edge the bubble's body starts (the tail fills the gap at the bottom).
+    static let tail: CGFloat = 4
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height, t = Self.tail
+        // Corner radius: a pill when it's one line, Messages' rounding when it's more.
+        let r = min(18, (h - 2) / 2)
+        let k: CGFloat = 0.45
+        var p = Path()
+        p.move(to: CGPoint(x: t + r + 1, y: h))
+        p.addLine(to: CGPoint(x: w - r, y: h))
+        p.addCurve(to: CGPoint(x: w, y: h - r), control1: CGPoint(x: w - r * k, y: h), control2: CGPoint(x: w, y: h - r * k))
+        p.addLine(to: CGPoint(x: w, y: r))
+        p.addCurve(to: CGPoint(x: w - r, y: 0), control1: CGPoint(x: w, y: r * k), control2: CGPoint(x: w - r * k, y: 0))
+        p.addLine(to: CGPoint(x: t + r, y: 0))
+        p.addCurve(to: CGPoint(x: t, y: r), control1: CGPoint(x: t + r * k, y: 0), control2: CGPoint(x: t, y: r * k))
+        // Down the left side to the tail, which flicks out to the corner and curves back into the bottom edge.
+        p.addLine(to: CGPoint(x: t, y: max(r, h - 11)))
+        p.addCurve(to: CGPoint(x: 0, y: h), control1: CGPoint(x: t, y: h - 1), control2: CGPoint(x: 0, y: h))
+        p.addCurve(to: CGPoint(x: t + 7, y: h - 4), control1: CGPoint(x: 4, y: h + 0.5), control2: CGPoint(x: t + 4, y: h - 1))
+        p.addCurve(to: CGPoint(x: t + r + 1, y: h), control1: CGPoint(x: t + 12, y: h), control2: CGPoint(x: t + r - 2, y: h))
+        p.closeSubpath()
+        return p.offsetBy(dx: rect.minX, dy: rect.minY)
     }
 }

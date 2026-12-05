@@ -127,14 +127,15 @@ struct LogPostView: View {
         HStack(alignment: .commentLead, spacing: Theme.Spacing.m) {
             AvatarView(member: author, size: 36)
                 .onTapGesture { TapRecorder.named("logpostview.commentrow"); router.push(.member(author.id)) }
-            VStack(alignment: .leading, spacing: -3) {
+            // No extra gap under the name: it sits from the message as one line of it sits from the next.
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Theme.Spacing.s) {
                     Text(author.displayName).font(.subheadline.weight(.semibold))
                     Text(date.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(Roam.inkMuted)
                 }
                 Text(body).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
-            .commentLead(body: .subheadline, spacing: -3)
+            .commentLead(body: .subheadline, spacing: 0)
             Spacer(minLength: 0)
             if deleting { ProgressView() }
         }

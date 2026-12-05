@@ -19,9 +19,9 @@ struct FeedRootView: View {
     /// round green + to log a place.
     private var topBar: some View {
         HStack(spacing: Theme.Spacing.s) {
+            // Slides up over the Friends tab, like a search, rather than pushing a page in from the side.
             Button {
-                router.focusFindPeopleSearch = true
-                router.showFindPeople()
+                router.sheet = .findPeople
             } label: {
                 HStack(spacing: Theme.Spacing.s) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Roam.inkMuted)

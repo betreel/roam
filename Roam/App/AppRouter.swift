@@ -111,11 +111,14 @@ enum SheetRoute: Identifiable, Hashable {
     case addToList(experienceID: UUID, name: String)
     case share(ShareTarget, title: String)
     case researchBrief(Destination)
+    /// Add friends from the Friends tab's search bar, sliding up over it.
+    case findPeople
 
     var id: String {
         switch self {
         case .log(let request): return "log-\(request.id)"
         case .logPlace: return "log-place"
+        case .findPeople: return "find-people"
         case .destinationPicker(let purpose): return "destination-\(purpose.rawValue)"
         case .addToTrip(let id, _): return "trip-\(id)"
         case .addToList(let id, _): return "list-\(id)"
@@ -232,6 +235,8 @@ final class AppRouter {
     func push(_ route: AppRoute, on tab: AppTab? = nil) {
         let target = tab ?? selectedTab
         if case .member = route, !MemberProfiles.available { return }
+        // A profile opened from the Add friends sheet opens on the tab underneath, with the sheet closed.
+        if sheet == .findPeople { sheet = nil }
         // A double tap shouldn't stack the same screen twice (back would then seem to do nothing).
         guard paths[target]?.last != route else { return }
         paths[target, default: []].append(route)
@@ -265,7 +270,7 @@ final class AppRouter {
 
     func showFindPeople() { push(.findPeople) }
 
-    /// Set just before opening Add friends from the Friends tab's search bar, so its search starts ready to type.
+    /// Set just before opening Add friends when its search should start ready to type.
     var focusFindPeopleSearch = false
 
     /// The map is a city's page: the one you're in.

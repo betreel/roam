@@ -159,6 +159,9 @@ struct AccountSearchResults: View {
 /// Add friends: a back button and the accounts search; before you search, your friend requests. Results carry their own Add,
 /// Accept or Friends button, so nothing takes two taps, and any name opens that person's profile.
 struct FindPeopleView: View {
+    /// Slid up from the Friends tab's search bar: an × closes it and the search starts ready to type.
+    var asSheet = false
+
     @Environment(AppServices.self) private var services
     @Environment(AppRouter.self) private var router
     @Environment(SessionStore.self) private var session
@@ -186,11 +189,11 @@ struct FindPeopleView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: Theme.Spacing.s) {
                 Button { dismiss() } label: {
-                    Image(systemName: "chevron.left").font(.headline).foregroundStyle(Roam.ink).frame(width: 48, height: 48)
+                    Image(systemName: asSheet ? "xmark" : "chevron.left").font(.headline).foregroundStyle(Roam.ink).frame(width: 48, height: 48)
                 }.tapID("accountsearch.chevron-left")
                 .buttonStyle(.plain)
                 .floatingBubble(Circle())
-                .accessibilityLabel("Back")
+                .accessibilityLabel(asSheet ? "Close" : "Back")
                 // White glass, the same as Discover's search.
                 RoamSearchField(prompt: "Search for friends", text: $query, focus: $focused, style: .glass, identifier: "member-search-field")
                 // The beta's bug button, always right-most.
@@ -204,7 +207,7 @@ struct FindPeopleView: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             // Opened from the Friends tab's search bar: ready to type.
-            if router.focusFindPeopleSearch {
+            if asSheet || router.focusFindPeopleSearch {
                 router.focusFindPeopleSearch = false
                 focused = true
             }
