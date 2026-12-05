@@ -113,16 +113,27 @@ struct PhotoDraftEditor: View {
                 let token = importGeneration
                 importing = true
                 importTask = Task { @MainActor in
-                    for item in items {
-                        guard token == importGeneration, !Task.isCancelled else { break }
+                    // Every picked photo gets its tile at once; each fills in as it's read.
+                    let tiles = items.map { _ in model.reserve() }
+                    for (index, item) in items.enumerated() {
+                        guard let tile = tiles[index] else { continue }
+                        guard token == importGeneration, !Task.isCancelled else {
+                            for leftover in tiles[index...].compactMap({ $0 }) { await model.remove(assetID: leftover) }
+                            break
+                        }
                         do {
                             let data = try await PhotoImport.read(item)
-                            guard token == importGeneration, !Task.isCancelled else { break }
-                            if let data { await model.add(data: data) }
-                            else { model.addFailure(message: "This selected photo couldn't be read. Remove it or choose it again.") }
+                            guard token == importGeneration, !Task.isCancelled else {
+                                for leftover in tiles[index...].compactMap({ $0 }) { await model.remove(assetID: leftover) }
+                                break
+                            }
+                            if let data { await model.fill(tile, data: data) } else { model.readFailed(tile) }
                         } catch {
-                            guard token == importGeneration, !Task.isCancelled else { break }
-                            model.addFailure(message: "This selected photo couldn't be read. Remove it or choose it again.")
+                            guard token == importGeneration, !Task.isCancelled else {
+                                for leftover in tiles[index...].compactMap({ $0 }) { await model.remove(assetID: leftover) }
+                                break
+                            }
+                            model.readFailed(tile)
                         }
                     }
                     guard token == importGeneration else { return }
@@ -143,6 +154,9 @@ struct PhotoDraftEditor: View {
             RemoteImageView(path: existing.path)
         } else if let staged = asset.staged {
             RemoteImageView(path: staged.path)
+        } else if asset.status == .preparing {
+            // Picked, still being read: a plain tile, which the photo replaces.
+            Roam.fill.frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel("Selected photo loading")
         } else {
             Image(systemName: "photo").font(.largeTitle).foregroundStyle(Theme.secondaryText)
                 .frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.subtleFill)
@@ -173,6 +187,9 @@ struct PhotoDraftImage: View {
             RemoteImageView(path: existing.path)
         } else if let staged = asset.staged {
             RemoteImageView(path: staged.path)
+        } else if asset.status == .preparing {
+            // Picked, still being read: a plain tile, which the photo replaces.
+            Roam.fill.frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel("Selected photo loading")
         } else {
             Image(systemName: "photo").font(.largeTitle).foregroundStyle(Theme.secondaryText)
                 .frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.subtleFill)
@@ -200,11 +217,14 @@ enum PhotoImport {
         }
     }
 
+    /// Every picked photo gets its tile straight away, before it's read (which can mean downloading it from iCloud);
+    /// each fills in as it arrives.
     static func add(_ items: [PhotosPickerItem], to model: PhotoDraftModel) async {
-        for item in items {
-            guard !Task.isCancelled else { break }
-            if let data = try? await read(item) { await model.add(data: data) }
-            else { model.addFailure(message: "This selected photo couldn't be read. Remove it or choose it again.") }
+        let tiles = items.map { _ in model.reserve() }
+        for (item, tile) in zip(items, tiles) {
+            guard let tile else { continue }
+            guard !Task.isCancelled else { await model.remove(assetID: tile); continue }
+            if let data = try? await read(item) { await model.fill(tile, data: data) } else { model.readFailed(tile) }
         }
     }
 }
@@ -253,9 +273,11 @@ struct PhotoCarousel<Accessory: View>: View {
             .accessibilityLabel("Remove this photo")
         }
         .overlay(alignment: .bottomTrailing) { accessory().padding(Theme.Spacing.l) }
-        .onChange(of: model.assets.map(\.id)) { _, ids in
-            // After adding or removing, show a photo that's there.
-            if current.map({ !ids.contains($0) }) ?? true { current = ids.last }
+        .onChange(of: model.assets.map(\.id)) { old, ids in
+            // Newly picked photos: show the first of them, its tile there straight away while it's read. After removing
+            // one, show a photo that's still there.
+            if let added = ids.first(where: { !old.contains($0) }) { withAnimation { current = added } }
+            else if current.map({ !ids.contains($0) }) ?? true { current = ids.last }
         }
         .onAppear { current = current ?? model.assets.first?.id }
         .accessibilityIdentifier("photo-carousel")
