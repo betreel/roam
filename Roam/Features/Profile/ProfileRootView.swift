@@ -139,6 +139,8 @@ struct ProfileGlobeView: View {
     @State private var reportTarget: ReportTarget?
 
     private var isSelf: Bool { userID == session.userID }
+    /// The Profile tab's own card, swiped all the way down: out of the way, with the tab bar showing.
+    private var tucked: Bool { isTabRoot && detent == .peek }
 
     var body: some View {
         GlobeSheetLayout(detent: $detent, peekHeight: 72, bottomOverlap: detent == .full ? RoamTabBar.reservedHeight + 16 : 0,
@@ -150,6 +152,8 @@ struct ProfileGlobeView: View {
                          // Tapping the lowered bubble brings the card halfway. Higher up the header holds buttons (edit, the
                          // friendship button), so a tap there is theirs and dragging moves the card.
                          headerTapToggles: detent == .peek,
+                         // Your own, swiped all the way down, steps aside for the tab bar; tapping Profile brings it back.
+                         cardHidden: tucked,
                          scrollToTopToken: isTabRoot ? router.scrollToTopRequests[.myPlaces] ?? 0 : 0) {
             globe
         } header: {
@@ -160,8 +164,10 @@ struct ProfileGlobeView: View {
         .animation(.spring(duration: 0.35), value: detent)
         .navigationTitle(isTabRoot ? "Profile" : profile?.profile.value?.member.displayName ?? "Profile")
         .navigationBarTitleDisplayMode(.inline)
-        // Fully up, the standard tab bar is at the bottom; lower down the card's bubble takes its place.
-        .roamTabBar(hidden: detent != .full)
+        // Fully up, the standard tab bar is at the bottom. Halfway it steps aside for the card. Swiped all the way down,
+        // your own card goes and the tab bar comes back (Profile in it raises the card again); someone else's lowers to
+        // a bubble with their name.
+        .roamTabBar(hidden: !(detent == .full || tucked))
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar { toolbar }
         .confirmationDialog("Block @\(profile?.profile.value?.member.handle ?? "")?", isPresented: $confirmingBlock, titleVisibility: .visible) {
@@ -180,9 +186,15 @@ struct ProfileGlobeView: View {
             }
             await reload()
         }
-        // Tapping Profile in the tab bar: back to its home page, the card halfway with its top showing.
+        // Tapping Profile in the tab bar: back to its home page, the card halfway with its top showing (also how a card
+        // swiped away comes back).
         .onChange(of: router.scrollToTopRequests[.myPlaces]) { _, _ in
             guard isTabRoot else { return }
+            withAnimation(.smooth(duration: 0.35)) { detent = .half }
+        }
+        // Swiping up on the tab bar while the card is swiped away brings it back halfway.
+        .onChange(of: router.tabBarSwipeUps[.myPlaces]) { _, _ in
+            guard tucked else { return }
             withAnimation(.smooth(duration: 0.35)) { detent = .half }
         }
         // Leaving the tab puts the card back halfway, as it opens.
@@ -209,7 +221,7 @@ struct ProfileGlobeView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         // Back to Discover over the globe on the tab's own page; fully up the tab bar is there instead.
-        if isTabRoot && detent != .full {
+        if isTabRoot && detent == .half {
             ToolbarItem(placement: .topBarLeading) {
                 Button { router.selectedTab = .forYou } label: { Image(systemName: "chevron.left") }
                     .accessibilityLabel("Back to Discover")
@@ -219,7 +231,8 @@ struct ProfileGlobeView: View {
         // Recentring only matters while the globe is in view.
         if detent != .full {
             ToolbarItem(placement: .topBarLeading) {
-                Button { recenterToken += 1 } label: { Image(systemName: "scope") }
+                // A square icon, so on its own (the card swiped away) its glass is a circle like the gear's.
+                Button { recenterToken += 1 } label: { Image(systemName: "scope").frame(width: 24, height: 24) }
                     .accessibilityLabel("Recenter globe")
                     .tapID("recenter-globe")
             }

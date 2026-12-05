@@ -175,20 +175,6 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
         }
     }
 
-    /// The margins for the card at this height: between two positions they blend, so the card widens and narrows
-    /// smoothly as it's dragged (and as it settles) instead of jumping when it lands.
-    private func margins(at height: CGFloat, available: CGFloat) -> (side: CGFloat, bottom: CGFloat) {
-        let top = available - Self.topClearance
-        let stops = GlobeSheetDetent.allCases.map { (height: min($0.height(in: available, peek: peek), top), margins: margins($0)) }
-        guard let first = stops.first, height > first.height else { return stops.first?.margins ?? (0, 0) }
-        for (lower, upper) in zip(stops, stops.dropFirst()) where height <= upper.height {
-            let t = (height - lower.height) / max(upper.height - lower.height, 1)
-            return (lower.margins.side + (upper.margins.side - lower.margins.side) * t,
-                    lower.margins.bottom + (upper.margins.bottom - lower.margins.bottom) * t)
-        }
-        return stops.last?.margins ?? (0, 0)
-    }
-
     private var glassOpacity: Double {
         switch detent {
         case .peek: return peekOpacity
@@ -199,7 +185,12 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
 
     private func card(height: CGFloat, available: CGFloat) -> some View {
         let floating = isFloating
-        let (sideMargin, bottomMargin) = margins(at: height, available: available)
+        // The margins of the position it's at: they change once, when it settles, not every frame of a drag (a change of
+        // width lays out everything inside again).
+        let (sideMargin, bottomMargin) = margins(detent)
+        // Like Apple Maps, the card keeps its full size and slides with the finger: a drag only moves it, so it follows
+        // straight away instead of re-laying out its content every frame. The part below the screen is simply off it.
+        let fullHeight = available - Self.topClearance
         // Rounded like the screen itself: the bubble is pill-shaped, the card's top corners echo the display's.
         let pill = floatingHeight.map { $0 / 2 } ?? 32
         let top: CGFloat = floating ? pill : 38
@@ -241,7 +232,7 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
                 }
             }
         }
-        .frame(height: floating && dragOffset == 0 ? nil : height - bottomMargin, alignment: .top)
+        .frame(height: floating && dragOffset == 0 ? nil : fullHeight - bottomMargin, alignment: .top)
         .frame(maxWidth: .infinity)
         .clipShape(shape)
         // Short of fully up, the swipe belongs to the whole card, which stays put while its insides swap between the
@@ -259,6 +250,7 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
         }
         .padding(.horizontal, sideMargin)
         .padding(.bottom, bottomMargin)
+        .offset(y: floating && dragOffset == 0 ? 0 : fullHeight - height)
     }
 
     private func scroller(topInset: CGFloat, fadesUnderHeader: Bool) -> some View {

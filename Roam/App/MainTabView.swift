@@ -160,6 +160,12 @@ struct RoamTabBar: View {
         .padding(4)
         .frame(height: Self.height)
         .floatingBubble(Capsule())
+        // Swiping up on the bar asks the open tab to bring up its card (Profile, when its card is swiped away).
+        .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { value in
+            guard value.translation.height < -24, abs(value.translation.height) > abs(value.translation.width) else { return }
+            Log.action("tabbar.swipe_up", ["tab": selection.rawValue])
+            router.tabBarSwipedUp(selection)
+        })
         // Wider at the sides than below: the screen's corners curve in, so this leaves the same gap at the corners.
         .padding(.horizontal, Self.sideMargin)
         .padding(.bottom, Self.margin)

@@ -256,6 +256,13 @@ final class AppRouter {
         scrollToTopRequests[tab, default: 0] += 1
     }
 
+    /// Bumped each time the tab bar is swiped up on a tab; Profile brings its card back up when it changes.
+    private(set) var tabBarSwipeUps: [AppTab: Int] = [:]
+
+    func tabBarSwipedUp(_ tab: AppTab) {
+        tabBarSwipeUps[tab, default: 0] += 1
+    }
+
     func showFindPeople() { push(.findPeople) }
 
     /// The map is a city's page: the one you're in.
