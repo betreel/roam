@@ -15,8 +15,8 @@ struct FeedRootView: View {
 
     private static let barHeight: CGFloat = 44
 
-    /// A "Search for friends" bar that opens Add friends (your requests and friends, with the search ready to type), then a
-    /// round green + to log a place.
+    /// A "Search for friends" bar that slides up Add friends (your requests and friends, with the search ready to type), then
+    /// a white Log bubble.
     private var topBar: some View {
         HStack(spacing: Theme.Spacing.s) {
             // Slides up over the Friends tab, like a search, rather than pushing a page in from the side.
@@ -44,17 +44,19 @@ struct FeedRootView: View {
         .frame(height: Self.barHeight)
     }
 
-    /// A round green +, in the Log button's green.
+    /// A white bubble with a green + and "Log" under it, opening Log a place.
     private var logPlaceButton: some View {
         Button { router.sheet = .logPlace } label: {
-            Image(systemName: "plus")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(PlaceState.visited.markerColor)
-                .frame(width: Self.barHeight, height: Self.barHeight)
-                .contentShape(Circle())
+            VStack(spacing: 0) {
+                Image(systemName: "plus").font(.system(size: 15, weight: .bold))
+                Text("Log").font(.caption2.weight(.semibold))
+            }
+            .foregroundStyle(PlaceState.visited.markerColor)
+            .frame(width: Self.barHeight + 8, height: Self.barHeight)
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .floatingBubble(Circle(), tint: PlaceState.visited.markerColor.opacity(0.15))
+        .floatingBubble(Capsule())
         .accessibilityLabel("Log a place")
         .tapID("log-place")
     }

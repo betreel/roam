@@ -418,3 +418,77 @@ struct CountryCoverCard: View {
             }
     }
 }
+
+/// The trips you and a friend are both on (either of you owning it, the other an accepted member), from their profile:
+/// upcoming first, then past.
+struct TripsWithView: View {
+    let friendID: UUID
+    let name: String
+
+    @Environment(AppServices.self) private var services
+    @Environment(SessionStore.self) private var session
+    @State private var trips: LoadPhase<[TripSummary]> = .idle
+    @State private var details: [UUID: TripDetail] = [:]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                switch trips {
+                case .idle, .loading: SkeletonList(rows: 3)
+                case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
+                case .loaded(let value):
+                    let today = MyTimeline.today()
+                    let upcoming = value.filter { $0.phase(today: today) != .past }
+                    if value.isEmpty {
+                        Text("You and \(name) aren't on any trips together yet.").font(.subheadline).foregroundStyle(Roam.inkMuted)
+                    }
+                    if !upcoming.isEmpty {
+                        section("Upcoming") {
+                            VStack(spacing: 0) {
+                                ForEach(upcoming) { trip in
+                                    TripRow(trip: trip, cover: details[trip.id]?.places.first?.experience,
+                                            subtitle: MyTimeline.range(trip.startDate, trip.endDate) ?? "")
+                                    if trip.id != upcoming.last?.id { RowSeparator() }
+                                }
+                            }
+                            .roamCard(padding: Theme.Spacing.m)
+                        }
+                    }
+                    if value.contains(where: { $0.phase(today: today) == .past }) {
+                        section("Past") { PastTripsCard(trips: value, details: details) }
+                    }
+                }
+            }
+            .padding(Theme.Spacing.l)
+        }
+        .contentMargins(.bottom, RoamTabBar.reservedHeight, for: .scrollContent)
+        .background(Roam.paper)
+        .navigationTitle("Trips with \(name)")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+        .refreshable { await load() }
+        .screenIdentifier("trips-with")
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            Text(title).font(.roamTitle(.title3)).accessibilityAddTraits(.isHeader)
+            content()
+        }
+    }
+
+    private func load() async {
+        if trips.value == nil { trips = .loading }
+        do {
+            let mine = try await services.plans.myTrips()
+            var found: [UUID: TripDetail] = [:]
+            for trip in mine { found[trip.id] = try? await services.plans.trip(id: trip.id) }
+            details = found
+            trips = .loaded(mine.filter { trip in
+                trip.owner.id == friendID || (found[trip.id]?.members.contains { $0.member.id == friendID && $0.accepted } ?? false)
+            })
+        } catch {
+            if trips.value == nil { trips = .failed(session.handle(error)) }
+        }
+    }
+}

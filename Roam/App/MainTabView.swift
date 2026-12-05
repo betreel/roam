@@ -214,6 +214,10 @@ struct RouteDestinationView: View {
             PlaceListDetailView(listID: id)
         case .sharedLists(let name, let lists):
             SharedListsView(name: name, lists: lists)
+        case .tripsWith(let id, let name):
+            TripsWithView(friendID: id, name: name)
+        case .sharedBetween(let id, let name):
+            SharedBetweenView(friendID: id, name: name)
         case .taste:
             TasteEditorView()
         case .globe(let userID):

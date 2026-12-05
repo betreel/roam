@@ -76,14 +76,15 @@ when you change a screen. `docs/design-language.md` covers how they look.
   - With nothing to suggest (no friends, nothing rated): "Nothing to suggest yet", "Add friends to see the places they love." and Find people.
   - **Sent to you** shows above the cards when friends have sent you something (the latest three): each is a square photo with
     its name and where it is across the top, and the friend's note set into the bottom in a speech bubble (with a tail,
-    like Messages) holding their picture, name and what they said. The friend's picture or name opens their profile; anywhere else on the card, message
+    like Messages) holding their picture, name and what they said. A long note
+    shows three lines with a >; tapping it turns it down and opens the whole note over more of the photo. The friend's picture or name opens their profile; anywhere else on the card, message
     included, opens the place, city, list or trip. The Sent to you
     page on your profile shows them all the same way.
 
 ## Friends
 
 - **Top:** a "Search for friends" bar that slides Add friends up over the tab (× closes it) with its search ready to type,
-  then a round green + that
+  then a white bubble with a green + and "Log" that
   opens Log a place (a search; pick a place to log a visit).
   Notifications are off for now. Scrolling down swaps the row for a dark fade with "Friends" centred; scrolling back up
   brings it back as glass on the fade.
@@ -129,9 +130,10 @@ over it.
 - **A card of rows**, each with its icon in the colour of the round buttons:
   - **Friends:** on your own, Add friends (requests, then your friends); on someone else's, a plain list of their friends.
   - **Lists** on your own (your Wishlist first, then your lists). On someone else's, a Lists row appears when they've
-    shared lists with you, with their names under it; one opens that list, several open a page of them.
+    shared lists with you, opening a page of them.
   - **Passport:** opens their passport (see below). Anyone's opens; it counts only logs whose audience includes you.
-  - On your own: **Trips** (see below) and **Sent to you**.
+  - On your own: **Trips** (see below) and **Sent to you**. On a friend's: **Trips** (the trips you're both on) and
+    **Shared between you** (everything you've sent each other, newest first, as Sent to you cards).
 - **Home cities** (rows with a black house), under the rows. Each opens its city page. Long-press one of your own to
   remove it.
 - **Activity:** their logs that you can see, newest first, as on the Friends tab.

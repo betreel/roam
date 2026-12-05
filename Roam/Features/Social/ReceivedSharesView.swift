@@ -216,6 +216,11 @@ struct PickCard: View {
     @Environment(AppServices.self) private var services
     @Environment(AppRouter.self) private var router
     @State private var cover: (url: URL?, location: CLLocationCoordinate2D?)?
+    /// A long note opened out to show all of it.
+    @State private var expanded = false
+    /// The note's height in full and as shown (three lines at most); a > shows when it doesn't all fit.
+    @State private var fullHeight: CGFloat = 0
+    @State private var shownHeight: CGFloat = 0
 
     var body: some View {
         // The photo, with its name and where it is across the top and the friend's note set into the bottom as a
@@ -264,11 +269,33 @@ struct PickCard: View {
                     .accessibilityAddTraits(.isButton)
                 Text(share.message.isEmpty ? "Sent you this" : share.message)
                     .font(.subheadline).foregroundStyle(share.message.isEmpty ? Roam.inkMuted : Roam.ink)
+                    .lineLimit(expanded ? nil : 3)
                     .fixedSize(horizontal: false, vertical: true)
-                    .lineLimit(3)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
+                    // The same note laid out in full at the same width, unseen, to tell whether it's cut short.
+                    .background(alignment: .topLeading) {
+                        Text(share.message).font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .hidden()
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                    }
             }
             .commentLead(body: .subheadline, spacing: -2)
             Spacer(minLength: 0)
+            // A long note: > opens it out over more of the photo, and turns down to close it again.
+            if expanded || fullHeight > shownHeight + 1 {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.bold)).foregroundStyle(Roam.inkMuted)
+                    .rotationEffect(.degrees(expanded ? 90 : 0))
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+                    .highPriorityGesture(TapGesture().onEnded {
+                        TapRecorder.named("foryou-pick-expand")
+                        withAnimation(.spring(duration: 0.3)) { expanded.toggle() }
+                    })
+                    .accessibilityLabel(expanded ? "Show less" : "Show the whole message")
+                    .accessibilityAddTraits(.isButton)
+            }
         }
         .padding(.leading, MessageBubble.tail + 10)
         .padding(.trailing, 14)
@@ -347,5 +374,50 @@ struct MessageBubble: Shape {
         p.addCurve(to: CGPoint(x: t + r + 1, y: h), control1: CGPoint(x: t + 12, y: h), control2: CGPoint(x: t + r - 2, y: h))
         p.closeSubpath()
         return p.offsetBy(dx: rect.minX, dy: rect.minY)
+    }
+}
+
+/// Everything you and a friend have sent each other, newest first, from their profile: the same cards as Sent to you,
+/// each with whoever sent it in its bubble.
+struct SharedBetweenView: View {
+    let friendID: UUID
+    let name: String
+
+    @Environment(AppServices.self) private var services
+    @Environment(SessionStore.self) private var session
+    @State private var phase: LoadPhase<[DirectShare]> = .idle
+
+    var body: some View {
+        ScrollView {
+            Group {
+                switch phase {
+                case .idle, .loading: SkeletonList(rows: 3)
+                case .failed(let error): InlineRetryView(message: error) { Task { await load() } }
+                case .loaded(let shares):
+                    if shares.isEmpty {
+                        EmptyStateView(systemImage: "paperplane", title: "Nothing shared yet",
+                                       message: "Places, lists and trips you and \(name) send each other appear here.")
+                    } else {
+                        LazyVStack(spacing: Theme.Spacing.xl) {
+                            ForEach(shares) { share in PickCard(share: share) }
+                        }
+                    }
+                }
+            }
+            .padding(Theme.Spacing.l)
+        }
+        .contentMargins(.bottom, RoamTabBar.reservedHeight, for: .scrollContent)
+        .background(Roam.paper)
+        .navigationTitle("You and \(name)")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+        .refreshable { await load() }
+        .screenIdentifier("shared-between")
+    }
+
+    private func load() async {
+        if phase.value == nil { phase = .loading }
+        do { phase = .loaded(try await services.plans.sharedBetween(otherID: friendID)) }
+        catch { if phase.value == nil { phase = .failed(session.handle(error)) } }
     }
 }

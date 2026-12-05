@@ -65,6 +65,10 @@ enum AppRoute: Hashable, Sendable {
     case list(UUID)
     /// The lists someone has shared with you, from their profile.
     case sharedLists(name: String, lists: [PlaceList])
+    /// Trips you and a friend are both on, from their profile.
+    case tripsWith(UUID, name: String)
+    /// Everything you and a friend have sent each other, from their profile.
+    case sharedBetween(UUID, name: String)
     case taste
     case member(UUID)
     case activity(UUID)
@@ -198,7 +202,7 @@ final class AppRouter {
     static func screenName(_ route: AppRoute) -> String {
         let names = ["experience": "experience-detail", "city": "city-page", "cityAt": "city-page", "country": "country-page",
                      "region": "country-page", "member": "profile-root", "ownProfile": "profile-root", "trip": "trip-detail",
-                     "list": "place-list-detail", "lists": "place-lists", "sharedLists": "shared-lists", "receivedShares": "received-shares",
+                     "list": "place-list-detail", "lists": "place-lists", "sharedLists": "shared-lists", "tripsWith": "trips-with", "sharedBetween": "shared-between", "receivedShares": "received-shares",
                      "trips": "trips", "wishlist": "wishlist", "taste": "taste-editor", "settings": "settings",
                      "editProfile": "edit-profile", "activity": "log-post", "notifications": "notifications",
                      "followGraph": "follow-list", "memberList": "member-lists", "sharedWants": "shared-wants",

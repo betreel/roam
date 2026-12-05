@@ -356,6 +356,10 @@ extension FixtureBackend: PlanService {
         visits[visitID]?.companionIDs.removeAll { $0 == me }
     }
 
+    func sharedBetween(otherID: UUID) async throws -> [DirectShare] {
+        try await sharedWithMe().filter { $0.sender.id == otherID }
+    }
+
     func sharedWithMe() async throws -> [DirectShare] {
         let me = try await authenticatedActor()
         return shares.values.filter { $0.recipient == me && areFriends(me, $0.sender) }

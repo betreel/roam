@@ -362,6 +362,8 @@ protocol PlanService: AnyObject, Sendable {
     func setListItem(listID: UUID, experienceID: UUID, note: String, present: Bool) async throws
     func share(_ target: ShareTarget, with recipient: UUID, message: String, operationID: UUID) async throws
     func sharedWithMe() async throws -> [DirectShare]
+    /// Everything you and one friend have sent each other, newest first.
+    func sharedBetween(otherID: UUID) async throws -> [DirectShare]
     func listRecipients(listID: UUID) async throws -> [MemberSummary]
     func revokeListShare(listID: UUID, recipientID: UUID) async throws
     func removeMyVisitTag(visitID: UUID) async throws

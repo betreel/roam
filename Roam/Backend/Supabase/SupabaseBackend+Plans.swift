@@ -184,6 +184,7 @@ extension SupabaseBackend: PlanService {
     }
 
     func sharedWithMe() async throws -> [DirectShare] { try await rpc("shared_with_me") }
+    func sharedBetween(otherID: UUID) async throws -> [DirectShare] { try await rpc("shared_between", ["p_other": RPC.uuid(otherID)]) }
 
     func listRecipients(listID: UUID) async throws -> [MemberSummary] {
         try await rpc("list_recipients", ["p_list_id": RPC.uuid(listID)])

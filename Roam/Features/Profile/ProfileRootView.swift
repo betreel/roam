@@ -387,16 +387,10 @@ struct ProfileGlobeView: View {
                 SocialNavigationRow(title: "Lists", symbol: "list.bullet", tint: PlaceState.wishlist.markerColor) { router.push(.lists) }
                     .accessibilityIdentifier("profile-lists")
             } else if !model.sharedLists.isEmpty {
-                // The lists they've shared with you, as one Lists row like your own: one opens straight away.
+                // The lists they've shared with you, as one Lists row like your own.
                 RowSeparator()
-                SocialNavigationRow(title: "Lists", symbol: "list.bullet",
-                                    subtitle: model.sharedLists.map(\.title).joined(separator: ", "),
-                                    tint: PlaceState.wishlist.markerColor) {
-                    if model.sharedLists.count == 1, let only = model.sharedLists.first {
-                        router.push(.list(only.id))
-                    } else {
-                        router.push(.sharedLists(name: value.member.displayName, lists: model.sharedLists))
-                    }
+                SocialNavigationRow(title: "Lists", symbol: "list.bullet", tint: PlaceState.wishlist.markerColor) {
+                    router.push(.sharedLists(name: value.member.displayName, lists: model.sharedLists))
                 }
                 .accessibilityIdentifier("profile-lists")
             }
@@ -413,6 +407,18 @@ struct ProfileGlobeView: View {
                 RowSeparator()
                 SocialNavigationRow(title: "Sent to you", symbol: "paperplane", tint: .indigo) { router.push(.receivedShares) }
                     .accessibilityIdentifier("open-received-shares")
+            } else if value.relationship.friendState == .friends {
+                // A friend's: the trips you're both on, and everything you've sent each other.
+                RowSeparator()
+                SocialNavigationRow(title: "Trips", symbol: PlaceState.planned.markerSymbol, tint: PlaceState.planned.markerColor) {
+                    router.push(.tripsWith(userID, name: value.member.displayName))
+                }
+                .accessibilityIdentifier("profile-trips")
+                RowSeparator()
+                SocialNavigationRow(title: "Shared between you", symbol: "paperplane", tint: .indigo) {
+                    router.push(.sharedBetween(userID, name: value.member.displayName))
+                }
+                .accessibilityIdentifier("profile-shared-between")
             }
         }
         .roamCard(padding: Theme.Spacing.m)
