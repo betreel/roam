@@ -134,7 +134,7 @@ over it.
     shared lists with you, opening a page of them.
   - **Passport:** opens their passport (see below). Anyone's opens; it counts only logs whose audience includes you.
   - On your own: **Trips** (see below) and **Sent to you**. On a friend's: **Trips** (the trips you're both on) and
-    **Shared between you** (everything you've sent each other, newest first, as Sent to you cards).
+    **Shared** (everything you've sent each other, newest first, as Sent to you cards).
 - **Home cities** (rows with a black house), under the rows. Each opens its city page. Long-press one of your own to
   remove it.
 - **Activity:** their logs that you can see, newest first, as on the Friends tab.

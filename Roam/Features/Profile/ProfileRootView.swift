@@ -415,7 +415,7 @@ struct ProfileGlobeView: View {
                 }
                 .accessibilityIdentifier("profile-trips")
                 RowSeparator()
-                SocialNavigationRow(title: "Shared between you", symbol: "paperplane", tint: .indigo) {
+                SocialNavigationRow(title: "Shared", symbol: "paperplane", tint: .indigo) {
                     router.push(.sharedBetween(userID, name: value.member.displayName))
                 }
                 .accessibilityIdentifier("profile-shared-between")

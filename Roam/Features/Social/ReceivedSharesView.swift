@@ -221,6 +221,7 @@ struct PickCard: View {
     /// The note's height in full and as shown (one line until opened): tapping opens it when it doesn't all fit.
     @State private var fullHeight: CGFloat = 0
     @State private var shownHeight: CGFloat = 0
+    @State private var lineWidth: CGFloat = 0
 
     var body: some View {
         // The photo, with its name and where it is across the top and the friend's note set into the bottom as a
@@ -267,11 +268,20 @@ struct PickCard: View {
                 Text(share.sender.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Roam.ink)
                     .highPriorityGesture(TapGesture().onEnded { openSender() })
                     .accessibilityAddTraits(.isButton)
-                Text(share.message.isEmpty ? "Sent you this" : share.message)
+                Text(share.message.isEmpty ? "Sent you this" : (expanded ? share.message : wholeWords(share.message)))
                     .font(.subheadline).foregroundStyle(share.message.isEmpty ? Roam.inkMuted : Roam.ink)
                     .lineLimit(expanded ? nil : 1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { shownHeight = $0.height; lineWidth = $0.width }
+                    // Tapping the message opens a long one out over more of the photo; tapping again shrinks it.
+                    .contentShape(Rectangle())
+                    .highPriorityGesture(TapGesture().onEnded {
+                        guard expanded || fullHeight > shownHeight + 1 else { return }
+                        TapRecorder.named("foryou-pick-expand")
+                        withAnimation(.spring(duration: 0.3)) { expanded.toggle() }
+                    })
+                    .accessibilityHint(expanded ? "Shows less" : (fullHeight > shownHeight + 1 ? "Shows the whole message" : ""))
                     // The same note laid out in full at the same width, unseen, to tell whether it's cut short.
                     .background(alignment: .topLeading) {
                         Text(share.message).font(.subheadline)
@@ -289,15 +299,24 @@ struct PickCard: View {
         .frame(maxWidth: .infinity)
         // Frosted glass, so the photo shows through behind it.
         .background(MessageBubble().fill(.thinMaterial))
-        // Tapping the message opens a long one out over more of the photo, and tapping again shrinks it; it never leaves the
-        // page. Only the picture and name (their profile) and the photo around it (what they sent) go anywhere.
+        // The bubble never leaves the page: only the picture and name (their profile) and the photo around it (what they
+        // sent) go anywhere. A tap on the bubble's empty space does nothing.
         .contentShape(MessageBubble())
-        .highPriorityGesture(TapGesture().onEnded {
-            guard expanded || fullHeight > shownHeight + 1 else { return }
-            TapRecorder.named("foryou-pick-expand")
-            withAnimation(.spring(duration: 0.3)) { expanded.toggle() }
-        })
-        .accessibilityHint(expanded || fullHeight > shownHeight + 1 ? (expanded ? "Shows less" : "Shows the whole message") : "")
+        .onTapGesture { TapRecorder.named("foryou-pick-bubble") }
+    }
+
+    /// The note cut to the whole words that fit on one line, then "…" ("Get the…", never "Get the t…").
+    private func wholeWords(_ text: String) -> String {
+        let font = UIFont.preferredFont(forTextStyle: .subheadline)
+        func width(_ string: String) -> CGFloat { (string as NSString).size(withAttributes: [.font: font]).width }
+        guard lineWidth > 0, width(text) > lineWidth else { return text }
+        var words = text.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        while words.count > 1 {
+            words.removeLast()
+            let candidate = words.joined(separator: " ").trimmingCharacters(in: .punctuationCharacters) + "…"
+            if width(candidate) <= lineWidth { return candidate }
+        }
+        return text
     }
 
     /// Their picture or name opens their profile; the rest of the card, message included, opens what they sent.
