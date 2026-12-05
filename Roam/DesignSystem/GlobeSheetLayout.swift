@@ -110,6 +110,8 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
     @State private var headerHeight: CGFloat?
     /// The header as it is when minimised, which sets the minimised height; kept apart so it can't move mid-drag.
     @State private var peekHeaderHeight: CGFloat?
+    /// The header's height as last measured, mid-drag included.
+    @State private var latestHeaderHeight: CGFloat?
     @State private var snapping = false
     @State private var contentScrolled = false
     @State private var scroll = ScrollPosition(edge: .top)
@@ -354,9 +356,18 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
         // The content's room under the header follows it always; the minimised height only takes it while minimised.
         // Never mid-drag: re-measuring as the card moves shifted the content under the finger.
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            // Always noted; only taken once the finger lets go, so the content doesn't shift under it mid-drag.
+            latestHeaderHeight = height
             guard dragOffset == 0 else { return }
             headerHeight = height
             if detent == .peek { peekHeaderHeight = height }
+        }
+        // A header that changed size mid-drag (the small bubble swiped straight up into the full header) is taken as
+        // soon as the drag ends; otherwise the content kept the bubble's small top gap and ran under the header.
+        .onChange(of: dragOffset == 0) { _, settled in
+            guard settled, let latestHeaderHeight else { return }
+            headerHeight = latestHeaderHeight
+            if detent == .peek { peekHeaderHeight = latestHeaderHeight }
         }
         .contentShape(Rectangle())
         .onTapGesture { TapRecorder.named("globesheetlayout.handle"); if headerTapToggles { setDetent(detent == .half ? .full : .half) } }
