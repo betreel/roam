@@ -117,8 +117,8 @@ The third tab (it was My Places). There's no profile picture at the top of the t
 Anyone else's profile opens the same way from their name.
 
 A full-screen satellite globe of the person's places (been, then going on your own, then saved), with a swipe-up card
-over it. Countries are shaded green, blue or yellow; the US, Canada, Australia, China, India and Russia by state,
-province or territory instead, each with its own border. Each landmass
+over it. Places shade their state, province or territory green, blue or yellow (the UK by its four nations), each with its own
+border; a country too small to have regions in the outlines shades as a whole. Each landmass
 shades on its own, so every island needs a place of its own (Oslo shades mainland Norway, not Svalbard). A whole
 country saved shades all of it, every island included (just one region for a saved state), unless a place there
 already shades a piece green or blue.

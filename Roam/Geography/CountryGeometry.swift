@@ -13,7 +13,7 @@ struct CountryShape: @unchecked Sendable {
 final class CountryGeometry: @unchecked Sendable {
     static let shared = CountryGeometry()
 
-    static let sourceDescription = "Natural Earth 1:110m Admin 0 Countries v5.1.2 and 1:50m Admin 1 States and Provinces (public domain)"
+    static let sourceDescription = "Natural Earth 1:110m Admin 0 Countries v5.1.2, 1:10m Admin 1 States and Provinces and 1:50m Map Units (public domain)"
 
     private let lock = NSLock()
     private var shapes: [String: CountryShape]?
@@ -86,8 +86,25 @@ final class CountryGeometry: @unchecked Sendable {
         return best
     }
 
-    /// Countries shaded by state, province or territory instead of as a whole.
-    static let shadedBySubdivision: Set<String> = ["US", "CA", "AU", "CN", "IN", "RU"]
+    /// Countries shaded by state, province or territory instead of as a whole: every one the bundled regions cover (all
+    /// but the smallest). The UK by its four nations.
+    static var shadedBySubdivision: Set<String> { shared.subdivisionCountries }
+
+    var subdivisionCountries: Set<String> {
+        _ = loadSubdivisionsIfNeeded()
+        lock.lock(); defer { lock.unlock() }
+        return countriesWithSubdivisions
+    }
+
+    private var countriesWithSubdivisions: Set<String> = []
+
+    /// Reads the outlines ahead of time (off the main thread), so the globe doesn't stall the first time it shades them.
+    static func preload() {
+        Task.detached(priority: .utility) {
+            _ = shared.allCodes
+            _ = shared.subdivisionCountries
+        }
+    }
 
     func subdivision(_ code: String) -> CountryShape? { loadSubdivisionsIfNeeded()[code.uppercased()] }
 
@@ -122,14 +139,15 @@ final class CountryGeometry: @unchecked Sendable {
 
     private var subdivisions: [String: CountryShape]?
 
-    /// Natural Earth 1:50m Admin 1 (public domain), trimmed to the countries shaded by subdivision.
+    /// Natural Earth 1:10m Admin 1 states and provinces for every country, the UK as its four nations from the 1:50m map
+    /// units (both public domain), simplified to about 2 km for the globe.
     @discardableResult
     private func loadSubdivisionsIfNeeded() -> [String: CountryShape] {
         lock.lock()
         defer { lock.unlock() }
         if let subdivisions { return subdivisions }
         var result: [String: CountryShape] = [:]
-        if let url = bundle.url(forResource: "subdivisions-50m", withExtension: "geojson"),
+        if let url = bundle.url(forResource: "regions-10m", withExtension: "geojson"),
            let data = try? Data(contentsOf: url),
            let objects = try? MKGeoJSONDecoder().decode(data) {
             for case let feature as MKGeoJSONFeature in objects {
@@ -145,6 +163,7 @@ final class CountryGeometry: @unchecked Sendable {
                 result[code] = CountryShape(isoCode: code, name: properties["name"] as? String ?? code, polygons: polygons)
             }
         }
+        countriesWithSubdivisions = Set(result.keys.compactMap { $0.split(separator: "-").first.map(String.init) })
         subdivisions = result
         return result
     }

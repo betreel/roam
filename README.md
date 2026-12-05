@@ -140,6 +140,7 @@ Migrations from `20261101…` on in `supabase/migrations/` are each named for wh
 | Photo cards, home and trip cards, Trips and Wishlist pages | `Roam/Features/Lists/MyPlacesTabs.swift` |
 | Profile tab and anyone's profile (globe and card) | `Roam/Features/Profile/ProfileRootView.swift` |
 | Passport | `Roam/Features/Lists/MyPlacesSections.swift` (`PassportView`) |
+| Globe outlines (countries, regions, landmasses) | `Roam/Geography/CountryGeometry.swift`, `Roam/Resources/Geo/` (Natural Earth, public domain) |
 | Photos, gallery, Wikipedia | `Roam/Places/PlaceBackground.swift` |
 | Discover / city / country | `Roam/Features/ForYou/` |
 | Suggestions: reason lines, order, taste lean | `Roam/Domain/Suggestions.swift` |
