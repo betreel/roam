@@ -108,6 +108,8 @@ struct AccountSearchResults: View {
                             Image(systemName: picked ? "checkmark.circle.fill" : "circle")
                                 .font(.title3)
                                 .foregroundStyle(picked ? Roam.friends : Roam.inkFaint)
+                                // In a touch from the card's edge, as Owner sits on a trip's People card.
+                                .padding(.trailing, Theme.Spacing.xs)
                         }
                         .padding(.vertical, Theme.Spacing.s)
                         .contentShape(Rectangle())
