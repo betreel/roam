@@ -266,8 +266,9 @@ tapping another place or pin swaps the card to it.
     on their profile. Accepted members can edit the itinerary and dates, log their own visits, and leave.
 - **People:** the owner, then each member. The owner swipes a member left for a small red pill with a person-and-×
   icon, which takes them off the trip (or cancels their invitation) straight away. The owner's own row doesn't swipe.
-  Across the bottom of the card is a full-width bubble: an orange **Invite a friend** for the owner (choose a friend to
-  invite), or a red **Leave trip** for a member, which asks once before you leave.
+  Across the bottom of the card is a full-width bubble: an orange **Invite a friend** for the owner, or a red
+  **Leave trip** for a member, which asks once before you leave. Invite a friend opens Invite to trip: tick as many
+  friends as you like (people already on the trip aren't listed), then Invite, which is off until someone's ticked.
 - **Places:**
   - **One country:** each city as a big photo card that opens the city.
   - **Several countries:** one card per country, with the country's photo on top (opens the country) and its cities as

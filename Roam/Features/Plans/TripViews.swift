@@ -144,9 +144,18 @@ struct TripDetailView: View {
         }
         .sheet(isPresented: $inviting) {
             if let value = detail.value {
-                FriendSelectionSheet(title: "Invite to trip", action: "Invite", excluding: Set(value.members.map(\.id))) { selected in
-                    guard let member = selected.first else { return }
-                    try await services.plans.setTripMembership(tripID: tripID, memberID: member, action: .invite)
+                // Pick as many friends as you like; each gets their own invitation.
+                FriendSelectionSheet(title: "Invite to trip", action: "Invite", multiple: true, needsSomeone: true,
+                                     excluding: Set(value.members.map(\.id))) { selected in
+                    do {
+                        for member in selected {
+                            try await services.plans.setTripMembership(tripID: tripID, memberID: member, action: .invite)
+                        }
+                    } catch {
+                        // Whoever was invited before the failure still shows.
+                        await load()
+                        throw error
+                    }
                     await load()
                 }
             }
