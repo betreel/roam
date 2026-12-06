@@ -84,7 +84,7 @@ struct PlaceBrowserView: View {
         .navigationTitle(currentPlace?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+        .toolbar { if connection.isOnline { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } } }
         .task { await loadMine() }
         .onChange(of: library.revision) { _, _ in Task { await loadMine() } }
         .onChange(of: selection) { _, picked in
@@ -858,6 +858,7 @@ enum PlannedPlaces {
 private struct PlacePageChrome: ViewModifier {
     let enabled: Bool
     let title: String
+    @Environment(ConnectionMonitor.self) private var connection
 
     func body(content: Content) -> some View {
         if enabled {
@@ -867,8 +868,9 @@ private struct PlacePageChrome: ViewModifier {
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    // The card over the map names the place; the bar stays clear so the map shows through.
-                    ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+                    // The card over the map names the place; the bar stays clear so the map shows through. Offline the
+                    // plain page puts the name there once you scroll.
+                    if connection.isOnline { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
                 }
         } else {
             content

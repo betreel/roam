@@ -96,7 +96,7 @@ struct CityPageView: View {
         .navigationTitle(destination.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+        .toolbar { if connection.isOnline { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } } }
         // Searching wants room for the results.
         .onChange(of: searching) { _, focused in
             guard focused, detent != .full else { return }

@@ -76,9 +76,21 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
             // Clear of the tab bar floating over the bottom.
             .padding(.bottom, Theme.Spacing.xxl + RoamTabBar.reservedHeight)
         }
+        // Scrolled past the title, the name sits in the middle of the bar, as on a country's page.
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 44 } action: { _, past in
+            withAnimation(.easeInOut(duration: 0.2)) { pageScrolledPastTitle = past }
+        }
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(headerLabel).font(.headline).foregroundStyle(Roam.ink).lineLimit(1)
+                    .opacity(pageScrolledPastTitle ? 1 : 0).accessibilityHidden(!pageScrolledPastTitle)
+            }
+        }
         .background(Roam.paper.ignoresSafeArea())
         .refreshable { await onRefresh() }
     }
+
+    @State private var pageScrolledPastTitle = false
 
     private var cardOverMap: some View {
         ZStack(alignment: .bottom) {

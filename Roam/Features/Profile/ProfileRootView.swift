@@ -311,7 +311,7 @@ struct ProfileGlobeView: View {
                     .tapID("recenter-globe")
             }
         }
-        ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+        if connection.isOnline { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
         if !isSelf, let value = profile?.profile.value {
             ToolbarItem(placement: .topBarTrailing) { overflow(value) }
         }
