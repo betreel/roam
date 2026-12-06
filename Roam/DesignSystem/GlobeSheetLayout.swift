@@ -64,25 +64,42 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
         if locksFull { page } else { cardOverMap }
     }
 
+    /// Like Discover: reading down tucks the top buttons away, any move back up brings them back. The page keeps a fixed
+    /// top margin (the tallest the bar has been), so hiding the bar never moves what's under your finger.
     private var page: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-                // The header's parts stay together as on the card (a place's Log, Save and Send sit just under its name).
-                VStack(alignment: .leading, spacing: 2) { header() }
-                content()
+        GeometryReader { proxy in
+            ZStack(alignment: .top) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                        // The header's parts stay together as on the card (a place's Log, Save and Send sit just under its name).
+                        VStack(alignment: .leading, spacing: 2) { header() }
+                        content()
+                    }
+                    .padding(.horizontal, Theme.Spacing.l)
+                    .padding(.top, Theme.Spacing.s + pageTopInset)
+                    // Clear of the tab bar floating over the bottom.
+                    .padding(.bottom, Theme.Spacing.xxl + RoamTabBar.reservedHeight)
+                }
+                .ignoresSafeArea(.container, edges: .top)
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { old, new in
+                    if (new > 1) != pageScrolled { withAnimation(.easeOut(duration: 0.15)) { pageScrolled = new > 1 } }
+                    // Scrolled past the title, the name sits in the middle of the bar, as on a country's page.
+                    if (new > 44) != pageScrolledPastTitle { withAnimation(.easeInOut(duration: 0.2)) { pageScrolledPastTitle = new > 44 } }
+                    if new <= 40 || new < old - 4 { if pageBarsHidden { withAnimation(.easeOut(duration: 0.2)) { pageBarsHidden = false } } }
+                    else if new > old && !pageBarsHidden { withAnimation(.easeOut(duration: 0.2)) { pageBarsHidden = true } }
+                }
+                // As soon as the page moves, the buttons float on the fade, not on the page's text.
+                if pageScrolled && !pageBarsHidden {
+                    ScrolledTitleFade(depth: Theme.Spacing.xl).transition(.opacity).allowsHitTesting(false)
+                }
             }
-            .padding(.horizontal, Theme.Spacing.l)
-            .padding(.top, Theme.Spacing.s)
-            // Clear of the tab bar floating over the bottom.
-            .padding(.bottom, Theme.Spacing.xxl + RoamTabBar.reservedHeight)
+            .onAppear { pageTopInset = max(pageTopInset, proxy.safeAreaInsets.top) }
+            .onChange(of: proxy.safeAreaInsets.top) { _, top in pageTopInset = max(pageTopInset, top) }
         }
-        // Scrolled past the title, the name sits in the middle of the bar, as on a country's page.
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 44 } action: { _, past in
-            withAnimation(.easeInOut(duration: 0.2)) { pageScrolledPastTitle = past }
-        }
+        .toolbarVisibility(pageBarsHidden ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(headerLabel).font(.headline).foregroundStyle(Roam.ink).lineLimit(1)
+                Text(headerLabel).font(.headline).foregroundStyle(pageScrolled ? .white : Roam.ink).lineLimit(1)
                     .opacity(pageScrolledPastTitle ? 1 : 0).accessibilityHidden(!pageScrolledPastTitle)
             }
         }
@@ -91,6 +108,9 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
     }
 
     @State private var pageScrolledPastTitle = false
+    @State private var pageScrolled = false
+    @State private var pageBarsHidden = false
+    @State private var pageTopInset: CGFloat = 0
 
     private var cardOverMap: some View {
         ZStack(alignment: .bottom) {
