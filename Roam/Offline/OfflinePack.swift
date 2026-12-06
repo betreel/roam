@@ -1,4 +1,5 @@
 import Foundation
+import MapKit
 
 /// Keeps the places you can reach without searching on the phone, so their pages open offline: places on trips coming
 /// up or underway first, then your wishlist, your places, the Friends feed and what's been sent to you. It reads the
@@ -61,6 +62,7 @@ final class OfflinePack {
         }.value
         let span = Log.span("offline.pack", ["places": String(ids.count), "full": fullDue ? "yes" : "no"])
         var kept = 0
+        var spots: [OfflineMaps.Spot] = []
         for start in stride(from: 0, to: ids.count, by: Self.batchSize) {
             guard services.offline.userID == userID, connection.isOnline else { break }
             let chunk = Array(ids[start..<min(start + Self.batchSize, ids.count)])
@@ -68,6 +70,7 @@ final class OfflinePack {
                 let details = try await services.experiences.details(experienceIDs: chunk)
                 await services.offline.keep(details)
                 kept += details.count
+                spots += details.map { OfflineMaps.Spot(coordinate: $0.summary.coordinate, symbol: $0.summary.iconName) }
             } catch {
                 Log.error("offline.pack", error)
                 span.end(["kept": String(kept), "result": "failed"])
@@ -77,5 +80,7 @@ final class OfflinePack {
         guard services.offline.userID == userID else { return }
         services.offline.markPacked(full: fullDue, at: now)
         span.end(["kept": String(kept)])
+        // Then their map pictures, light and dark, one at a time (MapKit draws them off the main thread).
+        await services.offlineMaps.render(spots)
     }
 }

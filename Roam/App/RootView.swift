@@ -34,6 +34,7 @@ struct RootView: View {
         // screens), when the app comes back, and when the connection returns.
         .task(id: session.userID) {
             services.offline.userID = session.userID
+            services.offlineMaps.userID = session.userID
             offlineLogs.userID = session.userID
             guard session.userID != nil else { return }
             // Logs saved offline go first: they're yours, and small.

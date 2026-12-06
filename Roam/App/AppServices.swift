@@ -29,6 +29,8 @@ final class AppServices {
     let images: ImageStore
     /// Place pages kept on the phone for offline.
     let offline: OfflinePlaces
+    /// Light and dark map pictures of saved places, for offline.
+    let offlineMaps: OfflineMaps
     /// Discover first at launch, the other tabs after it.
     let launchOrder = LaunchOrder()
     /// Where bug reports go (the backend, or nowhere in fixtures).
@@ -64,6 +66,7 @@ final class AppServices {
         self.location = LocationService(simulated: options.simulateLocation)
         self.images = ImageStore(media: backend)
         self.offline = OfflinePlaces(storage: storage)
+        self.offlineMaps = OfflineMaps(storage: storage)
         self.healthCheck = healthCheck
         self.bugReports = bugReports
         self.telemetry = telemetry

@@ -10,6 +10,10 @@ final class ConnectionMonitor {
     private(set) var isOnline = true
     /// Goes up by one each time the connection comes back after being down.
     private(set) var reconnects = 0
+    /// Goes up when someone tries to move something that can't work offline (the saved map), so the offline circle
+    /// can draw the eye to why.
+    private(set) var nudges = 0
+    func nudge() { if !isOnline { nudges += 1 } }
     /// On mobile data or a personal hotspot: big downloads wait for Wi-Fi.
     private(set) var isExpensive = false
 

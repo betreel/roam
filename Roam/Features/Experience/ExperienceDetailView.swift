@@ -31,7 +31,10 @@ final class ExperienceDetailModel {
             guard token == generation else { return }
             phase = .loaded(detail)
             refreshError = nil
-            Task { await services.offline.keep([detail]) }
+            Task {
+                await services.offline.keep([detail])
+                await services.offlineMaps.render([OfflineMaps.Spot(coordinate: detail.summary.coordinate, symbol: detail.summary.iconName)])
+            }
             // Google's photo and rating arrive in the background on the first visit, then the page refreshes once.
             if detail.summary.googleRating == nil || detail.summary.photoURL == nil,
                await services.plans.refreshGoogleDetails(experienceIDs: [experienceID]), token == generation,
@@ -56,6 +59,7 @@ final class ExperienceDetailModel {
 struct PlaceBrowserView: View {
     let startID: UUID
 
+    @Environment(ConnectionMonitor.self) private var connection
     @Environment(AppServices.self) private var services
     @Environment(SessionStore.self) private var session
     @Environment(LibraryStore.self) private var library
@@ -71,7 +75,14 @@ struct PlaceBrowserView: View {
     var body: some View {
         let id = current ?? startID
         ZStack {
-            map
+            // Offline, the saved black-and-white picture of the place's map, its marker just above the card (the live map as a
+            // last resort).
+            if !connection.isOnline, let place = currentPlace, place.id == id {
+                OfflineMapPicture(coordinate: place.coordinate, lift: 12, nudgesWhenTouched: true) { map }
+                    .ignoresSafeArea()
+            } else {
+                map
+            }
             // Only the card changes between places; the map underneath stays where it is.
             ExperienceDetailView(experienceID: id, overMap: true, startDetent: .half,
                                  onLoaded: { place in placeOnMap(place) },

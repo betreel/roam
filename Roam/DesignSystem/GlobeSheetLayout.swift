@@ -245,6 +245,9 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: contentScrolled)
+                // Swapped at once for the bubble's layout (and back): faded, the old card slid up the screen as a ghost
+                // while the bubble settled.
+                .transition(.identity)
             } else {
                 VStack(spacing: 0) {
                     // The grabber, title and buttons stay put; the rest scrolls beneath them.
@@ -252,6 +255,7 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
                     scroller(topInset: 0, fadesUnderHeader: true)
                         .frame(height: floating && drag == 0 ? 0 : nil)
                 }
+                .transition(.identity)
             }
         }
         .frame(height: floating && drag == 0 ? nil : fullHeight - bottomMargin, alignment: .top)

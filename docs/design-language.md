@@ -183,6 +183,10 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
   a grey one, and a waiting log has a small `wifi.slash` in `inkMuted` on the right.
 - **Comparison options** (Undo, Too tough, Skip under "Which did you like more?"): grey `PillButtonStyle` bubbles, side
   by side and centred.
+- **Offline maps:** `OfflineMapPicture` stands in for a live map offline: the saved picture filling the space, the map
+  in black and white (so it's clearly not live) with Apple's own marker drawn in, black (white with a black symbol in dark mode), lifted where a card's text needs
+  room. Never a hand-drawn pin. `MapStill` and the place page switch to it by themselves. On a place page, dragging or
+  pinching it gives the offline circle a quick bounce (`ConnectionMonitor.nudge()`), since the map can't move.
 - **Offline errors:** `InlineRetryView` given the offline message draws a quiet line instead of its card: `wifi.slash`
   and "Not available offline" in `.subheadline`, `inkMuted`, centred, no button (it reloads on reconnecting). A screen
   that already shows something keeps it and shows no error for a lost connection. `InlineRetryView` retries by

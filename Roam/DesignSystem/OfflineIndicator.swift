@@ -7,6 +7,7 @@ struct OfflineIndicator: View {
     static let size: CGFloat = 48
 
     @Environment(ConnectionMonitor.self) private var connection
+    @State private var pulsing = false
 
     var body: some View {
         if !connection.isOnline {
@@ -20,6 +21,16 @@ struct OfflineIndicator: View {
                 .accessibilityElement()
                 .accessibilityLabel("You're offline")
                 .accessibilityIdentifier("offline-indicator")
+                // A quick bounce when something was tried that needs the connection (dragging the saved map).
+                .scaleEffect(pulsing ? 1.25 : 1)
+                .roamHaptic(.impact(weight: .light), trigger: connection.nudges)
+                .onChange(of: connection.nudges) {
+                    withAnimation(.spring(duration: 0.18)) { pulsing = true }
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(220))
+                        withAnimation(.spring(duration: 0.3, bounce: 0.4)) { pulsing = false }
+                    }
+                }
                 .transition(.scale.combined(with: .opacity))
         }
     }

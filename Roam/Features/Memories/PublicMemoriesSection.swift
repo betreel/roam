@@ -225,7 +225,8 @@ struct FriendMemoriesSection: View {
             .accessibilityIdentifier("detail-own-review")
     }
 
-    private func line(member: MemberSummary, name: String, date: VisitDate?, score: Score?, opensVisits: Bool = false) -> some View {
+    /// A person's row: no chevron (tapping a friend opens their profile).
+    private func line(member: MemberSummary, name: String, date: VisitDate?, score: Score?) -> some View {
         HStack(spacing: Theme.Spacing.m) {
             AvatarView(member: member, size: 48)
             VStack(alignment: .leading, spacing: -2) {
@@ -238,10 +239,6 @@ struct FriendMemoriesSection: View {
                 stars(score.formatted)
                     .accessibilityLabel("Rated \(score.formatted) out of 5")
             }
-            if opensVisits {
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                    .foregroundStyle(Roam.inkMuted).accessibilityHidden(true)
-            }
         }
         .padding(.vertical, Theme.Spacing.s)
         .contentShape(Rectangle())
@@ -251,7 +248,7 @@ struct FriendMemoriesSection: View {
         Button { onOpenVisits(memory.author) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 line(member: memory.author, name: memory.author.displayName, date: memory.visitDate,
-                     score: memory.score, opensVisits: true)
+                     score: memory.score)
                 if let companions = memory.companions, !companions.isEmpty {
                     Text("With \(companions.map(\.displayName).formatted(.list(type: .and)))")
                         .font(.footnote).foregroundStyle(Roam.inkMuted)
