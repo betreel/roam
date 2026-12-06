@@ -85,7 +85,31 @@ struct InlineRetryView: View {
         self.retry = retry
     }
 
+    /// No connection: a quiet line instead of a warning card. The offline circle already says why, and it reloads by
+    /// itself when the connection is back.
+    private var isOffline: Bool { RoamError.offline.errorDescription.map(message.contains) ?? false }
+
     var body: some View {
+        Group {
+            if isOffline { offlineLine } else { card }
+        }
+        .onChange(of: connection.reconnects) {
+            guard retriesOnReconnect ?? (retryTitle != "Dismiss") else { return }
+            Log.action("connection.auto_retry")
+            retry()
+        }
+    }
+
+    private var offlineLine: some View {
+        Label("Not available offline", systemImage: "wifi.slash")
+            .font(.subheadline)
+            .foregroundStyle(Roam.inkMuted)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Theme.Spacing.l)
+            .accessibilityIdentifier("inline-error")
+    }
+
+    private var card: some View {
         HStack(alignment: .top, spacing: Theme.Spacing.m) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(Theme.fine)
@@ -105,11 +129,6 @@ struct InlineRetryView: View {
         .background(RoundedRectangle(cornerRadius: Theme.cornerRadius).fill(Theme.fineFill.opacity(0.6)))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("inline-error")
-        .onChange(of: connection.reconnects) {
-            guard retriesOnReconnect ?? (retryTitle != "Dismiss") else { return }
-            Log.action("connection.auto_retry")
-            retry()
-        }
     }
 }
 

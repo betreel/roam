@@ -8,6 +8,9 @@ struct RootView: View {
     @Environment(DestinationStore.self) private var destinations
     @Environment(ActivityChangeStore.self) private var activityChanges
     @Environment(SettingsStore.self) private var settingsStore
+    @Environment(ConnectionMonitor.self) private var connection
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var offlinePack: OfflinePack?
 
     var body: some View {
         Group {
@@ -26,6 +29,17 @@ struct RootView: View {
         .environment(\.roamDistanceUnit, settingsStore.applied.distanceUnit)
         .environment(\.roamHapticsEnabled, settingsStore.applied.hapticsEnabled)
         .task { await session.bootstrap() }
+        // Keeps reachable places on the phone for offline: a little after signing in (so it never slows the first
+        // screens), when the app comes back, and when the connection returns.
+        .task(id: session.userID) {
+            services.offline.userID = session.userID
+            guard session.userID != nil else { return }
+            try? await Task.sleep(for: .seconds(8))
+            await refreshOfflinePack()
+        }
+        .onChange(of: connection.reconnects) { Task { await refreshOfflinePack() } }
+        // Coming back from the background only: at launch the task above waits, so it never slows the first screens.
+        .onChange(of: scenePhase) { old, phase in if phase == .active, old == .background { Task { await refreshOfflinePack() } } }
         .onChange(of: session.userID) { _, _ in
             library.reset()
             destinations.reset()
@@ -33,6 +47,12 @@ struct RootView: View {
             settingsStore.reset()
             router.reset(initialTab: services.options.initialTab ?? .forYou)
         }
+    }
+
+    private func refreshOfflinePack() async {
+        let pack = offlinePack ?? OfflinePack(services: services)
+        offlinePack = pack
+        await pack.refreshIfDue(connection: connection)
     }
 
     @ViewBuilder private var content: some View {

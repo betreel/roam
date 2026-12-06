@@ -50,7 +50,15 @@ struct LogPostView: View {
         .navigationTitle("Post")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            if model == nil { model = ActivityDetailModel(activityID: visitID, service: services.feed) }
+            if model == nil {
+                let model = ActivityDetailModel(activityID: visitID, service: services.feed)
+                // Opens straight away (and offline) on the post as the Friends feed last saw it.
+                if let me = session.userID,
+                   let saved = services.storage.read([ActivityItem].self, name: "friends-feed", userID: me)?.first(where: { $0.id == visitID }) {
+                    model.seed(saved)
+                }
+                self.model = model
+            }
             await model?.load()
             if focusComment { composerFocused = true }
         }
@@ -100,7 +108,7 @@ struct LogPostView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Theme.Spacing.l)
                 .accessibilityIdentifier("comments-empty")
-            } else if !model.commentsLoaded {
+            } else if !model.commentsLoaded && model.commentsError == nil && model.loadError == nil {
                 SkeletonResults(kind: .people, rows: 3)
             }
             ForEach(model.comments) { comment in

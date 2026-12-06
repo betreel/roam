@@ -58,7 +58,8 @@ final class ForYouModel {
             cityPhase = .loaded(found)
         } catch {
             guard token == cityGeneration, !(error is CancellationError) else { return }
-            cityPhase = .failed(error.roamMessage)
+            // A failed refresh keeps the cities already showing (last time's, offline).
+            if cityPhase.value == nil { cityPhase = .failed(error.roamMessage) }
         }
     }
 

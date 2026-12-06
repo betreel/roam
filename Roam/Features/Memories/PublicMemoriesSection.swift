@@ -13,6 +13,8 @@ final class PublicMemoriesModel {
     private(set) var isLoading = false
     private(set) var loadingMore = false
     private(set) var error: String?
+    /// The first load got no answer because the connection is down; the place page leaves this card out until it's back.
+    private(set) var unreachable = false
     private(set) var pageError: String?
     private(set) var nextCursor: String?
     private(set) var authError: RoamError?
@@ -39,6 +41,7 @@ final class PublicMemoriesModel {
             nextCursor = page.nextCursor
             hasLoaded = true
             error = nil
+            unreachable = false
             pageError = nil
         } catch {
             guard token == generation, !(error is CancellationError) else { return }
@@ -69,6 +72,7 @@ final class PublicMemoriesModel {
     private func record(_ error: Error) {
         if discardUnavailableFriendVisits(error) { return }
         self.error = error.roamMessage
+        unreachable = !hasLoaded && error.isConnectionProblem
         if let error = error as? RoamError, error == .sessionExpired || error == .notSignedIn { authError = error }
     }
 

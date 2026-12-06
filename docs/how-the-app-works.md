@@ -45,6 +45,11 @@ How Roam's data model, backend and code fit together. For every screen and what 
     reloaded on switching tabs: only on pull to refresh, after your own changes, or coming back after 10+ minutes.
   - Offline: `ConnectionMonitor` watches the system's network path. While it's down a no-wifi circle shows at the top
     right of every page, and when it's back any Try again card on screen reloads itself.
+    Place pages open offline: every page opened online is kept, and the offline pack (`OfflinePack`) keeps the places
+    on upcoming and current trips, your wishlist and places, the Friends feed and Sent to you, one file each in
+    account storage (`OfflinePlaces`, up to 1,500, oldest out; wiped on sign-out). It reads the lists the app already
+    saved and fetches their pages 100 at a time (`experience_details`): on Wi-Fi at most every 6 hours, and only
+    trip places on mobile data, at most hourly. It never fetches Google photos or ratings.
   - Wikipedia blurbs are kept on the phone for a month (a page with no article for three days), in
     `Caches/wikipedia-guides.json`; Discover looks up its first ten cities' blurbs ahead of time.
 - **Set aside, not deleted:** a friend's travel profile, "new this year" and your shared wishlist. The code is all
