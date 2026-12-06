@@ -319,8 +319,10 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
         .clipShape(shape)
         // Short of fully up, the swipe belongs to the whole card, which stays put while its insides swap between the
         // bubble and the card (a swipe held by the header was dropped by that swap, so the bubble couldn't be swiped up).
+        // It outranks the buttons inside: the card carries a button along under the finger, so without that, letting go
+        // of a swipe also pressed whatever it started on.
         .contentShape(shape)
-        .simultaneousGesture(cardDrag, isEnabled: detent != .full)
+        .highPriorityGesture(cardDrag, isEnabled: detent != .full)
         .background {
             // Lowered with no tint asked for, it's exactly the glass of the floating buttons over the map.
             if floating && drag == 0 && peekOpacity == 0 {
@@ -447,7 +449,7 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
         .onTapGesture { TapRecorder.named("globesheetlayout.handle"); if headerTapToggles { setDetent(detent == .half ? .full : .half) } }
         // Fully up, dragging the header lowers the card (the content scrolls instead). Short of that, the whole card takes
         // the swipe (see `card`).
-        .simultaneousGesture(cardDrag, isEnabled: detent == .full)
+        .highPriorityGesture(cardDrag, isEnabled: detent == .full)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(headerLabel)
         .accessibilityHint(detent == .full ? "Shows the map" : "Minimizes the map")
