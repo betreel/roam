@@ -147,6 +147,13 @@ Screenshots and recordings are in the private `bug-reports` bucket (Dashboard �
 MetricKit stacks aren't symbolicated. Symbolicate them against the build's dSYM, or use TestFlight's own crash
 reports (App Store Connect → TestFlight → Crashes), which are.
 
+## Offline
+
+A report sent with no connection is kept on the phone (`OfflineBugReports`: a folder per report in Application Support,
+with its screenshots and recordings as files) and the sheet says "Saved. It sends when you're back online." Saved
+reports go, oldest first, at launch, on coming back from the background, and when the connection returns, the same
+moments offline logs are sent. While offline, the no-wifi circle sits just left of the bug button.
+
 ## GitHub issues
 
 The `bug-report-issue` edge function opens an issue for each report.

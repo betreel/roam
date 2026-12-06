@@ -42,16 +42,17 @@ struct RootView: View {
             // Logs and saves made offline go first: they're yours, and small.
             await offlineLogs.sendWaiting()
             await library.sendQueued()
+            await OfflineBugReports.shared.sendSaved(using: services.bugReports)
             try? await Task.sleep(for: .seconds(8))
             await refreshOfflinePack()
         }
         .onChange(of: connection.reconnects) {
-            Task { await offlineLogs.sendWaiting(); await library.sendQueued(); await refreshOfflinePack() }
+            Task { await offlineLogs.sendWaiting(); await library.sendQueued(); await OfflineBugReports.shared.sendSaved(using: services.bugReports); await refreshOfflinePack() }
         }
         // Coming back from the background only: at launch the task above waits, so it never slows the first screens.
         .onChange(of: scenePhase) { old, phase in
             if phase == .active, old == .background {
-                Task { await offlineLogs.sendWaiting(); await library.sendQueued(); await refreshOfflinePack() }
+                Task { await offlineLogs.sendWaiting(); await library.sendQueued(); await OfflineBugReports.shared.sendSaved(using: services.bugReports); await refreshOfflinePack() }
             }
         }
         // Logs sent from the phone: your places and the feed pick them up.

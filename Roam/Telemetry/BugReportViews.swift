@@ -134,6 +134,7 @@ struct BugReportSheet: View {
     @State private var loadingAttachment = false
     @State private var sending = false
     @State private var sent = false
+    @State private var savedOffline = false
     @State private var error: String?
     @FocusState private var focused: Bool
     @State private var noteFrame: CGRect = .zero
@@ -174,7 +175,8 @@ struct BugReportSheet: View {
                 // Laid out like Send: the note in a white card, then what's attached.
                 VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                     if sent {
-                        Label("Sent. Thanks, we'll look into it.", systemImage: "checkmark.circle.fill")
+                        Label(savedOffline ? "Saved. It sends when you're back online." : "Sent. Thanks, we'll look into it.",
+                              systemImage: savedOffline ? "wifi.slash" : "checkmark.circle.fill")
                             .font(.headline)
                             .foregroundStyle(PlaceState.visited.markerColor)
                             .roamCard()
@@ -367,6 +369,23 @@ struct BugReportSheet: View {
             sent = true
             try? await Task.sleep(for: .seconds(1.2))
             dismiss()
+        } catch let failure where failure.isConnectionProblem {
+            // Offline: kept on the phone and sent when the connection is back.
+            do {
+                let files = try await prepareAttachments()
+                let telemetry = Telemetry.shared
+                try OfflineBugReports.shared.save(BugReportDraft(description: text.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                                  screen: context.screen, attachments: files,
+                                                                  sessionID: telemetry.session.id, lastSeq: telemetry.lastSeq,
+                                                                  device: telemetry.session))
+                savedOffline = true
+                sent = true
+                try? await Task.sleep(for: .seconds(1.6))
+                dismiss()
+            } catch {
+                self.error = "Couldn't keep it on the phone. Try again when you're online."
+                Log.error("bug_report.save_offline", error)
+            }
         } catch RoamError.unavailable {
             error = "Bug reports are off right now. Try again later."
             Log.error("bug_report.send", RoamError.unavailable)
