@@ -108,6 +108,8 @@ Real Sign in with Apple (token exchange, reauthentication and revocation) needs 
     first, and the Friends and Profile tabs wait for it (at most 3 s) unless they're the open tab (`LaunchOrder`). The
     Friends feed's first page and your places (Profile) are kept the same way. The feed loads once per app open and isn't
     reloaded on switching tabs: only on pull to refresh, after your own changes, or coming back after 10+ minutes.
+  - Offline: `ConnectionMonitor` watches the system's network path. While it's down an "Offline" capsule shows above
+    the tab bar, and when it's back any Try again card on screen reloads itself.
   - Wikipedia blurbs are kept on the phone for a month (a page with no article for three days), in
     `Caches/wikipedia-guides.json`; Discover looks up its first ten cities' blurbs ahead of time.
 - **Set aside, not deleted:**

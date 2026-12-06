@@ -39,6 +39,9 @@ when you change a screen. `docs/design-language.md` covers how they look.
 - **Tab bar:** Roam's own floating glass bar with Discover, Friends and Profile. Tapping a tab always goes back to its
   home page, scrolled to the top. On screens with a full-screen map (city, place, Profile), the bar steps aside until
   the card is fully up.
+- **Offline:** while the phone has no connection, a small glass "Offline" capsule sits just above the tab bar (not on
+  screens where the bar has stepped aside, or in sheets). Nothing to tap. When the connection comes back it goes, and
+  any "Try again" card on screen reloads by itself (not ones that would redo a change, like a failed delete).
 - **Profile:** your profile and Settings are on the Profile tab; there's no picture at the top of the other tabs.
 - **Bug button (beta):** a red circle with a bug is the right-most button at the top of every page. That covers the
   tab pages, everything pushed on them, welcome, sign-in and setup. It snaps the screen, then opens **Report a bug**

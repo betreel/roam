@@ -295,7 +295,7 @@ struct ExperienceDetailView: View {
             } message: { action in Text(action.message) }
         .safeAreaInset(edge: .bottom) {
             if let actionError {
-                InlineRetryView(message: actionError, retryTitle: failedDeletion == nil ? "Dismiss" : "Try again") {
+                InlineRetryView(message: actionError, retryTitle: failedDeletion == nil ? "Dismiss" : "Try again", retriesOnReconnect: false) {
                     if let failedDeletion { Task { await confirmDeletion(failedDeletion) } } else { self.actionError = nil }
                 }.padding().background(.bar).accessibilityIdentifier("detail-action-error")
             }
