@@ -1,3 +1,0 @@
-Contrast failed | unattributed (no element reference) | id=- | label=- | frame=- | Contrast failed for SwiftUI.AccessibilityNode
-Contrast nearly passed | advisory contrast | id=- | label=- | frame=- | Contrast is not high enough for SwiftUI.AccessibilityNode unless font size is larger.
-Dynamic Type font sizes are partially unsupported | advisory dynamic type | id=notifications-mark-all | label=Mark all read | frame={{260.33333333333331, 66}, {121.66666666666669, 36}} | User will not be able to change the font size of this SwiftUI.AccessibilityNode
