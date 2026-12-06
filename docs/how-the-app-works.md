@@ -63,8 +63,9 @@ showing, Load more) show nothing (`InlineRetryView(hidesWhenOffline:)`).
     account storage (`OfflinePlaces`, up to 1,500, oldest out; wiped on sign-out). It reads the lists the app already
     saved and fetches their pages 100 at a time (`experience_details`): on Wi-Fi at most every 6 hours, and only
     trip places on mobile data, at most hourly. It never fetches Google photos or ratings.
-    Offline there are no maps: place, city and profile pages (yours and friends'), and a list's map, open with their
-    card fully up and locked there, like a country's page (`GlobeSheetLayout(locksFull:)`). A card's small map, for a
+    Offline there are no maps: place, city and profile pages (yours and friends'), and a list's map, open as a plain
+    full-screen page instead of a card over a map, like a country's page (`GlobeSheetLayout(locksFull:)`); a city's has no
+    search bar. A card's small map, for a
     place with no photo, shows the place's icon on a plain tile instead.
   - Wikipedia blurbs are kept on the phone for a month (a page with no article for three days), in
     `Caches/wikipedia-guides.json`; Discover looks up its first ten cities' blurbs ahead of time.

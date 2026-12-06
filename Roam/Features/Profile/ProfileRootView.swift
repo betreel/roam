@@ -179,8 +179,7 @@ struct ProfileGlobeView: View {
                          locksFull: !connection.isOnline,
                          scrollToTopToken: isTabRoot ? router.scrollToTopRequests[.myPlaces] ?? 0 : 0,
                          externalLift: { lift }) {
-            // Offline there's no globe: the card is fully up, like a country's page.
-            if connection.isOnline { globe } else { Theme.groupedCanvas }
+            globe
         } header: {
             header
         } content: {

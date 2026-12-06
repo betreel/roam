@@ -167,8 +167,7 @@ struct CityPageView: View {
                          floatsWhenPeeking: true, floatingBottomMargin: RoamTabBar.margin, floatingSideMargin: RoamTabBar.sideMargin,
                          collapsesHeaderOnScroll: true, floatingHeight: RoamTabBar.height, headerTapToggles: detent != .peek,
                          locksFull: !connection.isOnline) {
-            // Offline there's no map: the page is the card, fully up, like a country's.
-            if connection.isOnline { cityMap } else { Theme.groupedCanvas }
+            cityMap
         } header: {
             // Minimised, the bubble is the search bar. Opened up, a see-through search bar sits over the city's name; scroll
             // and both give way to the city's name, small and white; scroll back up and they come back down.
@@ -181,9 +180,12 @@ struct CityPageView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                    HStack(spacing: Theme.Spacing.s) {
-                        searchField
-                        directionsButton
+                    // Search needs the connection, so offline the page starts at the city's name.
+                    if connection.isOnline {
+                        HStack(spacing: Theme.Spacing.s) {
+                            searchField
+                            directionsButton
+                        }
                     }
                     cityHeader(showsPhoto: false)
                     if showsDates { logDates }

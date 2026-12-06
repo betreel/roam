@@ -344,9 +344,7 @@ struct ExperienceDetailView: View {
                                 headerIdentifier: "detail-sheet-header", onRefresh: { await reload() }, floatsWhenPeeking: true,
                                 collapsesHeaderOnScroll: true,
                                 cardHidden: !cardRisen, seeThrough: overMap, locksFull: !connection.isOnline) {
-            if overMap { Color.clear.allowsHitTesting(false) }
-            else if connection.isOnline { placeMap(detail) }
-            else { Theme.groupedCanvas }
+            if overMap { Color.clear.allowsHitTesting(false) } else { placeMap(detail) }
         } header: {
             // Just the name and directions, so the bubble over the map stays short.
             HStack(alignment: .center, spacing: Theme.Spacing.s) {

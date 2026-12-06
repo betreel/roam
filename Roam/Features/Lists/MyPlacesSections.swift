@@ -1084,8 +1084,7 @@ struct PlacesMapScreen<Content: View>: View {
     var body: some View {
         GlobeSheetLayout(detent: $detent, peekHeight: 104, headerLabel: title, headerIdentifier: "places-sheet-header", onRefresh: onRefresh,
                          locksFull: !connection.isOnline) {
-            // Offline there's no map: the card is fully up.
-            if items.isEmpty || !connection.isOnline {
+            if items.isEmpty {
                 Roam.fill
             } else {
                 PlaceMapView(items: items) { router.push(.experience($0)) }

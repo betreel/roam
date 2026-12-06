@@ -184,8 +184,8 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
 - **Comparison options** (Undo, Too tough, Skip under "Which did you like more?"): grey `PillButtonStyle` bubbles, side
   by side and centred.
 - **Offline maps:** there aren't any. A screen that's a card over a map (a place, a city, a profile, a list's map) opens
-  with the card fully up and locked there, with no grabber, like a country's page: `GlobeSheetLayout(locksFull:)` with a
-  plain canvas behind it. `MapStill` shows the place's icon on a plain tile.
+  as a plain full-screen page instead, like a country's page: `GlobeSheetLayout(locksFull:)` draws the header and content
+  in a plain scroll view. `MapStill` shows the place's icon on a plain tile.
 - **Offline errors:** `InlineRetryView` given the offline message draws a quiet line instead of its card: `wifi.slash`
   and "Not available offline" in `.subheadline`, `inkMuted`, centred, no button (it reloads on reconnecting). A screen
   that already shows something keeps it and shows no error for a lost connection. `InlineRetryView` retries by
