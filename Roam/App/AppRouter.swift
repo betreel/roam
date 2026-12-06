@@ -159,6 +159,10 @@ struct LogRequest: Hashable, Identifiable, Sendable {
     var existingVisit: Visit? = nil
     /// Opens on the visit details, with ranking offered rather than required.
     var startsWithDetails = false
+    /// Ranks a place already logged without a feeling (a log saved offline): just the feeling and comparisons, and the
+    /// rating joins its latest visit rather than adding one. Starts on `startingFeeling`.
+    var ranksExistingLog = false
+    var startingFeeling: Sentiment? = nil
 }
 
 @MainActor
@@ -168,6 +172,10 @@ final class AppRouter {
     var selectedTab: AppTab {
         didSet {
             guard selectedTab != oldValue else { return }
+            // The tab you left goes back to its main page, scrolled to the top, while it's out of sight, so coming back
+            // to it later shows it there already instead of jumping back in front of you.
+            paths[oldValue] = []
+            requestTop(oldValue)
             updatePageScreen()
             Log.nav("tab", ["to": selectedTab.rawValue, "from": oldValue.rawValue])
         }

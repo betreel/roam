@@ -22,6 +22,13 @@ How Roam's data model, backend and code fit together. For every screen and what 
   - A visit has a feeling (Didn't like, Neutral or Liked it; new logs start at Neutral), an optional date, a trip or
     home, photos (no limit), a note and an audience (Only me, Friends or Public; Public is the default).
   - Ranking uses comparisons, and the score is stored out of 10.
+  - Saving or unsaving a place offline shows straight away and waits on the phone (`LibraryStore.queued`, account
+    storage, latest tap per place wins); it's sent when the connection is back, and fresh library snapshots keep it on
+    top until then. Cities and countries still need the connection to save.
+  - Offline, a new log or visit is kept on the phone (`OfflineLogs`, account storage) and sent unranked, with the same
+    operation ID, as soon as the connection is back; new photos wait in their photo draft and upload first. A log saved
+    with a feeling then shows on Profile to rank: just the comparisons, saved as a first ranking with no visit, which
+    joins the place's latest visit (`20261207000200_rank_a_logged_place`).
   - Cities can be logged too, with the places you went there.
   - Countries and states ask "Where in Norway?".
 - **Friends** are two-way friend requests. Any name or picture opens that person's profile: their globe with a card of
@@ -43,6 +50,23 @@ How Roam's data model, backend and code fit together. For every screen and what 
     first, and the Friends and Profile tabs wait for it (at most 3 s) unless they're the open tab (`LaunchOrder`). The
     Friends feed's first page and your places (Profile) are kept the same way. The feed loads once per app open and isn't
     reloaded on switching tabs: only on pull to refresh, after your own changes, or coming back after 10+ minutes.
+  - Offline: `ConnectionMonitor` watches the system's network path. While it's down a no-wifi circle shows at the top
+    right of every page, and when it's back any Try again card on screen reloads itself. A page with nothing to show
+says "Not available offline"; extras that can't load (friends who've been, suggestions, a refresh of what's already
+showing, Load more) show nothing (`InlineRetryView(hidesWhenOffline:)`).
+    Trips open offline: the Trips list and each trip from the copy saved with your places (`MyPlacesSnapshot`), and
+    any trip you've opened online, a friend's too, with its visits (`OfflineTrip`, up to 200). City and country pages
+    keep their friends and suggestions as they last loaded (`OfflineArea`, up to 300), and your own places, saves,
+    homes and dates on them come from the saved copy.
+    Place pages open offline: every page opened online is kept, and the offline pack (`OfflinePack`) keeps the places
+    on upcoming and current trips, your wishlist and places, the Friends feed and Sent to you, one file each in
+    account storage (`OfflinePlaces`, up to 1,500, oldest out; wiped on sign-out). It reads the lists the app already
+    saved and fetches their pages 100 at a time (`experience_details`): on Wi-Fi at most every 6 hours, and only
+    trip places on mobile data, at most hourly. It never fetches Google photos or ratings.
+    Offline there are no maps: place, city and profile pages (yours and friends'), and a list's map, open as a plain
+    full-screen page instead of a card over a map, like a country's page (`GlobeSheetLayout(locksFull:)`); a city's has no
+    search bar. A card's small map, for a
+    place with no photo, shows the place's icon on a plain tile instead.
   - Wikipedia blurbs are kept on the phone for a month (a page with no article for three days), in
     `Caches/wikipedia-guides.json`; Discover looks up its first ten cities' blurbs ahead of time.
 - **Set aside, not deleted:** a friend's travel profile, "new this year" and your shared wishlist. The code is all

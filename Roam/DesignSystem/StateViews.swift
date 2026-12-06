@@ -69,12 +69,75 @@ struct EmptyStateView: View {
 }
 
 /// Inline, non-blocking error with retry. Retry never clears filters or scroll.
+/// While it's on screen, it tries again by itself when the connection comes back, unless it only dismisses or
+/// would redo a change (`retriesOnReconnect: false`).
 struct InlineRetryView: View {
+    @Environment(ConnectionMonitor.self) private var connection
     let message: String
     var retryTitle = "Try again"
+    var retriesOnReconnect: Bool?
+    /// For extras someone wouldn't miss (friends who've been, suggestions, a refresh of what's already showing): offline
+    /// they show nothing at all.
+    var hidesWhenOffline = false
+    /// The whole page (nothing else to show): offline, a big centred no-wifi state instead of the quiet line.
+    var fillsPage = false
     let retry: () -> Void
 
+    init(message: String, retryTitle: String = "Try again", retriesOnReconnect: Bool? = nil, hidesWhenOffline: Bool = false,
+         fillsPage: Bool = false, retry: @escaping () -> Void) {
+        self.fillsPage = fillsPage
+        self.message = message
+        self.retryTitle = retryTitle
+        self.retriesOnReconnect = retriesOnReconnect
+        self.hidesWhenOffline = hidesWhenOffline
+        self.retry = retry
+    }
+
+    /// No connection: a quiet line instead of a warning card. The offline circle already says why, and it reloads by
+    /// itself when the connection is back.
+    private var isOffline: Bool { RoamError.offline.errorDescription.map(message.contains) ?? false }
+
     var body: some View {
+        // Hidden, it's nothing at all (no gap in a spaced stack, no empty list row). What's on screen stays until the
+        // page next refreshes.
+        if isOffline, hidesWhenOffline { EmptyView() } else { visible }
+    }
+
+    private var visible: some View {
+        Group {
+            if isOffline, fillsPage { offlinePage } else if isOffline { offlineLine } else { card }
+        }
+        .onChange(of: connection.reconnects) {
+            guard retriesOnReconnect ?? (retryTitle != "Dismiss") else { return }
+            Log.action("connection.auto_retry")
+            retry()
+        }
+    }
+
+    private var offlinePage: some View {
+        VStack(spacing: Theme.Spacing.m) {
+            Image(systemName: "wifi.slash").font(.system(size: 44, weight: .light)).foregroundStyle(Roam.inkMuted)
+            Text("Not available offline").font(.headline).foregroundStyle(Roam.ink)
+            Text("This opens once you're back online.").font(.subheadline).foregroundStyle(Roam.inkMuted)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        // Centred in the screen's height, not tucked at the top.
+        .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height * 0.75 }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("inline-error")
+    }
+
+    private var offlineLine: some View {
+        Label("Not available offline", systemImage: "wifi.slash")
+            .font(.subheadline)
+            .foregroundStyle(Roam.inkMuted)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Theme.Spacing.l)
+            .accessibilityIdentifier("inline-error")
+    }
+
+    private var card: some View {
         HStack(alignment: .top, spacing: Theme.Spacing.m) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(Theme.fine)
@@ -226,7 +289,7 @@ struct PaginationFooter: View {
     var body: some View {
         Group {
             if let errorMessage {
-                InlineRetryView(message: errorMessage, retryTitle: "Load more", retry: loadMore)
+                InlineRetryView(message: errorMessage, retryTitle: "Load more", hidesWhenOffline: true, retry: loadMore)
             } else if isLoading {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 44)
             } else if hasMore {

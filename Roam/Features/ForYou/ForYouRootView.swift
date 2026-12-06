@@ -41,6 +41,10 @@ final class ForYouModel {
     var places: [DiscoverPlace] { phase.value ?? [] }
     var cities: [DiscoverCity] { cityPhase.value ?? [] }
 
+    /// Shows a kept copy (offline; see `OfflineArea`).
+    func replacePlaces(_ places: [DiscoverPlace]) { phase = .loaded(places) }
+    func replaceCities(_ cities: [DiscoverCity]) { cityPhase = .loaded(cities) }
+
     /// Picks aren't tied to a destination, so they show even before one is chosen.
     func loadPicks() async {
         let span = Log.span("load.discover"); defer { span.end() }
@@ -58,7 +62,8 @@ final class ForYouModel {
             cityPhase = .loaded(found)
         } catch {
             guard token == cityGeneration, !(error is CancellationError) else { return }
-            cityPhase = .failed(error.roamMessage)
+            // A failed refresh keeps the cities already showing (last time's, offline).
+            if cityPhase.value == nil { cityPhase = .failed(error.roamMessage) }
         }
     }
 
@@ -144,7 +149,8 @@ struct ForYouRootView: View {
             // No + here: places are logged from their own card.
             searchField
             if !searchActive {
-                // The beta's bug button, always right-most.
+                // Offline shows here; the beta's bug button is always right-most.
+                OfflineIndicator()
                 BugReportButton()
             }
         }

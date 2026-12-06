@@ -201,7 +201,8 @@ struct FindPeopleView: View {
                 .accessibilityLabel(asSheet ? "Close" : "Back")
                 // White glass, the same as Discover's search.
                 RoamSearchField(prompt: "Search for friends", text: $query, focus: $focused, style: .glass, identifier: "member-search-field")
-                // The beta's bug button, always right-most.
+                // Offline shows here; the beta's bug button is always right-most.
+                OfflineIndicator()
                 BugReportButton()
             }
             .padding(.horizontal, Theme.Spacing.l)

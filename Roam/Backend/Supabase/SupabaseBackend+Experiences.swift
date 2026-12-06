@@ -34,6 +34,11 @@ extension SupabaseBackend: ExperienceService {
         try await rpc("experience_detail", ["p_experience_id": RPC.uuid(experienceID)])
     }
 
+    func details(experienceIDs: [UUID]) async throws -> [ExperienceDetail] {
+        guard !experienceIDs.isEmpty else { return [] }
+        return try await rpc("experience_details", ["p_experience_ids": RPC.uuids(experienceIDs)])
+    }
+
     func experiences(in bounds: GeoBounds, category: ExperienceCategory?) async throws -> [ExperienceSummary] {
         var minLon = bounds.minLongitude
         var maxLon = bounds.maxLongitude

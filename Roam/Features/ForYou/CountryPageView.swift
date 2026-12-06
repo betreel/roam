@@ -297,16 +297,23 @@ struct CountryPageView: View {
         } else {
             SkeletonList(rows: 3)
         }
+        // Friends' visits and suggestions load apart, but fail together when offline: one line, and Try again reloads both.
+        let citiesFailed: Bool = { if case .failed = suggestions?.cityPhase ?? .loading { return true }; return false }()
         if let rows = friendActivity.value, !rows.isEmpty {
             FriendAreaRows(area: friendArea, activity: rows)
-        } else if case .failed(let message) = friendActivity {
-            InlineRetryView(message: message) { Task { await loadFriendActivity() } }
+        } else if case .failed(let message) = friendActivity, !citiesFailed {
+            InlineRetryView(message: message, hidesWhenOffline: true) { Task { await loadFriendActivity() } }
         }
         switch suggestions?.cityPhase ?? .loading {
         case .idle, .loading:
             EmptyView()
         case .failed(let message):
-            InlineRetryView(message: message) { Task { await suggestions?.loadCities(countryCode: code) } }
+            InlineRetryView(message: message, hidesWhenOffline: true) {
+                Task {
+                    if case .failed = friendActivity { await loadFriendActivity() }
+                    await suggestions?.loadCities(countryCode: code)
+                }
+            }
         case .loaded:
             // A level down from a country or state: cities, not places. No heading: the cards just follow on.
             if !recommended.isEmpty {
@@ -450,10 +457,36 @@ struct CountryPageView: View {
         async let mine: Void = model?.load() ?? ()
         async let friends: Void = loadFriendActivity()
         async let saved = region == nil ? services.plans.savedCountries() : services.plans.savedRegions()
-        savedCodes = (try? await saved) ?? savedCodes
+        // Offline, a country's saved mark comes from the copy saved with Profile.
+        let savedOffline = region == nil ? savedCountriesOffline() : nil
+        savedCodes = (try? await saved) ?? savedOffline ?? savedCodes
         await mine
         await suggestions?.loadCities(countryCode: code)
         await friends
+        keepOrShowKept()
+    }
+
+    private var areaKey: String { "country|\(code)|\(region?.id ?? "")" }
+
+    /// Online, keeps what loaded for next time; offline, shows what was kept in place of the failures.
+    private func keepOrShowKept() {
+        let storage = services.storage, me = session.userID
+        if let cities = suggestions?.cityPhase.value {
+            let friends = friendActivity.value
+            OfflineArea.keep(areaKey, storage: storage, userID: me) { area in
+                area.cities = cities
+                if let friends { area.friends = friends }
+            }
+        } else if let kept = OfflineArea.read(areaKey, storage: storage, userID: me) {
+            suggestions?.showKept(cities: kept.cities)
+            if case .failed = friendActivity, let friends = kept.friends { friendActivity = .loaded(friends) }
+            Log.action("country.opened_offline")
+        }
+    }
+
+    private func savedCountriesOffline() -> [String]? {
+        guard let me = session.userID else { return nil }
+        return services.storage.read(MyPlacesSnapshot.self, name: "my-places", userID: me)?.savedCountries
     }
 
     private func loadFriendActivity() async {

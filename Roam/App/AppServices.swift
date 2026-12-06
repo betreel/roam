@@ -27,6 +27,8 @@ final class AppServices {
     let storage: AccountStorage
     let location: LocationService
     let images: ImageStore
+    /// Place pages kept on the phone for offline.
+    let offline: OfflinePlaces
     /// Discover first at launch, the other tabs after it.
     let launchOrder = LaunchOrder()
     /// Where bug reports go (the backend, or nowhere in fixtures).
@@ -61,6 +63,7 @@ final class AppServices {
         self.storage = storage
         self.location = LocationService(simulated: options.simulateLocation)
         self.images = ImageStore(media: backend)
+        self.offline = OfflinePlaces(storage: storage)
         self.healthCheck = healthCheck
         self.bugReports = bugReports
         self.telemetry = telemetry
@@ -71,7 +74,10 @@ final class AppServices {
     }
 
     func makeLogRequest(experienceID: UUID, mode preferredMode: LogRequest.Mode? = nil) async throws -> LogRequest {
-        let detail = try await experiences.detail(experienceID: experienceID)
+        let detail: ExperienceDetail
+        do { detail = try await experiences.detail(experienceID: experienceID) }
+        // No connection: the copy kept on the phone is enough to log it (the log then waits on the phone too).
+        catch where error.isConnectionProblem { guard let saved = offline.detail(experienceID) else { throw error }; detail = saved }
         let mode = preferredMode ?? (detail.myRating == nil ? .firstLog : .addVisit)
         if mode == .rerank && detail.myRating == nil { throw RoamError.notFound }
         return LogRequest(experience: detail.summary, mode: mode,

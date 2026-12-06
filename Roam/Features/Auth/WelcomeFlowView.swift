@@ -130,7 +130,11 @@ struct WelcomeView: View {
         .background(Roam.paper)
         // The beta's bug button, top right as on every page.
         .overlay(alignment: .topTrailing) {
-            BugReportButton().padding(.trailing, Theme.Spacing.l).padding(.top, Theme.Spacing.xs)
+            HStack(spacing: Theme.Spacing.s) {
+                OfflineIndicator()
+                BugReportButton()
+            }
+            .padding(.trailing, Theme.Spacing.l).padding(.top, Theme.Spacing.xs)
         }
         .toolbar(.hidden, for: .navigationBar)
         .screenIdentifier("welcome")

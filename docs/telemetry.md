@@ -18,6 +18,10 @@ bug button ──▶ Report a bug ──▶ bug-reports bucket + submit_bug_repo
 | `network` | `NetworkRecorder` (URLSession metrics) | every request: `rpc.<function>`, `auth.*`, `storage.<method>.<bucket>`, `fn.<function>`, with status, bytes and ms; `wait_ms` (sent until the server's first byte, so server time apart from connecting and downloading) and `server_timing` (a function's own `Server-Timing` breakdown: `google-place` sends `db` and `google` time with their call counts, summed across lookups run side by side, and `total`; `prepare-media` sends `storage`, `download`, `inspect`, `db` and `total`) |
 | `timing` | `Log.span` / `Log.measure` | main screen loads (`load.feed`, `load.discover`, `load.place`, …), how long after the app started Discover first showed suggestions (`launch.discover_shown`, `from`: `saved` or `server`), when the Roam loading screen lifted (`launch.curtain_lifted`, with `reason`: `ready`, `time_limit`, `other_tab` or `after_setup`, and how many first-screen `photos` it waited for), how long the Friends and Profile tabs waited for Discover at launch (`launch.waited_for_discover`; opening from saved copies logs the actions `auth.opened_from_saved_profile`, `discover.opened_from_saved`, `feed.opened_from_saved` and `myplaces.opened_from_saved`), Wikipedia lookups (`load.wikipedia`, with `found` and how many `requests` it took), photo uploads (`photo.read`: picking a photo until its bytes are read, iCloud download included; `photo.upload`: upload plus `prepare-media`; `log.save_waited`: how long Save waited for photos still uploading, only when it had to), photos (`image.uploaded` and `image.web`, with `from`: `phone` or `server`/`web`, and `kb`, and `size: small` when unpacked at a small spot's size; memory hits aren't logged) and heavy work (`compute.image_prepare`). The photo folder trimming itself logs `image.cache_trimmed` (an `action`) |
 | `error` | `SupabaseBackend.map`, `roamMessage` | `backend`: why a call failed (server code and message, network error, what didn't decode); `shown`: every error message a screen shows |
+| `action` | `ConnectionMonitor`, `InlineRetryView` | `connection.offline`, `connection.online` (with `offline_seconds`), and `connection.auto_retry` when a Try again card reloads itself on reconnecting |
+| `timing` | `OfflinePack` | `offline.pack`: how many `places` it set out to keep, whether it was a `full` pack (Wi-Fi) or trips only, and how many it `kept`; failures log `offline.pack` as an `error` |
+| `action` | `OfflineLogs` | `offline.log_queued` (with `kind` and whether it has `photos`) when a log is kept on the phone, `offline.logs_sent` (with `count`) when they go up; a log the server turns down logs `offline.log_send` as an `error` |
+| `action` | `LibraryStore` | `offline.bookmark_queued` (with `saved`) when a save or unsave waits on the phone, `offline.bookmarks_sent` (with `count`) when they go; one the server turns down logs `offline.bookmark_send` as an `error` |
 | `crash` | `CrashRecorder` | `unclean_exit` (the last session ended while the app was open), MetricKit `crash` and `hang` reports with stacks |
 | `lifecycle` | app | launch, foreground, background, MetricKit daily summaries (launch time, hangs, peak memory, memory exits) |
 
@@ -141,6 +145,13 @@ Screenshots and recordings are in the private `bug-reports` bucket (Dashboard �
 
 MetricKit stacks aren't symbolicated. Symbolicate them against the build's dSYM, or use TestFlight's own crash
 reports (App Store Connect → TestFlight → Crashes), which are.
+
+## Offline
+
+A report sent with no connection is kept on the phone (`OfflineBugReports`: a folder per report in Application Support,
+with its screenshots and recordings as files) and the sheet says "Saved. It sends when you're back online." Saved
+reports go, oldest first, at launch, on coming back from the background, and when the connection returns, the same
+moments offline logs are sent. While offline, the no-wifi circle sits just left of the bug button.
 
 ## GitHub issues
 
