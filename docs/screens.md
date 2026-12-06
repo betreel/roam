@@ -3,6 +3,13 @@
 Every screen people can reach: what's on it, what each tap does, and how you move between screens. Keep this current
 when you change a screen. `docs/design-language.md` covers how they look.
 
+## Opening Roam
+
+- **Loading screen:** "Roam" and a spinner. Once signed in, it stays up over Discover until Discover's suggestions and
+  the photos on its first screen have loaded, so the page is ready when it goes (photos already on the phone show at
+  once). It never stays more than 3 seconds after the app is ready behind it; then Discover shows with plain tiles
+  filling in. Opening on My Places after setup lifts it straight away.
+
 ## Signing in
 
 - **Welcome:** the Roam logo (the app icon, as big as the screen allows), "Roam", and "Find places you love from people

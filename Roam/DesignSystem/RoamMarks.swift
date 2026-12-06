@@ -149,6 +149,16 @@ struct PlacePhotoView: View {
     /// The photo is still being looked up: a plain tile until it's known, so the map doesn't flash up first.
     var pending = false
 
+    /// Discover's while the loading screen is up: a photo on its first screen holds it until it shows.
+    @Environment(\.launchCurtain) private var launchCurtain
+    @State private var launchID = UUID()
+    @State private var onScreen = false
+    /// The photo it has shown (or given up on), so a new one counts as loading again.
+    @State private var settledPhoto: String?
+    private var photoKey: String? { path ?? url?.absoluteString }
+    /// Still to show: being looked up, or a photo that hasn't loaded. A map or symbol stand-in is ready at once.
+    private var stillLoading: Bool { pending || (photoKey != nil && settledPhoto != photoKey) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Roam.fill
@@ -156,16 +166,16 @@ struct PlacePhotoView: View {
                 .frame(height: height)
                 .overlay {
                     if let path {
-                        RemoteImageView(path: path, accessibilityLabel: label)
+                        RemoteImageView(path: path, accessibilityLabel: label, onSettled: { settledPhoto = path })
                     } else if let url {
                         // While it loads, just the plain tile: no spinner, no map.
-                        WebImage(url: url) { Color.clear } failure: {
+                        WebImage(url: url, placeholder: { Color.clear }, failure: {
                             if let location {
                                 MapStill(coordinate: location, symbol: placeholderSymbol, textInset: height >= 150 ? height * 0.36 : 0)
                             } else {
                                 Image(systemName: placeholderSymbol).font(.largeTitle).foregroundStyle(Roam.inkMuted)
                             }
-                        }
+                        }, onSettled: { settledPhoto = url.absoluteString })
                         .accessibilityLabel(label)
                     } else if pending {
                         Color.clear
@@ -180,6 +190,15 @@ struct PlacePhotoView: View {
                 Text("Photo: \(credit)").font(.caption2).foregroundStyle(Roam.inkMuted).lineLimit(1)
             }
         }
+        .onScrollVisibilityChange(threshold: 0.05) { visible in onScreen = visible; tellLaunchCurtain() }
+        .onChange(of: stillLoading) { _, _ in tellLaunchCurtain() }
+        .onDisappear { launchCurtain?.photoDone(launchID) }
+    }
+
+    /// While the loading screen is up, a photo on screen that hasn't shown yet keeps it up.
+    private func tellLaunchCurtain() {
+        guard let launchCurtain else { return }
+        if onScreen && stillLoading { launchCurtain.photoLoading(launchID) } else { launchCurtain.photoDone(launchID) }
     }
 }
 

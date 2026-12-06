@@ -225,6 +225,8 @@ struct RemoteImageView: View {
     var accessibilityLabel: String = "Visit photo"
     /// Set for small spots (list thumbnails): the photo is unpacked at this size instead of in full (`SmallImage`).
     var shownSize: CGFloat? = nil
+    /// Called once the photo shows, or once it's given up on.
+    var onSettled: (() -> Void)? = nil
     @Environment(\.displayScale) private var displayScale
     private var maxPixel: Int? { shownSize.flatMap { SmallImage.step(points: $0, scale: displayScale) } }
 
@@ -276,6 +278,7 @@ struct RemoteImageView: View {
             failed = loaded == nil
             loadedIdentity = currentIdentity
         }
+        .onChange(of: path == nil || loadedIdentity == identity, initial: true) { _, settled in if settled { onSettled?() } }
     }
 }
 
