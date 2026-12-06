@@ -76,10 +76,15 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
             // Clear of the tab bar floating over the bottom.
             .padding(.bottom, Theme.Spacing.xxl + RoamTabBar.reservedHeight)
         }
-        // Scrolled past the title, the name sits in the middle of the bar, as on a country's page.
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 44 } action: { _, past in
-            withAnimation(.easeInOut(duration: 0.2)) { pageScrolledPastTitle = past }
+        // Scrolled past the title, the name sits in the middle of the bar, as on a country's page. Scrolling down tucks
+        // the bar away; scrolling back up (or reaching the top) brings it back, as iOS does.
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { old, new in
+            let past = new > 44
+            if past != pageScrolledPastTitle { withAnimation(.easeInOut(duration: 0.2)) { pageScrolledPastTitle = past } }
+            let hide = new <= 44 ? false : (new - old > 4 ? true : (new - old < -4 ? false : pageBarHidden))
+            if hide != pageBarHidden { withAnimation(.easeInOut(duration: 0.25)) { pageBarHidden = hide } }
         }
+        .toolbarVisibility(pageBarHidden ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(headerLabel).font(.headline).foregroundStyle(Roam.ink).lineLimit(1)
@@ -91,6 +96,7 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
     }
 
     @State private var pageScrolledPastTitle = false
+    @State private var pageBarHidden = false
 
     private var cardOverMap: some View {
         ZStack(alignment: .bottom) {
