@@ -96,8 +96,8 @@ Migrations from `20261101…` on in `supabase/migrations/` are each named for wh
 ## Not done yet
 
 - The tests are behind the current app: the Xcode test targets don't compile
-  ([#94](https://github.com/larkindaniel/roam/issues/94)), and most database tests stop early on removed functions
-  ([#130](https://github.com/larkindaniel/roam/issues/130)).
+  ([#94](https://github.com/betreel/roam/issues/94)), and most database tests stop early on removed functions
+  ([#130](https://github.com/betreel/roam/issues/130)).
 - Daniel built Roam's social side: friendships, posts, comments, likes, finding people, sharing and profiles. Comments,
   likes, lists, sending and friend profiles are back in the current design. A good way to make posts and searching for
   friends from Discover are still to come.
