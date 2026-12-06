@@ -76,7 +76,8 @@ struct InlineRetryView: View {
     let message: String
     var retryTitle = "Try again"
     var retriesOnReconnect: Bool?
-    /// For extras someone wouldn't miss (friends who've been, suggestions): offline they show nothing at all.
+    /// For extras someone wouldn't miss (friends who've been, suggestions, a refresh of what's already showing): offline
+    /// they show nothing at all.
     var hidesWhenOffline = false
     let retry: () -> Void
 
@@ -94,8 +95,14 @@ struct InlineRetryView: View {
     private var isOffline: Bool { RoamError.offline.errorDescription.map(message.contains) ?? false }
 
     var body: some View {
+        // Hidden, it's nothing at all (no gap in a spaced stack, no empty list row). What's on screen stays until the
+        // page next refreshes.
+        if isOffline, hidesWhenOffline { EmptyView() } else { visible }
+    }
+
+    private var visible: some View {
         Group {
-            if isOffline, hidesWhenOffline { Color.clear.frame(height: 0) } else if isOffline { offlineLine } else { card }
+            if isOffline { offlineLine } else { card }
         }
         .onChange(of: connection.reconnects) {
             guard retriesOnReconnect ?? (retryTitle != "Dismiss") else { return }
@@ -265,7 +272,7 @@ struct PaginationFooter: View {
     var body: some View {
         Group {
             if let errorMessage {
-                InlineRetryView(message: errorMessage, retryTitle: "Load more", retry: loadMore)
+                InlineRetryView(message: errorMessage, retryTitle: "Load more", hidesWhenOffline: true, retry: loadMore)
             } else if isLoading {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 44)
             } else if hasMore {

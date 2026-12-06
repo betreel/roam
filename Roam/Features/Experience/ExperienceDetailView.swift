@@ -446,7 +446,7 @@ struct ExperienceDetailView: View {
                 // What you logged here comes first, right under the photos and blurb.
                 memories(detail)
                 if let refreshError = model?.refreshError {
-                    InlineRetryView(message: refreshError) { Task { await model?.load() } }
+                    InlineRetryView(message: refreshError, hidesWhenOffline: true) { Task { await model?.load() } }
                 }
                 if detail.isLocality {
                     Label("Town or city — logged as a Day Trip destination", systemImage: "signpost.right").font(.footnote).foregroundStyle(Theme.secondaryText)

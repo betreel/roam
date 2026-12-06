@@ -51,7 +51,9 @@ How Roam's data model, backend and code fit together. For every screen and what 
     Friends feed's first page and your places (Profile) are kept the same way. The feed loads once per app open and isn't
     reloaded on switching tabs: only on pull to refresh, after your own changes, or coming back after 10+ minutes.
   - Offline: `ConnectionMonitor` watches the system's network path. While it's down a no-wifi circle shows at the top
-    right of every page, and when it's back any Try again card on screen reloads itself.
+    right of every page, and when it's back any Try again card on screen reloads itself. A page with nothing to show
+says "Not available offline"; extras that can't load (friends who've been, suggestions, a refresh of what's already
+showing, Load more) show nothing (`InlineRetryView(hidesWhenOffline:)`).
     Trips open offline: the Trips list and each trip from the copy saved with your places (`MyPlacesSnapshot`), and
     any trip you've opened online, a friend's too, with its visits (`OfflineTrip`, up to 200). City and country pages
     keep their friends and suggestions as they last loaded (`OfflineArea`, up to 300), and your own places, saves,

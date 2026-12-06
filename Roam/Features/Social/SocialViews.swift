@@ -58,7 +58,7 @@ struct NotificationsView: View {
                     Text(error).foregroundStyle(Theme.disliked).accessibilityIdentifier("notifications-action-error")
                 }
                 if let error = model.error {
-                    InlineRetryView(message: "Couldn't refresh. \(error)") { Task { await model.load() } }
+                    InlineRetryView(message: "Couldn't refresh. \(error)", hidesWhenOffline: true) { Task { await model.load() } }
                 }
                 if !model.unread.isEmpty {
                     Section("Unread") { ForEach(model.unread) { row($0, model: model) } }
@@ -297,7 +297,7 @@ struct SharedWantsView: View {
             } else {
                 List { Group {
                     if let error = model.error {
-                        InlineRetryView(message: "Couldn't refresh. Showing the last shared list. \(error)") { Task { await model.load() } }
+                        InlineRetryView(message: "Couldn't refresh. Showing the last shared list. \(error)", hidesWhenOffline: true) { Task { await model.load() } }
                     }
                     ForEach(model.entries) { entry in
                         let experience = entry.experience

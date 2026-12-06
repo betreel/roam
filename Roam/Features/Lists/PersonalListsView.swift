@@ -161,7 +161,7 @@ private struct ListsContent: View {
             controls
             if let actionError { InlineRetryView(message: actionError, retryTitle: "Dismiss") { self.actionError = nil }.padding(.horizontal) }
             if let refreshError = model.refreshError {
-                InlineRetryView(message: refreshError) { Task { await model.load() } }.padding(.horizontal)
+                InlineRetryView(message: refreshError, hidesWhenOffline: true) { Task { await model.load() } }.padding(.horizontal)
             }
             ZStack(alignment: .bottomTrailing) {
                 if model.showsMap { mapView } else { listView }

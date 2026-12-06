@@ -197,7 +197,7 @@ struct TripDetailView: View {
         if value.summary.canEditItinerary { members(value) }
         places(value)
         if let entryError {
-            Section { InlineRetryView(message: entryError) { Task { await load() } } }
+            Section { InlineRetryView(message: entryError, hidesWhenOffline: true) { Task { await load() } } }
         }
         if !entries.isEmpty {
             Section("Visits") { entryList(entries) }

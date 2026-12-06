@@ -159,7 +159,7 @@ struct FeedRootView: View {
         } else {
             LazyVStack(spacing: Theme.Spacing.xl) {
                 if let error = model.actionError ?? model.error {
-                    InlineRetryView(message: error) { Task { await refresh() } }
+                    InlineRetryView(message: error, hidesWhenOffline: true) { Task { await refresh() } }
                 }
                 ForEach(model.cards) { item in
                     FeedCard(item: item, likePending: model.likePending.contains(item.id)) { liked in
