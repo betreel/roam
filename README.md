@@ -120,8 +120,8 @@ Real Sign in with Apple (token exchange, reauthentication and revocation) needs 
     saved and fetches their pages 100 at a time (`experience_details`): on Wi-Fi at most every 6 hours, and only
     trip places on mobile data, at most hourly. It never fetches Google photos or ratings.
     After each pack, MapKit's snapshotter draws a light and a dark picture of the map around each of those places
-    (`OfflineMaps`: 1.5 km wide, phone-screen tall, in black and white with Apple's red marker drawn in, HEIC at 0.45,
-    about 115 KB each), one at a time in the background, into `offline-map-pictures/` in account storage, up to 250
+    (`OfflineMaps`: 1.5 km wide, phone-screen tall, in black and white with Apple's marker drawn in, black (white in dark mode), HEIC at 0.45,
+    about 115 KB each), one at a time in the background, into `offline-map-pictures-2/` in account storage, up to 250
     places, least recently used out. Offline, place pages and photo cards that would show the live map show that
     picture instead (`OfflineMapPicture`).
   - Wikipedia blurbs are kept on the phone for a month (a page with no article for three days), in

@@ -7,7 +7,7 @@ import UIKit
 
 /// Pictures of the map around saved places, one light and one dark, so a place's map still shows offline. Rendered in
 /// the background with MapKit's snapshotter while online: the map in black and white (so it reads as a still picture,
-/// not a live map), with Apple's own red marker on the place. Kept by location in the signed-in account's folder
+/// not a live map), with Apple's own marker on the place (black, or white in dark mode). Kept by location in the signed-in account's folder
 /// (signing out wipes them), up to `limit` places, oldest out.
 @MainActor
 final class OfflineMaps {
@@ -37,7 +37,7 @@ final class OfflineMaps {
     }
 
     private nonisolated static func folder(_ storage: AccountStorage, userID: UUID) -> URL {
-        storage.directory(for: userID).appendingPathComponent("offline-map-pictures", isDirectory: true)
+        storage.directory(for: userID).appendingPathComponent("offline-map-pictures-2", isDirectory: true)
     }
 
     private nonisolated static func file(_ folder: URL, _ coordinate: CLLocationCoordinate2D, dark: Bool) -> URL {
@@ -64,8 +64,10 @@ final class OfflineMaps {
         guard let userID else { return }
         let storage = storage
         let folder = Self.folder(storage, userID: userID)
-        // The first version's colour pictures with hand-drawn pins.
-        try? FileManager.default.removeItem(at: storage.directory(for: userID).appendingPathComponent("offline-maps", isDirectory: true))
+        // Earlier versions' pictures (colour with hand-drawn pins, then red markers).
+        for old in ["offline-maps", "offline-map-pictures"] {
+            try? FileManager.default.removeItem(at: storage.directory(for: userID).appendingPathComponent(old, isDirectory: true))
+        }
         var made = 0
         for spot in spots {
             guard self.userID == userID, !Task.isCancelled else { return }
@@ -114,7 +116,7 @@ final class OfflineMaps {
         }.value
     }
 
-    /// Apple's own map marker, red with the place's symbol, as a picture. A marker only draws inside a window, so it's
+    /// Apple's own map marker with the place's symbol, as a picture. A marker only draws inside a window, so it's
     /// drawn in a small off-screen one (UIKit, so on the main thread; it's tiny, and each symbol is drawn once).
     @MainActor private static var markers: [String: UIImage] = [:]
 
@@ -144,7 +146,9 @@ final class OfflineMaps {
         guard let window = markerWindow else { return nil }
         window.overrideUserInterfaceStyle = dark ? .dark : .light
         let view = MKMarkerAnnotationView(annotation: nil, reuseIdentifier: nil)
-        view.markerTintColor = .systemRed
+        // Black on the light map; white with a black symbol on the dark one, where black would disappear.
+        view.markerTintColor = dark ? .white : .black
+        view.glyphTintColor = dark ? .black : .white
         view.displayPriority = .required
         view.glyphImage = UIImage(systemName: symbol)
         window.addSubview(view)
@@ -195,7 +199,7 @@ final class OfflineMaps {
     }
 }
 
-/// A saved map picture (black and white, with the place's red marker) standing in for the live map offline. Shows a
+/// A saved map picture (black and white, with the place's marker) standing in for the live map offline. Shows a
 /// plain tile until the picture loads, and `fallback` when there's none for this spot.
 struct OfflineMapPicture<Fallback: View>: View {
     let coordinate: CLLocationCoordinate2D
