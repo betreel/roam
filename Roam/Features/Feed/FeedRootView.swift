@@ -113,14 +113,21 @@ struct FeedRootView: View {
             let storage = services.storage
             let saved = session.userID.map { me in
                 SavedFeed(read: { storage.read([ActivityItem].self, name: "friends-feed", userID: me) },
-                          write: { try? storage.write($0, name: "friends-feed", userID: me) })
+                          readInBackground: { await storage.readInBackground([ActivityItem].self, name: "friends-feed", userID: me) },
+                          write: { storage.writeInBackground($0, name: "friends-feed", userID: me) })
             }
             model = FeedModel(service: feed, notifications: services.notifications,
                               fetchPlacePhotos: { await plans.refreshGoogleDetails(experienceIDs: $0) },
-                              source: { cursor in try await feed.friendsActivity(cursor: cursor) }, saved: saved)
-            // Discover loads first at launch unless this tab is the one open.
-            if router.selectedTab != .friends { await services.launchOrder.afterDiscover() }
+                              source: { cursor in try await feed.friendsActivity(cursor: cursor) }, saved: saved,
+                              restoringSaved: router.selectedTab == .friends)
+            // Discover loads first at launch unless this tab is the one open. Out of sight, last time's posts are read
+            // off the main thread.
+            if router.selectedTab != .friends {
+                await model?.restoreSaved()
+                await services.launchOrder.afterDiscover()
+            }
             await refresh()
+            services.launchOrder.friendsLoaded()
         }
         .refreshable { await refresh() }
         .onChange(of: router.scrollToTopRequests[.friends]) { _, _ in

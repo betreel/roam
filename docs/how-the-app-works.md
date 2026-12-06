@@ -50,10 +50,15 @@ How Roam's data model, backend and code fit together. For every screen and what 
     first, and the Friends and Profile tabs wait for it (at most 3 s) unless they're the open tab (`LaunchOrder`). The
     Friends feed's first page and your places (Profile) are kept the same way. The feed loads once per app open and isn't
     reloaded on switching tabs: only on pull to refresh, after your own changes, or coming back after 10+ minutes.
+  - Keeping the app smooth as it opens: only the open tab is built straight away. The others are built one at a time
+    behind it (`MainTabView.buildOtherTabs`): Friends once Discover has loaded, Profile once Friends has, and Profile's
+    globe a moment after its tab. A tab you open first is built at once. Saved copies are written, and read for tabs out
+    of sight, off the main thread (`AccountStorage.writeInBackground` / `readInBackground`), photos are unpacked off it
+    (`SmallImage.unpack`), and a profile's activity cards are built only as they scroll into view.
   - Offline: `ConnectionMonitor` watches the system's network path. While it's down a no-wifi circle shows at the top
     right of every page, and when it's back any Try again card on screen reloads itself. A page with nothing to show
-says "Not available offline"; extras that can't load (friends who've been, suggestions, a refresh of what's already
-showing, Load more) show nothing (`InlineRetryView(hidesWhenOffline:)`).
+    says "Not available offline"; extras that can't load (friends who've been, suggestions, a refresh of what's already
+    showing, Load more) show nothing (`InlineRetryView(hidesWhenOffline:)`).
     Trips open offline: the Trips list and each trip from the copy saved with your places (`MyPlacesSnapshot`), and
     any trip you've opened online, a friend's too, with its visits (`OfflineTrip`, up to 200). City and country pages
     keep their friends and suggestions as they last loaded (`OfflineArea`, up to 300), and your own places, saves,
@@ -65,8 +70,7 @@ showing, Load more) show nothing (`InlineRetryView(hidesWhenOffline:)`).
     trip places on mobile data, at most hourly. It never fetches Google photos or ratings.
     Offline there are no maps: place, city and profile pages (yours and friends'), and a list's map, open as a plain
     full-screen page instead of a card over a map, like a country's page (`GlobeSheetLayout(locksFull:)`); a city's has no
-    search bar. A card's small map, for a
-    place with no photo, shows the place's icon on a plain tile instead.
+    search bar. A card's small map, for a place with no photo, shows the place's icon on a plain tile instead.
   - Wikipedia blurbs are kept on the phone for a month (a page with no article for three days), in
     `Caches/wikipedia-guides.json`; Discover looks up its first ten cities' blurbs ahead of time.
 - **Set aside, not deleted:** a friend's travel profile, "new this year" and your shared wishlist. The code is all

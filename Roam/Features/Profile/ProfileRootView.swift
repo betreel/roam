@@ -149,6 +149,7 @@ struct ProfileGlobeView: View {
     @State private var recenterToken = 0
     @State private var confirmingBlock = false
     @State private var reportTarget: ReportTarget?
+    @State private var globeBuilt = false
 
     private var isSelf: Bool { userID == session.userID }
     /// Where the card goes back to: halfway over the globe, or fully up offline (there's no globe).
@@ -208,11 +209,29 @@ struct ProfileGlobeView: View {
         }
         .sheet(item: $reportTarget) { target in ReportSheet(target: target, title: "Report this person") }
         .task {
-            if places == nil { places = MyPlacesModel(services: services, ownerID: userID, isSelf: isSelf) }
+            // Out of sight behind Discover at launch, the Profile tab reads last time's places off the main thread.
+            let hidden = isTabRoot && router.selectedTab != .myPlaces
+            if places == nil { places = MyPlacesModel(services: services, ownerID: userID, isSelf: isSelf, restoringSaved: !hidden) }
             if profile == nil {
                 let session = session
                 profile = ProfileModel(userID: userID, services: services, handle: { session.handle($0) })
             }
+            await places?.restoreSaved()
+            // The globe's shading (which landmass each place is on) is worked out off the main thread first; it's kept, so
+            // building the globe just reads it.
+            if !globeBuilt, let places, places.hasLoaded {
+                let span = Log.span("globe.prepare_shading", ["places": "\(places.pins.count)"])
+                let pins = places.pins, countries = places.savedCountries, regions = places.savedRegions
+                await Task.detached(priority: .userInitiated) {
+                    let tints = PlaceMapItem.tints(pins, savedCountries: countries, savedRegions: regions)
+                    _ = CountryGeometry.shared.polygons(for: Set(tints.keys))
+                }.value
+                span.end()
+            }
+            // Built behind Discover at launch, the globe comes a moment after the rest of the tab, so the two aren't built
+            // in the same frame.
+            if !globeBuilt, hidden { try? await Task.sleep(for: .milliseconds(150)) }
+            globeBuilt = true
             // The Profile tab waits for Discover at launch unless it's the tab that's open.
             if isTabRoot, router.selectedTab != .myPlaces { await services.launchOrder.afterDiscover() }
             await reload()
@@ -528,7 +547,7 @@ struct ProfileGlobeView: View {
     /// The Earth, with their countries filled in and their places as dots: green where they've been, blue where you're
     /// going (on your own), yellow what's saved. Spin and zoom it freely.
     @ViewBuilder private var globe: some View {
-        if let places, places.hasLoaded {
+        if let places, places.hasLoaded, globeBuilt {
             let pins = places.pins
             let tints = PlaceMapItem.tints(pins, savedCountries: places.savedCountries, savedRegions: places.savedRegions)
             GlobeMapView(pins: pins.map { MapPin(id: $0.id.uuidString, name: $0.experience.name, category: nil, latitude: $0.experience.latitude, longitude: $0.experience.longitude) },
@@ -573,8 +592,9 @@ private struct ProfileActivitySection: View {
                     .font(.subheadline).foregroundStyle(Theme.secondaryText)
                     .accessibilityIdentifier("profile-activity-empty")
             } else {
-                // The same gap between logs as the Friends tab.
-                VStack(spacing: Theme.Spacing.xl) {
+                // The same gap between logs as the Friends tab. Lazy, like the Friends tab, so only the cards in view are
+                // built: the Profile tab is built behind Discover at launch, and building every card at once froze it.
+                LazyVStack(spacing: Theme.Spacing.xl) {
                     ForEach(activity.items) { item in
                         FeedCard(item: item, likePending: activity.likePending.contains(item.id),
                                  onLike: { liked in

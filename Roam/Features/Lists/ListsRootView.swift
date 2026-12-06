@@ -63,15 +63,27 @@ final class MyPlacesModel {
     private let isSelf: Bool
     var ownerIDValue: UUID { ownerID }
 
-    init(services: AppServices, ownerID: UUID, isSelf: Bool = true) {
+    /// `restoringSaved: false` leaves last time's copy for `restoreSaved()`, which reads it off the main thread.
+    init(services: AppServices, ownerID: UUID, isSelf: Bool = true, restoringSaved: Bool = true) {
         self.services = services
         self.ownerID = ownerID
         self.isSelf = isSelf
         // Your own places open on what they showed last time, while fresh ones load.
-        if isSelf, let kept = services.storage.read(MyPlacesSnapshot.self, name: Self.savedName, userID: ownerID) {
+        if isSelf, restoringSaved, let kept = services.storage.read(MyPlacesSnapshot.self, name: Self.savedName, userID: ownerID) {
             show(kept)
             Log.action("myplaces.opened_from_saved")
         }
+    }
+
+    /// Shows last time's copy, read off the main thread (the Profile tab, built behind Discover at launch).
+    func restoreSaved() async {
+        guard isSelf, !hasLoaded else { return }
+        let span = Log.span("myplaces.read_saved")
+        let kept = await services.storage.readInBackground(MyPlacesSnapshot.self, name: Self.savedName, userID: ownerID)
+        span.end(["found": kept == nil ? "false" : "true"])
+        guard let kept, !hasLoaded else { return }
+        show(kept)
+        Log.action("myplaces.opened_from_saved")
     }
 
     /// Where your own places are kept on the phone (account storage, so signing out removes them).
@@ -100,7 +112,7 @@ final class MyPlacesModel {
                 passport: (try? await services.plans.passport(ownerID: ownerID)) ?? passport,
                 lists: (try? await services.plans.myLists()) ?? lists)
             show(snapshot)
-            try? services.storage.write(snapshot, name: Self.savedName, userID: ownerID)
+            services.storage.writeInBackground(snapshot, name: Self.savedName, userID: ownerID)
             let planned = details.values.flatMap { $0.places.filter(\.isPlanned).map(\.experience) }
             error = nil
             // Saved places with no photo yet ask Google in the background, then refresh once.

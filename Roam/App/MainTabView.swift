@@ -7,17 +7,23 @@ import SwiftUI
 struct MainTabView: View {
     @Environment(AppRouter.self) private var router
     @State private var tabBar = TabBarState()
+    @Environment(AppServices.self) private var services
+    /// Tabs built so far. The open tab is built straight away; the others once Discover has loaded, when they'd start
+    /// loading anyway, one at a time, so building them all in the first frame doesn't freeze the app as it opens.
+    @State private var built: Set<AppTab> = []
 
     var body: some View {
         @Bindable var router = router
         ZStack(alignment: .bottom) {
             ForEach(AppTab.allCases, id: \.self) { tab in
                 let selected = router.selectedTab == tab
-                stack(tab)
-                    .environment(\.roamTab, tab)
-                    .opacity(selected ? 1 : 0)
-                    .allowsHitTesting(selected)
-                    .accessibilityHidden(!selected)
+                if selected || built.contains(tab) {
+                    stack(tab)
+                        .environment(\.roamTab, tab)
+                        .opacity(selected ? 1 : 0)
+                        .allowsHitTesting(selected)
+                        .accessibilityHidden(!selected)
+                }
             }
             if !tabBar.isHidden(on: router.selectedTab) {
                 // Measured from the very bottom of the screen, not the home indicator, so the gaps match.
@@ -33,11 +39,30 @@ struct MainTabView: View {
         .environment(tabBar)
         // The event trail's current page comes from here while the tabs are up.
         .onAppear { router.tabsShowing = true }
+        .onChange(of: router.selectedTab, initial: true) { _, tab in built.insert(tab) }
+        .task { await buildOtherTabs() }
         .onDisappear { router.tabsShowing = false }
         .sheet(item: $router.sheet) { sheet in
             SheetContent(route: sheet)
                 .presentationBackground(Roam.paper)
         }
+    }
+
+    /// Builds the tabs that aren't open, one at a time, each once the one before has loaded: Friends after Discover, then
+    /// Profile after Friends (each waits at most a few seconds), with a moment between so each gets its own frame.
+    private func buildOtherTabs() async {
+        let order = services.launchOrder
+        await order.afterDiscover()
+        build(.friends)
+        await order.afterFriends()
+        try? await Task.sleep(for: .milliseconds(100))
+        build(.myPlaces)
+    }
+
+    private func build(_ tab: AppTab) {
+        guard !built.contains(tab) else { return }
+        Log.action("launch.tab_built", ["tab": tab.rawValue, "ms": "\(LaunchOrder.appStarted.elapsedMilliseconds)"])
+        built.insert(tab)
     }
 
     @ViewBuilder private func stack(_ tab: AppTab) -> some View {

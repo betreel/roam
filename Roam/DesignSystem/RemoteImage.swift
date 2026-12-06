@@ -55,7 +55,7 @@ final class ImageStore {
             let file = Self.file(for: path), media = media
             task = Task<UIImage?, Never> {
                 let span = Log.span("image.uploaded", ["size": "small"])
-                if let data = await Self.readData(file), let small = SmallImage.decode(data, maxPixel: maxPixel) {
+                if let data = await Self.readData(file), let small = await SmallImage.unpack(data, maxPixel: maxPixel) {
                     span.end(["from": "phone"])
                     return small
                 }
@@ -65,7 +65,7 @@ final class ImageStore {
                 }
                 Self.write(data, to: file)
                 span.end(["from": "server", "kb": "\(data.count / 1024)"])
-                return SmallImage.decode(data, maxPixel: maxPixel)
+                return await SmallImage.unpack(data, maxPixel: maxPixel)
             }
             smallInFlight[key] = task
         }
@@ -95,7 +95,7 @@ final class ImageStore {
                     span.end(["from": "phone"])
                     return saved
                 }
-                guard let data = try? await media.imageData(path: path), let image = UIImage(data: data) else {
+                guard let data = try? await media.imageData(path: path), let image = await SmallImage.unpack(data, maxPixel: nil) else {
                     if !Task.isCancelled { span.end(["from": "server", "ok": "false"]) }
                     return nil
                 }
@@ -181,7 +181,8 @@ final class ImageStore {
             guard let data = try? Data(contentsOf: file) else { return nil }
             // Marks it as just viewed, so trimming keeps it.
             try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
-            return UIImage(data: data)
+            guard let image = UIImage(data: data) else { return nil }
+            return image.preparingForDisplay() ?? image
         }.value
     }
 

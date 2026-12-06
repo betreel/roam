@@ -9,6 +9,8 @@ final class AccountStorage: @unchecked Sendable {
     private let fileManager = FileManager.default
     // Encoding and filesystem changes are serialized, including clear versus asset writes.
     private let lock = NSRecursiveLock()
+    /// Saved copies written (and read) off the main thread, in order, so encoding them doesn't hold up the screen.
+    private let background = DispatchQueue(label: "roam.account-storage", qos: .utility)
     /// A fresh encoder per write, so encoding can happen outside the lock.
     private static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
@@ -58,6 +60,19 @@ final class AccountStorage: @unchecked Sendable {
         return try? decoder.decode(type, from: data)
     }
 
+    /// Writes off the main thread, after any earlier background writes. For copies kept for next time, where a failed
+    /// write only means opening on an older copy.
+    func writeInBackground<T: Encodable & Sendable>(_ value: T, name: String, userID: UUID) {
+        background.async { try? self.write(value, name: name, userID: userID) }
+    }
+
+    /// Reads off the main thread, after any background writes already asked for.
+    func readInBackground<T: Decodable & Sendable>(_ type: T.Type, name: String, userID: UUID) async -> T? {
+        await withCheckedContinuation { continuation in
+            background.async { continuation.resume(returning: self.read(type, name: name, userID: userID)) }
+        }
+    }
+
     func remove(name: String, userID: UUID) {
         lock.lock(); defer { lock.unlock() }
         try? fileManager.removeItem(at: url(name, userID: userID))
@@ -70,11 +85,14 @@ final class AccountStorage: @unchecked Sendable {
     }
 
     func clearAccount(_ userID: UUID) {
+        // Background writes already asked for land first, so none of them puts a file back after this.
+        background.sync {}
         lock.lock(); defer { lock.unlock() }
         try? fileManager.removeItem(at: directory(for: userID))
     }
 
     func clearAll() {
+        background.sync {}
         lock.lock(); defer { lock.unlock() }
         try? fileManager.removeItem(at: root)
     }
