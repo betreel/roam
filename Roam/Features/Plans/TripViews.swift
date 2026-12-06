@@ -76,8 +76,6 @@ struct TripDetailView: View {
     @State private var confirmingDelete = false
     @State private var inviting = false
     @State private var confirmingLeave = false
-    /// The member whose Remove was swiped, while the confirmation is up.
-    @State private var removingMember: UUID?
     @State private var savingDates = false
     @State private var entryError: String?
     @Environment(LibraryStore.self) private var library
@@ -254,38 +252,28 @@ struct TripDetailView: View {
                 AvatarView(member: value.summary.owner, size: 48)
                 Text(value.summary.owner.displayName).font(.headline)
                 Spacer()
-                Text("Owner").font(.footnote).foregroundStyle(Roam.inkMuted)
+                // In a touch from the card's edge.
+                Text("Owner").font(.footnote).foregroundStyle(Roam.inkMuted).padding(.trailing, Theme.Spacing.xs)
             }
             // Spaced as the upcoming trips card: 8 above and below each row, inside the card's 12, so the first row sits
             // 20 below the card's top.
             .listRowInsets(Self.personInsets(top: Theme.Spacing.m + Theme.Spacing.s))
             ForEach(value.members) { entry in
-                HStack(spacing: Theme.Spacing.m) {
-                    AvatarView(member: entry.member, size: 48)
-                    Text(entry.member.displayName).font(.headline)
-                    Spacer(minLength: 0)
-                    if !entry.accepted { Text("Invited").font(.footnote).foregroundStyle(Roam.inkMuted) }
-                }
-                .listRowInsets(Self.personInsets())
-                // The owner swipes a member off (the page is a List, so its own swipe, as the cities have). It asks once,
-                // from the row; the owner's own row has no swipe.
-                .swipeActions(allowsFullSwipe: false) {
-                    if value.summary.isOwn {
-                        // Red but not `.destructive`: a destructive swipe makes the List treat the row as gone, and
-                        // the question raised from it never shows.
-                        Button("Remove") { removingMember = entry.id }
-                            .tint(.red)
-                            .tapID("trip-member-remove")
+                // The owner swipes a member left for the small red pill visits use, saying Remove, which takes them off
+                // straight away. The owner's own row has no swipe.
+                SwipeToDelete(disabled: !value.summary.isOwn, label: "Remove", showsLabel: true, tapName: "trip-member-remove") {
+                    Task { await changeMembership(entry.id, action: .remove) }
+                } content: {
+                    HStack(spacing: Theme.Spacing.m) {
+                        AvatarView(member: entry.member, size: 48)
+                        Text(entry.member.displayName).font(.headline)
+                        Spacer(minLength: 0)
+                        if !entry.accepted { Text("Invited").font(.footnote).foregroundStyle(Roam.inkMuted) }
                     }
+                    .padding(.vertical, Theme.Spacing.s)
+                    .contentShape(Rectangle())
                 }
-                .confirmationDialog(entry.accepted ? "Remove \(entry.member.displayName) from the trip?" : "Cancel \(entry.member.displayName)'s invitation?",
-                                    isPresented: Binding(get: { removingMember == entry.id }, set: { if !$0 { removingMember = nil } }),
-                                    titleVisibility: .visible) {
-                    Button(entry.accepted ? "Remove" : "Cancel invitation", role: .destructive) {
-                        Task { await changeMembership(entry.id, action: .remove) }
-                    }
-                    .tapID("trip-member-remove-confirm")
-                }
+                .listRowInsets(Self.personInsets(vertical: 0))
             }
             // A full-width bubble across the bottom of the card, like + New trip, with no line above it. Only the owner can
             // invite; a member can leave instead (red, and it asks once).
@@ -311,8 +299,8 @@ struct TripDetailView: View {
     }
 
     /// A People row's insets: the upcoming trips card's 12 at the sides and 8 above and below.
-    private static func personInsets(top: CGFloat = Theme.Spacing.s) -> EdgeInsets {
-        EdgeInsets(top: top, leading: Theme.Spacing.m, bottom: Theme.Spacing.s, trailing: Theme.Spacing.m)
+    private static func personInsets(top: CGFloat = Theme.Spacing.s, vertical: CGFloat? = nil) -> EdgeInsets {
+        EdgeInsets(top: vertical ?? top, leading: Theme.Spacing.m, bottom: vertical ?? Theme.Spacing.s, trailing: Theme.Spacing.m)
     }
 
     private func changeMembership(_ member: UUID, action: TripMembershipAction) async {
