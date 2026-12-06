@@ -22,6 +22,8 @@ final class ExperienceDetailModel {
         let span = Log.span("load.place"); defer { span.end() }
         generation += 1
         let token = generation
+        // Opens straight away on the copy kept on the phone (offline pack, or the last time it was opened).
+        if detail == nil, let saved = services.offline.detail(experienceID) { phase = .loaded(saved) }
         if detail == nil { phase = .loading }
         do {
             let detail = try await services.experiences.detail(experienceID: experienceID)
@@ -29,6 +31,7 @@ final class ExperienceDetailModel {
             guard token == generation else { return }
             phase = .loaded(detail)
             refreshError = nil
+            Task { await services.offline.keep([detail]) }
             // Google's photo and rating arrive in the background on the first visit, then the page refreshes once.
             if detail.summary.googleRating == nil || detail.summary.photoURL == nil,
                await services.plans.refreshGoogleDetails(experienceIDs: [experienceID]), token == generation,
@@ -40,7 +43,9 @@ final class ExperienceDetailModel {
             if detail == nil { phase = .idle }
         } catch {
             guard token == generation else { return }
-            if detail == nil { phase = .failed(error.roamMessage) } else { refreshError = error.roamMessage }
+            if detail == nil { phase = .failed(error.roamMessage) }
+            // Showing the kept copy with no connection: the offline circle already says so, and it reloads on reconnecting.
+            else if !error.isConnectionProblem { refreshError = error.roamMessage }
         }
     }
 }
@@ -51,6 +56,7 @@ final class ExperienceDetailModel {
 struct PlaceBrowserView: View {
     let startID: UUID
 
+    @Environment(ConnectionMonitor.self) private var connection
     @Environment(AppServices.self) private var services
     @Environment(SessionStore.self) private var session
     @Environment(LibraryStore.self) private var library
@@ -66,18 +72,19 @@ struct PlaceBrowserView: View {
     var body: some View {
         let id = current ?? startID
         ZStack {
-            map
+            // Offline there's no map: the page is the card, fully up, like a country's.
+            if connection.isOnline { map } else { Theme.groupedCanvas.ignoresSafeArea() }
             // Only the card changes between places; the map underneath stays where it is.
             ExperienceDetailView(experienceID: id, overMap: true, startDetent: .half,
                                  onLoaded: { place in placeOnMap(place) },
                                  preview: currentPlace?.id == id ? currentPlace : mine.first { $0.place.id == id }?.place)
                 .id(id)
         }
-        .background(Color.black.ignoresSafeArea())
+        .background((connection.isOnline ? Color.black : Theme.groupedCanvas).ignoresSafeArea())
         .navigationTitle(currentPlace?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+        .toolbar { if connection.isOnline { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } } }
         .task { await loadMine() }
         .onChange(of: library.revision) { _, _ in Task { await loadMine() } }
         .onChange(of: selection) { _, picked in
@@ -164,6 +171,8 @@ struct PlaceBrowserView: View {
 }
 
 struct ExperienceDetailView: View {
+    /// The name's size on the offline page; follows the text size setting.
+    @ScaledMetric(relativeTo: .title) private var offlineTitleSize: CGFloat = 25
     @State private var plannedTrips: [String] = []
     @State private var choosingMapsApp = false
     @State private var sheetDetent = GlobeSheetDetent.half
@@ -188,12 +197,12 @@ struct ExperienceDetailView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(AppRouter.self) private var router
     @Environment(\.openURL) private var openURL
+    @Environment(ConnectionMonitor.self) private var connection
     @State private var friendMemories: [PublicMemory] = []
     @State private var recommendations: [DirectShare] = []
     /// Your own photos of this place (from your logs), shown ahead of Google's.
     @State private var myPhotos: [String] = []
     @State private var model: ExperienceDetailModel?
-    @State private var memoriesModel: PublicMemoriesModel?
     @State private var reportTarget: ReportTarget?
     @State private var reportReason: ReportReason?
     @State private var pendingDeletion: DetailDeletion?
@@ -231,7 +240,7 @@ struct ExperienceDetailView: View {
                     // The card is there at once with the name and area; the rest fills in when it loads.
                     GlobeSheetLayout(detent: $sheetDetent, peekHeight: 150, bottomOverlap: sheetDetent == .full ? RoamTabBar.reservedHeight + 16 : 0, headerLabel: preview?.name ?? "",
                                      headerIdentifier: "detail-sheet-header", floatsWhenPeeking: true, collapsesHeaderOnScroll: true,
-                                     seeThrough: true) {
+                                     seeThrough: true, locksFull: !connection.isOnline) {
                         Color.clear.allowsHitTesting(false)
                     } header: {
                         VStack(alignment: .leading, spacing: 0) {
@@ -246,7 +255,7 @@ struct ExperienceDetailView: View {
                         SkeletonList(rows: 4)
                     }
                     .onAppear {
-                        if let startDetent { sheetDetent = startDetent }
+                        if let startDetent { sheetDetent = connection.isOnline ? startDetent : .full }
                     }
                 } else if let center = Self.handoff[experienceID] {
                     // Arriving from a city's map: show the same map while the place loads, so nothing jumps.
@@ -269,7 +278,7 @@ struct ExperienceDetailView: View {
                         guard !cardRisen else { return }
                         if overMap {
                             // Over a city's map the card is already there: only what's in it changes.
-                            if preview == nil, let startDetent { sheetDetent = startDetent }
+                            if preview == nil, let startDetent { sheetDetent = connection.isOnline ? startDetent : .full }
                             cardRisen = true
                             onLoaded?(detail.summary)
                         } else {
@@ -295,7 +304,7 @@ struct ExperienceDetailView: View {
             } message: { action in Text(action.message) }
         .safeAreaInset(edge: .bottom) {
             if let actionError {
-                InlineRetryView(message: actionError, retryTitle: failedDeletion == nil ? "Dismiss" : "Try again") {
+                InlineRetryView(message: actionError, retryTitle: failedDeletion == nil ? "Dismiss" : "Try again", retriesOnReconnect: false) {
                     if let failedDeletion { Task { await confirmDeletion(failedDeletion) } } else { self.actionError = nil }
                 }.padding().background(.bar).accessibilityIdentifier("detail-action-error")
             }
@@ -309,12 +318,22 @@ struct ExperienceDetailView: View {
                 }
             }
             if model == nil { model = ExperienceDetailModel(experienceID: experienceID, services: services) }
-            if memoriesModel == nil { memoriesModel = PublicMemoriesModel(experienceID: experienceID, service: services.memories) }
             await reload()
         }
         .onChange(of: library.revision) { _, _ in Task { await reload() } }
-        .onChange(of: memoriesModel?.authError) { _, error in if let error { _ = session.handle(error) } }
+        // Opened offline from the kept copy: fresh once the connection is back.
+        .onChange(of: connection.reconnects) { _, _ in Task { await reload() } }
+        // Offline there's no map to show, so the card is fully up (and stays up), like a country's page.
+        .onChange(of: connection.isOnline, initial: true) { _, online in
+            if !online { sheetDetent = .full }
+        }
         .screenIdentifier("experience-detail")
+        // Look Around beside back, while the map shows (not with the card fully up).
+        .toolbar {
+            if let lookAround, sheetDetent != .full {
+                ToolbarItem(placement: .topBarLeading) { lookAroundButton(lookAround) }
+            }
+        }
     }
 
     /// The place on a full-screen map you can move around, with everything about it on a card that swipes up over it.
@@ -322,47 +341,38 @@ struct ExperienceDetailView: View {
         let summary = detail.summary
         return GlobeSheetLayout(detent: $sheetDetent, peekHeight: 150, bottomOverlap: sheetDetent == .full ? RoamTabBar.reservedHeight + 16 : 0, headerLabel: summary.name,
                                 headerIdentifier: "detail-sheet-header", onRefresh: { await reload() }, floatsWhenPeeking: true,
-                                mapAccessory: lookAround.map { scene in AnyView(lookAroundButton(scene)) }, collapsesHeaderOnScroll: true,
-                                cardHidden: !cardRisen, seeThrough: overMap) {
+                                collapsesHeaderOnScroll: true,
+                                cardHidden: !cardRisen, seeThrough: overMap, locksFull: !connection.isOnline,
+                                rowTitle: AnyView(VStack(alignment: .leading, spacing: 2) {
+                                    // Between the card's title and a city page's: the card's looked small on a full page, a city's too big.
+                                    Text(summary.name).font(.system(size: offlineTitleSize, weight: .bold, design: .rounded))
+                                        .foregroundStyle(Roam.ink).lineLimit(2).minimumScaleFactor(0.7)
+                                        .accessibilityAddTraits(.isHeader)
+                                    areaLine(summary)
+                                })) {
             if overMap { Color.clear.allowsHitTesting(false) } else { placeMap(detail) }
         } header: {
             // Just the name and directions, so the bubble over the map stays short.
             HStack(alignment: .center, spacing: Theme.Spacing.s) {
                 // Opened up, the city sits right under the name.
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(summary.name)
-                        .font(.roamTitle())
-                        .foregroundStyle(Roam.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .accessibilityAddTraits(.isHeader)
-                    if sheetDetent != .peek {
-                        // The city, as a slim grey chip that opens its page.
-                        HStack(spacing: Theme.Spacing.s) {
-                            if let city = summary.locality, !city.isEmpty {
-                                // A tap handler, like Log and Save: Buttons in this card didn't get their taps.
-                                HStack(spacing: 3) {
-                                    Text(city).lineLimit(1)
-                                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
-                                }
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(Roam.ink)
-                                .padding(.horizontal, 10)
-                                .frame(height: 24)
-                                .background(Capsule().fill(Roam.ink.opacity(0.08)))
-                                .contentShape(Capsule())
-                                .onTapGesture { TapRecorder.named("experiencedetailview.content"); Task { await openCity(summary) } }
-                                .accessibilityAddTraits(.isButton)
-                                .accessibilityAction { Task { await openCity(summary) } }
-                                .accessibilityLabel("Open \(city)")
-                                .accessibilityIdentifier("detail-open-city")
-                            }
-                            googleRating(summary)
-                        }
-                        .padding(.top, 2)
+                    // Offline the name is in the floating row at the top instead.
+                    if connection.isOnline {
+                        Text(summary.name)
+                            .font(.roamTitle())
+                            .foregroundStyle(Roam.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    // Offline the city and rating go up to the floating row with the name.
+                    if sheetDetent != .peek, connection.isOnline {
+                        areaLine(summary).padding(.top, 2)
                     }
                 }
                 Spacer(minLength: 0)
+                // Offline, directions sit with Log, Save and Send instead.
+                if connection.isOnline {
                 Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
                     .font(.headline)
                     .foregroundStyle(.white)
@@ -376,12 +386,13 @@ struct ExperienceDetailView: View {
                 .accessibilityAction { choosingMapsApp = true }
                 .accessibilityLabel("Directions to \(summary.name)")
                 .accessibilityIdentifier("detail-directions")
-                .confirmationDialog("Directions", isPresented: $choosingMapsApp, titleVisibility: .hidden) {
-                    Button("Apple Maps") { openInMaps(detail) }
-                    Button("Google Maps") { openInGoogleMaps(detail) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .confirmationDialog("Directions", isPresented: $choosingMapsApp, titleVisibility: .hidden) {
+                Button("Apple Maps") { openInMaps(detail) }
+                Button("Google Maps") { openInGoogleMaps(detail) }
+            }
             // Log, Save and Send sit in the card's fixed header, under the name, as in Apple Maps (buttons in the
             // scrolling part weren't reliably receiving taps).
             if sheetDetent != .peek {
@@ -421,7 +432,7 @@ struct ExperienceDetailView: View {
                 // What you logged here comes first, right under the photos and blurb.
                 memories(detail)
                 if let refreshError = model?.refreshError {
-                    InlineRetryView(message: refreshError) { Task { await model?.load() } }
+                    InlineRetryView(message: refreshError, hidesWhenOffline: true) { Task { await model?.load() } }
                 }
                 if detail.isLocality {
                     Label("Town or city — logged as a Day Trip destination", systemImage: "signpost.right").font(.footnote).foregroundStyle(Theme.secondaryText)
@@ -438,12 +449,6 @@ struct ExperienceDetailView: View {
                 if detail.providerStatus == .unavailable {
                     Label("This listing is no longer available in Apple Maps. Your memories stay here.", systemImage: "exclamationmark.triangle")
                         .font(.footnote).foregroundStyle(Theme.fine)
-                }
-                if let memoriesModel, !memoriesModel.hasLoaded || memoriesModel.memories.contains(where: { !$0.isOwn && !friendMemories.map(\.id).contains($0.id) }) {
-                    PublicMemoriesSection(model: memoriesModel, onOpenAuthor: { router.push(.member($0)) },
-                                          onOpenPhotos: { router.push(.gallery(experienceID: experienceID, visitID: $0)) },
-                                          onReport: { target in reportReason = nil; reportTarget = target },
-                                          excludedIDs: Set(friendMemories.map(\.id)))
                 }
         }
         .toolbarBackground(.hidden, for: .navigationBar)
@@ -469,13 +474,12 @@ struct ExperienceDetailView: View {
 
     private func reload() async {
         async let detail: Void = model?.load() ?? ()
-        async let memories: Void = memoriesModel?.load() ?? ()
         async let friends = try? services.plans.friendMemories(experienceID: experienceID)
         async let mine = services.plans.myPhotos(experienceID: experienceID, country: nil, region: nil, regionName: nil, city: nil)
         async let shares = try? services.plans.sharedWithMe()
         let loadedFriends = await friends
         recommendations = (await shares ?? []).filter { $0.experience?.id == experienceID }
-        _ = await (detail, memories)
+        _ = await detail
         if let loadedFriends { friendMemories = loadedFriends }
         myPhotos = await mine
     }
@@ -486,16 +490,9 @@ struct ExperienceDetailView: View {
         return "Report a problem"
     }
 
-    /// Apple's street-level view of the spot, from a binoculars button on the map.
+    /// Apple's street-level view of the spot, from a binoculars button in the top bar beside back.
     private func lookAroundButton(_ scene: MKLookAroundScene) -> some View {
-        Button { showsLookAround = true } label: {
-            Image(systemName: "binoculars.fill")
-                .font(.headline)
-                .foregroundStyle(Roam.ink)
-                .frame(width: 44, height: 44)
-        }
-        .buttonStyle(.plain)
-        .floatingBubble(Circle())
+        Button { showsLookAround = true } label: { Image(systemName: "binoculars.fill") }
         .lookAroundViewer(isPresented: $showsLookAround, initialScene: scene)
         .accessibilityLabel("Look Around")
         .tapID("detail-look-around")
@@ -539,6 +536,33 @@ struct ExperienceDetailView: View {
 
     /// The place's state is shown by its button alone: once you've been, planned or saved it, that button fills in
     /// and the other two step aside. Send is always there.
+    /// The city, as a slim grey chip that opens its page, and the Google rating.
+    private func areaLine(_ summary: ExperienceSummary) -> some View {
+        HStack(spacing: Theme.Spacing.s) {
+            if let city = summary.locality, !city.isEmpty {
+                // A tap handler, like Log and Save: Buttons in this card didn't get their taps.
+                HStack(spacing: 3) {
+                    Text(city).lineLimit(1)
+                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Roam.ink)
+                .padding(.horizontal, 10)
+                .frame(height: 24)
+                .background(Capsule().fill(Roam.ink.opacity(0.08)))
+                .contentShape(Capsule())
+                .onTapGesture { TapRecorder.named("experiencedetailview.content"); Task { await openCity(summary) } }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { Task { await openCity(summary) } }
+                .accessibilityLabel("Open \(city)")
+                .accessibilityIdentifier("detail-open-city")
+                // Its rounded end sits a touch left of the name so the two look lined up (optically, not by the pixel).
+                .padding(.leading, -3)
+            }
+            googleRating(summary)
+        }
+    }
+
     private func actionRow(_ detail: ExperienceDetail) -> some View {
         let id = detail.summary.id
         let rated = detail.myRating != nil
@@ -572,6 +596,13 @@ struct ExperienceDetailView: View {
                 }
                 circleAction("paperplane", tint: .indigo, filled: false, caption: "Send", label: "Send", identifier: "detail-recommend") {
                     router.sheet = .share(.place(id), title: detail.summary.name)
+                }
+                // Offline the name takes the top row, so directions join this row.
+                if !connection.isOnline {
+                    circleAction("arrow.triangle.turn.up.right.diamond.fill", tint: PlaceState.planned.markerColor, filled: true,
+                                 caption: "Directions", label: "Directions to \(detail.summary.name)", identifier: "detail-directions-offline") {
+                        choosingMapsApp = true
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -844,6 +875,7 @@ enum PlannedPlaces {
 private struct PlacePageChrome: ViewModifier {
     let enabled: Bool
     let title: String
+    @Environment(ConnectionMonitor.self) private var connection
 
     func body(content: Content) -> some View {
         if enabled {
@@ -853,8 +885,9 @@ private struct PlacePageChrome: ViewModifier {
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    // The card over the map names the place; the bar stays clear so the map shows through.
-                    ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+                    // The card over the map names the place; the bar stays clear so the map shows through. Offline the
+                    // plain page puts the name there once you scroll.
+                    if connection.isOnline { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
                 }
         } else {
             content

@@ -39,7 +39,8 @@ struct FeedRootView: View {
             .accessibilityLabel("Search for friends")
             .tapID("open-friends")
             logPlaceButton
-            // The beta's bug button, always right-most.
+            // Offline shows here; the beta's bug button is always right-most.
+            OfflineIndicator()
             BugReportButton()
         }
         .frame(height: Self.barHeight)
@@ -54,7 +55,7 @@ struct FeedRootView: View {
                 Text("Log").font(.subheadline.weight(.medium))
             }
             .foregroundStyle(Roam.ink)
-            .padding(.horizontal, Theme.Spacing.m)
+            .padding(.horizontal, Theme.Spacing.l)
             .frame(height: Self.barHeight)
             .contentShape(Capsule())
         }
@@ -165,7 +166,7 @@ struct FeedRootView: View {
         } else {
             LazyVStack(spacing: Theme.Spacing.xl) {
                 if let error = model.actionError ?? model.error {
-                    InlineRetryView(message: error) { Task { await refresh() } }
+                    InlineRetryView(message: error, hidesWhenOffline: true) { Task { await refresh() } }
                 }
                 ForEach(model.cards) { item in
                     FeedCard(item: item, likePending: model.likePending.contains(item.id)) { liked in

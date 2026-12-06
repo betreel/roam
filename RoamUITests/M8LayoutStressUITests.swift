@@ -25,7 +25,7 @@ final class M8LayoutStressUITests: RoamUITestCase {
         openFromDiscover("open-profile")
         waitFor(element("profile-root"), timeout: 10)
         XCTAssertTrue(app.staticTexts[longName].firstMatch.exists, "The full display name is shown")
-        XCTAssertTrue(element("profile-edit").isHittable)
+        XCTAssertTrue(element("open-settings").isHittable)
         capture("m8-13-long-name-profile")
     }
 

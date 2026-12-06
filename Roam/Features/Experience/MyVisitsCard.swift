@@ -1,5 +1,6 @@
 import MapKit
 import SwiftUI
+import UIKit
 
 /// Your logs of a place, as rows like My Places' trips: the visit's first photo with the been mark, its date with the
 /// start of its note, and a chevron that opens it in the log screen; swiping it left deletes it. + Add visit runs across
@@ -87,7 +88,6 @@ struct SwipeToDelete<Content: View>: View {
 
     @State private var offset: CGFloat = 0
     @State private var settled: CGFloat = 0
-    @State private var horizontal: Bool?
     private let reveal: CGFloat = 84
 
     var body: some View {
@@ -109,30 +109,62 @@ struct SwipeToDelete<Content: View>: View {
                 .offset(x: offset)
         }
         .clipped()
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 16)
-                .onChanged { value in
-                    guard !disabled else { return }
-                    if horizontal == nil { horizontal = abs(value.translation.width) > abs(value.translation.height) }
-                    guard horizontal == true else { return }
-                    offset = min(0, settled + value.translation.width)
-                }
-                .onEnded { value in
-                    defer { horizontal = nil }
-                    guard horizontal == true else { return }
-                    let end = settled + value.predictedEndTranslation.width
-                    withAnimation(.snappy) {
-                        if end < -reveal * 2.5 { delete(); return }
-                        offset = end < -reveal / 2 ? -reveal : 0
-                        settled = offset
-                    }
-                }
-        )
+        // A UIKit pan that only starts on a mostly sideways move: an up or down drag is left to the page's scroll view,
+        // and once it starts it cancels the row's tap, so a swipe never also opens the row it slid along with.
+        .gesture(HorizontalPan(isEnabled: !disabled) { translation in
+            offset = min(0, settled + translation)
+        } onEnded: { translation, velocity in
+            let end = settled + translation + velocity * 0.2
+            withAnimation(.snappy) {
+                if end < -reveal * 2.5 { delete(); return }
+                offset = end < -reveal / 2 ? -reveal : 0
+                settled = offset
+            }
+        })
         .accessibilityAction(named: Text(label)) { delete() }
     }
 
     private func delete() {
         withAnimation(.snappy) { offset = 0; settled = 0 }
         onDelete()
+    }
+}
+
+/// A pan that begins only when the finger moves more sideways than up or down, so a vertical drag that starts on it
+/// still scrolls the page around it. It reports the sideways distance as it moves, then the distance and speed at the end.
+struct HorizontalPan: UIGestureRecognizerRepresentable {
+    var isEnabled = true
+    let onChanged: (CGFloat) -> Void
+    let onEnded: (_ translation: CGFloat, _ velocity: CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        recognizer.isEnabled = isEnabled
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        let translation = recognizer.translation(in: recognizer.view).x
+        switch recognizer.state {
+        case .changed: onChanged(translation)
+        case .ended: onEnded(translation, recognizer.velocity(in: recognizer.view).x)
+        case .cancelled, .failed: onEnded(translation, 0)
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > abs(velocity.y)
+        }
     }
 }

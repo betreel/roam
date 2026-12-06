@@ -197,7 +197,7 @@ struct TripDetailView: View {
         if value.summary.canEditItinerary { members(value) }
         places(value)
         if let entryError {
-            Section { InlineRetryView(message: entryError) { Task { await load() } } }
+            Section { InlineRetryView(message: entryError, hidesWhenOffline: true) { Task { await load() } } }
         }
         if !entries.isEmpty {
             Section("Visits") { entryList(entries) }
@@ -339,6 +339,8 @@ struct TripDetailView: View {
             }
         }
         .roamCard(padding: Theme.Spacing.m)
+        // The same gap under the Visits heading as under People.
+        .padding(.top, Theme.Spacing.s)
     }
 
     /// Just the trip's name and its dates (a friend's trip says whose).
@@ -486,6 +488,7 @@ struct TripDetailView: View {
             do {
                 entries = try await services.plans.tripVisits(tripID: tripID)
                 entryError = nil
+                keepForOffline(loaded, visits: entries)
             } catch {
                 entries = []
                 entryError = session.handle(error)
@@ -498,8 +501,48 @@ struct TripDetailView: View {
                 }
             }
         }
-        catch { if detail.value == nil { detail = .failed(error.roamMessage) } else { actionError = error.roamMessage } }
+        catch {
+            // No connection: open the copy kept the last time this trip opened, or the one saved with your places.
+            if detail.value == nil, error.isConnectionProblem, let saved = savedTrip() {
+                detail = .loaded(saved.detail)
+                entries = saved.visits
+                let start = saved.detail.summary.startDate?.date(), end = saved.detail.summary.endDate?.date()
+                if start != tripStart || end != tripEnd {
+                    loadingTripDates = true
+                    tripStart = start
+                    tripEnd = end
+                }
+                Log.action("trip.opened_offline")
+            } else if detail.value == nil { detail = .failed(error.roamMessage) } else { actionError = error.roamMessage }
+        }
     }
+
+    private func savedTrip() -> OfflineTrip? {
+        guard let me = session.userID else { return nil }
+        if let kept = services.storage.read(OfflineTrip.self, name: OfflineTrip.name(tripID), userID: me) { return kept }
+        return services.storage.read(MyPlacesSnapshot.self, name: "my-places", userID: me)?.details[tripID]
+            .map { OfflineTrip(detail: $0, visits: []) }
+    }
+
+    /// Written off the main thread; the oldest go beyond `OfflineTrip.limit`.
+    private func keepForOffline(_ detail: TripDetail, visits: [TripFeedEntry]) {
+        guard let me = session.userID else { return }
+        let storage = services.storage, trip = OfflineTrip(detail: detail, visits: visits), name = OfflineTrip.name(tripID)
+        Task.detached(priority: .utility) {
+            do { try storage.write(trip, name: name, userID: me) } catch { Log.error("offline.trip_save", error); return }
+            storage.trimOldest(userID: me, prefix: OfflineTrip.filePrefix, keeping: OfflineTrip.limit)
+        }
+    }
+}
+
+/// A trip page as it last loaded, with its visits, so it opens offline. Kept for any trip you open, a friend's too.
+struct OfflineTrip: Codable, Sendable {
+    nonisolated static let limit = 200
+    nonisolated static let filePrefix = "offline-trip-"
+    nonisolated static func name(_ id: UUID) -> String { filePrefix + id.uuidString.lowercased() }
+
+    var detail: TripDetail
+    var visits: [TripFeedEntry]
 }
 
 extension TripDraft: Identifiable {

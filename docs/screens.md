@@ -39,6 +39,18 @@ when you change a screen. `docs/design-language.md` covers how they look.
 - **Tab bar:** Roam's own floating glass bar with Discover, Friends and Profile. Tapping a tab always goes back to its
   home page, scrolled to the top. On screens with a full-screen map (city, place, Profile), the bar steps aside until
   the card is fully up.
+- **Offline:** while the phone has no connection, a glass circle with a crossed-out wifi symbol sits at the top right of
+  every page, just left of the bug button, matching the buttons beside it. Nothing to tap. When the connection
+  comes back it goes, and any "Try again" card on screen reloads by itself (not ones that would redo a change, like a
+  failed delete).
+  - Place pages open offline for places on your trips, wishlist and places, the Friends feed and Sent to you, and any
+    place opened before. A friend's post opens as the Friends feed last showed it. Something that can't load offline
+    shows a quiet grey "Not available offline" line instead of an error card. Screens that already have something keep
+    it.
+  - Save on a place works offline: it fills in straight away and goes when the connection is back (saving and unsaving
+    offline sends only the last one). Saving a city or country still needs the connection.
+  - Offline there are no maps: place, city and profile pages (friends' too) and a list's map open as a plain
+    full-screen page, like a country's, with no search bar on a city. The map comes back with the connection.
 - **Profile:** your profile and Settings are on the Profile tab; there's no picture at the top of the other tabs.
 - **Bug button (beta):** a red circle with a bug is the right-most button at the top of every page. That covers the
   tab pages, everything pushed on them, welcome, sign-in and setup. It snaps the screen, then opens **Report a bug**
@@ -128,7 +140,7 @@ The third tab (it was My Places). There's no profile picture at the top of the t
 Anyone else's profile opens the same way from their name.
 
 A full-screen satellite globe of the person's places (been, then going on your own, then saved), with a swipe-up card
-over it. Places shade their state, province or territory green, blue or yellow (the UK by its four nations; France, Spain, Italy,
+over it. It opens facing their places; with none yet (someone new), it faces their home city. Places shade their state, province or territory green, blue or yellow (the UK by its four nations; France, Spain, Italy,
 Slovenia, Latvia, the Philippines and Azerbaijan by their bigger regions), each with its own border, from far out down to
 about city level; a country too small to have regions in the outlines shades as a whole. Each landmass
 shades on its own, so every island needs a place of its own (Oslo shades mainland Norway, not Svalbard). A whole
@@ -138,14 +150,19 @@ already shades a piece green or blue.
 - **Opens halfway.** Swiped all the way down, your own card goes away and the tab bar shows over the globe; tapping
   Profile in the tab bar, or swiping up on the tab bar, brings the card back halfway. Someone else's does the same: swiped all the way down, the tab you
   opened them from (such as Friends) shows, and swiping up on it brings the card back.
-- **Top bar:** on your own, back to Discover and recentre on the left, and Settings (gear) on the right. On someone else's,
-  back and recentre, and More (Mute or Unmute, Block, Report) on the right.
-- **Header:** their picture, name and @handle. Beside your own name, the edit icon opens Edit profile; on anyone
-  else's, their friendship button sits at the right edge (Add, Requested or Accept; once you're friends, a round
+- **Top bar:** on your own, back to Discover and recentre on the left in one glass pill as tall as the offline circle, with the card halfway or lowered all the way (fully up, the tab bar is there instead). On someone else's, back and recentre, and More
+  (Mute or Unmute, Block, Report) on the right.
+- **Header:** their picture, name and @handle. On your own, a round settings cog (filled like the card of rows under it) sits at the right edge and opens
+  Settings (Edit profile is its first row); on anyone else's, their friendship button sits there (Add, Requested or Accept; once you're friends, a round
   checkmark that asks before removing them). Muted shows after their handle.
 - **Bio**, when there is one.
+- **Logged offline** (your own, only while there are any): each log saved with no connection, as the standard row.
+  Waiting ones say "Uploads when you're back online" with a no-wifi mark; once sent, one saved with a
+  feeling says "Logged" with a green Rank bubble (greyed out while offline, since ranking needs your list from the server), which opens straight into the comparisons (the feeling
+  it was logged with is kept) and adds the ranking to that visit. One the server turned down says why, with Remove.
+  Tapping a row opens the place.
 - **A card of rows**, each with its icon in the colour of the round buttons:
-  - **Friends:** on your own, Add friends (requests, then your friends); on someone else's, a plain list of their friends.
+  - **Friends:** on your own, Add friends (requests, then your friends); on someone else's, a plain list of their friends (not including you).
   - **Lists** on your own (your Wishlist first, then your lists). On someone else's, Lists opens the lists they've shared
     with you ("No lists yet" when there are none).
   - **Passport:** opens their passport (see below). Anyone's opens; it counts only logs whose audience includes you.
@@ -232,8 +249,8 @@ the country in view.
 
 ## Place page
 
-A map with the place's pin and a swipe-up card. On the map, Look Around (binoculars) appears when available, and
-tapping another place or pin swaps the card to it.
+A map with the place's pin and a swipe-up card. Look Around (binoculars) sits in the top bar beside back when
+available (not with the card fully up), and tapping another place or pin swaps the card to it.
 
 - **Header:**
   - The name, a grey city chip that opens the city, and Google's rating `★ 4.6 (1.2K)`.
@@ -254,8 +271,8 @@ tapping another place or pin swaps the card to it.
     - New logs start with Friends. Public is visible to signed-in Roam members. Editing a log keeps its saved
       audience unless you change it.
   - **People who've been:** a titleless card. "You" comes first with your stars, then each friend with when they last
-    went and their stars. Tapping a friend opens their profile. Long-pressing a friend offers Report.
-  - **Everyone else:** other people's visits, with All photos opening the photo viewer.
+    went and their stars, with no chevron. Tapping a friend opens their profile. Long-pressing a friend offers Report.
+  - Only you and your friends show. Visits from people you aren't friends with aren't listed.
 
 ## Trip page
 
@@ -277,6 +294,7 @@ tapping another place or pin swaps the card to it.
 - **Visits:** Scroll below the itinerary to see the places logged on the trip, with who went and when. Tap a row to
   open its activity, or the place if it has no activity. This section appears once there's a visit you can see.
 - **Add to trip:** opens the city search. A trip with no cities yet shows just this button, with no other prompt.
+- **Offline:** any trip you've opened online opens as it last loaded, Visits included; your own trips open even if you never have.
 
 ## Lists and Sent to you
 
@@ -323,8 +341,11 @@ the standard `RowSeparator` between rows, starting at the text.
     that the photo fills in once it's read, and adding more moves to the first new one. Uploading shows nothing: Save
     can be tapped straight away and waits for any photo still uploading; only a failed upload shows (Retry).
   - A note, and who can see the visit.
-  - Save saves the visit. A ranked log first asks "Which did you like more?" between pairs of places (Undo, Too tough,
-    Skip), then closes.
+  - Save saves the visit. A ranked log first asks "Which did you like more?" between pairs of places (Undo, Too tough
+    and Skip as grey bubbles), then closes.
+  - Offline, Save keeps the log on the phone, with its feeling, and closes; photos that couldn't upload wait with it. It
+    goes up unranked when the connection is back, then waits on your Profile to be ranked. Log works offline for any
+    place kept on the phone. Rank again and Edit still need the connection.
   - × with anything filled in asks to discard. Nothing is kept as a draft.
 - **Edit a visit:** the same sheet, filled in. It can change the date, trip, photos, note and audience.
 - **Log a city:** the same, plus "Add places" (search, one tap to add) and photos. The places you add are logged as been

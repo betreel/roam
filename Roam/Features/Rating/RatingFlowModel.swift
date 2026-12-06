@@ -5,6 +5,8 @@ enum RatingFlowCompletion: Hashable {
     case rating(RatingCommitResult)
     case visit(AddVisitResult)
     case edited
+    /// Saved on the phone with no connection; it's sent when the connection is back (`OfflineLogs`).
+    case queued
 }
 
 enum RatingFlowStep: String, Codable {
@@ -61,6 +63,13 @@ final class RatingFlowModel {
     /// Saves an edited visit over the one it came from (edit mode only).
     private var submittedEdit: (payload: VisitPayload, operationID: UUID)?
     var saveEdit: ((VisitPayload, UUID) async throws -> Void)?
+    /// Keeps a log on the phone when there's no connection. Nil: saving needs the connection.
+    var queueOffline: ((OfflineLog) -> Void)?
+    var isOffline: () -> Bool = { false }
+    /// A new log or another visit can wait on the phone; ranking, rank-again and edits need the server.
+    private var canQueueOffline: Bool {
+        queueOffline != nil && !request.ranksExistingLog && (request.mode == .firstLog || request.mode == .addVisit)
+    }
 
     var draftName: String { "rating-draft-\(request.experience.id.uuidString.lowercased())-\(request.mode.rawValue)" }
     /// What the place is, from Roam or from Apple's place type. Nobody is asked: a place neither knows ranks with
@@ -155,7 +164,7 @@ final class RatingFlowModel {
             operationID = UUID()
             category = request.experience.category ?? request.suggestedCategory ?? .activities
             // A new log starts at Neutral (it's ranked, comparing as usual); you can change it before saving.
-            sentiment = request.mode == .firstLog ? .fine : nil
+            sentiment = request.mode == .firstLog ? (request.startingFeeling ?? .fine) : nil
             visit = initial
             initialVisit = initial
             step = request.mode == .addVisit ? .details : .sentiment
@@ -247,6 +256,7 @@ final class RatingFlowModel {
 
     func okay() async {
         guard canEdit, step == .details, accountMatches() else { return }
+        if canQueueOffline && isOffline() { return queue() }
         if let photos {
             do { visit.mediaIDs = try photos.attachmentIDs() }
             catch { message = error.roamMessage; return }
@@ -255,7 +265,9 @@ final class RatingFlowModel {
             message = "Check the note length and choose today or an earlier visit date."
             return
         }
-        if request.mode == .editVisit {
+        if request.ranksExistingLog {
+            await refreshComparisons()
+        } else if request.mode == .editVisit {
             await submitEdit()
         } else if request.mode == .addVisit || skipsRanking {
             pendingVisit = AddVisitRequest(operationID: operationID, experienceID: request.experience.id, visit: visit,
@@ -291,10 +303,29 @@ final class RatingFlowModel {
                 returnToDetailsAfterCancelledLoad()
                 return
             }
+            if error.isConnectionProblem && canQueueOffline { return queue() }
             step = .details
             record(error)
             persist()
         }
+    }
+
+    /// No connection: the log is kept on the phone, unranked for now, with the feeling it was given so it can be ranked
+    /// once it's sent. New photos stay in their draft until they can upload.
+    private func queue() {
+        guard let queueOffline, completion == nil else { return }
+        var payload = visit
+        let saved = photos?.assets.compactMap { $0.existing?.id } ?? []
+        payload.mediaIDs = saved
+        let hasNewPhotos = photos?.assets.contains { $0.existing == nil } == true
+        queueOffline(OfflineLog(id: operationID, experience: request.experience, kind: request.mode == .addVisit ? .addVisit : .firstLog,
+                                category: category ?? knownCategory, sentiment: request.mode == .firstLog && !skipsRanking ? sentiment : nil,
+                                visit: payload, photoDraftID: hasNewPhotos ? photos?.draftID : nil, createdAt: now()))
+        pendingVisit = nil
+        pendingRating = nil
+        storage.remove(name: draftName, userID: accountID)
+        completion = .queued
+        step = .result
     }
 
     private func returnToDetailsAfterCancelledLoad() {
@@ -321,7 +352,7 @@ final class RatingFlowModel {
         pendingRating = RatingCommitRequest(operationID: operationID, intent: request.mode == .rerank ? .rerank : .firstLog,
                                             experienceID: request.experience.id, category: category, sentiment: sentiment,
                                             baseRevision: ranking.revision, answers: session.answers,
-                                            visit: request.mode == .rerank && visit == initialVisit ? nil : visit)
+                                            visit: request.ranksExistingLog || (request.mode == .rerank && visit == initialVisit) ? nil : visit)
         await submitPending()
     }
 
@@ -394,6 +425,10 @@ final class RatingFlowModel {
                 if roam == .mediaExpired { photos?.expireStagedUploads() }
                 record(error)
                 persist()
+            } else if error.isConnectionProblem, pendingVisit != nil, canQueueOffline {
+                // Same operation ID, so if this one did reach the server, sending it again later can't log it twice.
+                step = .details
+                queue()
             } else {
                 step = .retry
                 record(error)

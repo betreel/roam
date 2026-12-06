@@ -222,6 +222,11 @@ final class ActivityDetailModel {
     private(set) var deletingCommentID: UUID?
     private(set) var authError: RoamError?
     private let service: any FeedService
+
+    /// Shows the post as the Friends feed last had it (kept on the phone) until the fresh copy arrives.
+    func seed(_ saved: ActivityItem) {
+        if item == nil, saved.id == activityID { item = saved }
+    }
     private var generation = 0
 
     var canPost: Bool {

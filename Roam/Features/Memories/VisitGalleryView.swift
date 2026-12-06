@@ -82,7 +82,8 @@ struct VisitGalleryView: View {
         } else {
             ScrollView {
                 if let error = model.error {
-                    InlineRetryView(message: error, retryTitle: model.pendingRemoval == nil ? "Reload" : "Retry removal") {
+                    InlineRetryView(message: error, retryTitle: model.pendingRemoval == nil ? "Reload" : "Retry removal",
+                                    retriesOnReconnect: model.pendingRemoval == nil) {
                         Task { if model.pendingRemoval != nil { await model.retryRemoval() } else { await model.load() } }
                     }
                     .padding(.horizontal, Theme.Spacing.l)

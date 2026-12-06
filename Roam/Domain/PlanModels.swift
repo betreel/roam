@@ -314,7 +314,7 @@ struct FriendVisitArea: Hashable, Sendable {
     }
 }
 
-struct FriendAreaActivity: Decodable, Identifiable, Sendable {
+struct FriendAreaActivity: Codable, Identifiable, Sendable {
     let member: MemberSummary
     let cities: [Destination]
     let placeCount: Int

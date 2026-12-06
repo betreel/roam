@@ -164,9 +164,11 @@ struct RoamTabBar: View {
         HStack(spacing: 4) {
             ForEach(AppTab.allCases, id: \.self) { tab in
                 let selected = tab == selection
-                // Each tab always opens on its main page, like a back button to it.
-                // Back to the tab's home page, scrolled to the top.
-                Button { router.popToRoot(tab); router.requestTop(tab); selection = tab } label: {
+                // Each tab always opens on its main page: the one you left was reset when you left it. Tapping the tab
+                // you're on goes back to its main page, scrolled to the top.
+                Button {
+                    if tab == selection { router.popToRoot(tab); router.requestTop(tab) } else { selection = tab }
+                } label: {
                     VStack(spacing: 1) {
                         Image(systemName: tab.symbolName).font(.system(size: 17, weight: .semibold)).frame(height: 21)
                         Text(tab.title).font(.caption2.weight(.semibold))
@@ -185,8 +187,9 @@ struct RoamTabBar: View {
         .padding(4)
         .frame(height: Self.height)
         .floatingBubble(Capsule())
-        // Swiping up on the bar asks the open tab to bring up its card (Profile, when its card is swiped away).
-        .simultaneousGesture(DragGesture(minimumDistance: 6)
+        // Swiping up on the bar asks the open tab to bring up its card (Profile, when its card is swiped away). A swipe
+        // isn't also a tap on the tab it started on.
+        .highPriorityGesture(DragGesture(minimumDistance: 6)
             .onChanged { value in
                 // The swiped-away card follows the finger up from the bar.
                 guard abs(value.translation.height) > abs(value.translation.width) else { return }
@@ -297,13 +300,18 @@ struct RouteDestinationView: View {
 }
 
 struct SheetContent: View {
+    @Environment(OfflineLogs.self) private var offlineLogs
     let route: SheetRoute
     @Environment(LibraryStore.self) private var library
 
     private func saved(_ request: LogRequest, _ completion: RatingFlowCompletion) {
+        // A log saved offline, now ranked: it's off the Profile card.
+        if request.ranksExistingLog, case .rating = completion, let log = offlineLogs.log(for: request.experience.id) {
+            offlineLogs.remove(log.id)
+        }
         switch completion {
         case .rating(let result): library.applyRated(request.experience.id, category: result.category)
-        case .visit, .edited: library.noteChanged()
+        case .visit, .edited, .queued: library.noteChanged()
         }
         Task { await library.refresh() }
     }

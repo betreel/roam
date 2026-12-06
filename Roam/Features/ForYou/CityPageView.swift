@@ -24,6 +24,7 @@ struct CityPageView: View {
     @Environment(AppRouter.self) private var router
     @Environment(SessionStore.self) private var session
     @Environment(LibraryStore.self) private var library
+    @Environment(ConnectionMonitor.self) private var connection
     @State private var model: ForYouModel?
     @State private var friendActivity: LoadPhase<[FriendAreaActivity]> = .idle
     @State private var placeSearch = PlaceSearch()
@@ -61,6 +62,7 @@ struct CityPageView: View {
     /// Places you've saved in this city (yours, or the friend's whose passport you're in).
     @State private var wishlist: [ListEntry] = []
     @State private var explainingSaved = false
+    @State private var savedPlacesCache = Box<MyPlacesSnapshot?>(nil)
 
     /// The view and card height a city opened from another city's map keeps.
     @MainActor static var handoffRegion: [String: MKCoordinateRegion] = [:]
@@ -94,7 +96,7 @@ struct CityPageView: View {
         .navigationTitle(destination.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+        .toolbar { if connection.isOnline { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } } }
         // Searching wants room for the results.
         .onChange(of: searching) { _, focused in
             guard focused, detent != .full else { return }
@@ -153,6 +155,9 @@ struct CityPageView: View {
             TripEditorSheet(draft: TripDraft(), initialCities: [destination]) { trip in router.push(.trip(trip.id)) }
                 .presentationBackground(Roam.paper)
         }
+        .onChange(of: connection.isOnline, initial: true) { _, online in
+            if !online { detent = .full }
+        }
         .screenIdentifier("city-page")
     }
 
@@ -160,7 +165,14 @@ struct CityPageView: View {
         GlobeSheetLayout(detent: $detent, peekHeight: 72, bottomOverlap: detent == .full ? RoamTabBar.reservedHeight + 16 : 0,
                          headerLabel: destination.name, headerIdentifier: "city-sheet-header", onRefresh: { await reload() },
                          floatsWhenPeeking: true, floatingBottomMargin: RoamTabBar.margin, floatingSideMargin: RoamTabBar.sideMargin,
-                         collapsesHeaderOnScroll: true, floatingHeight: RoamTabBar.height, headerTapToggles: detent != .peek ) {
+                         collapsesHeaderOnScroll: true, floatingHeight: RoamTabBar.height, headerTapToggles: detent != .peek,
+                         locksFull: !connection.isOnline,
+                         rowTitle: AnyView(VStack(alignment: .leading, spacing: 0) {
+                             Text(destination.name).font(.roamDisplay(.title)).foregroundStyle(Roam.ink).lineLimit(1).minimumScaleFactor(0.6)
+                                 .accessibilityAddTraits(.isHeader)
+                             CityAreaLine(destination: destination)
+                         }),
+                         rowTrailing: isHome ? AnyView(cityHeader(showsPhoto: false, onlyHomeControls: true)) : nil) {
             cityMap
         } header: {
             // Minimised, the bubble is the search bar. Opened up, a see-through search bar sits over the city's name; scroll
@@ -174,9 +186,12 @@ struct CityPageView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                    HStack(spacing: Theme.Spacing.s) {
-                        searchField
-                        directionsButton
+                    // Search needs the connection, so offline the page starts at the city's name.
+                    if connection.isOnline {
+                        HStack(spacing: Theme.Spacing.s) {
+                            searchField
+                            directionsButton
+                        }
                     }
                     cityHeader(showsPhoto: false)
                     if showsDates { logDates }
@@ -358,13 +373,13 @@ struct CityPageView: View {
         if let area = FriendVisitArea(city: destination), let rows = friendActivity.value, !rows.isEmpty {
             FriendAreaRows(area: area, activity: rows)
         } else if case .failed(let message) = friendActivity, !suggestionsFailed {
-            InlineRetryView(message: message) { Task { await loadFriendActivity() } }
+            InlineRetryView(message: message, hidesWhenOffline: true) { Task { await loadFriendActivity() } }
         }
         switch model?.phase ?? .loading {
         case .idle, .loading:
             SkeletonCards()
         case .failed(let message):
-            InlineRetryView(message: message) {
+            InlineRetryView(message: message, hidesWhenOffline: true) {
                 Task {
                     if case .failed = friendActivity { await loadFriendActivity() }
                     await model?.load(destination)
@@ -401,7 +416,7 @@ struct CityPageView: View {
             .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
-    private func cityHeader(showsPhoto: Bool) -> some View {
+    private func cityHeader(showsPhoto: Bool, onlyHomeControls: Bool = false) -> some View {
         // Log ticks straight away; it's saved once both dates are picked or you leave the page.
         CityHeader(destination: destination, hasBeen: mySpotCount > 0 || markedVisited || loggingDates, spotCount: mySpotCount, isHome: isHome, showsPlanWithAI: loadedSpots && (mySpotCount == 0 || isHome),
                    // Your own buttons, even on a friend's view of the city (theirs is only the list of spots).
@@ -430,7 +445,7 @@ struct CityPageView: View {
                    onToggleSaved: {
                        if isSaved && matchingSaved.isEmpty { explainingSaved = true } else { Task { await setSaved(!isSaved) } }
                    },
-                   showsPhoto: showsPhoto)
+                   showsPhoto: showsPhoto, showsTitle: connection.isOnline, onlyHomeControls: onlyHomeControls)
     }
 
     /// A whole city on your wishlist; it shows on My Places' Saved tab.
@@ -466,10 +481,11 @@ struct CityPageView: View {
         // Your own state for the city's buttons (Log, Wishlist, Trip, Home), even on someone else's view of it, whose spots
         // fill the list.
         do {
-            homes = (try? await services.plans.homeCities()) ?? []
-            trips = (try? await services.plans.myTrips()) ?? []
-            saved = (try? await services.plans.savedCities()) ?? []
-            if let me = session.userID, let passport = try? await services.plans.passport(ownerID: me) {
+            // Offline, each falls back to the copy saved with Profile, so the buttons still show what you've done here.
+            homes = (try? await services.plans.homeCities()) ?? savedPlaces()?.homeCities ?? []
+            trips = (try? await services.plans.myTrips()) ?? savedPlaces()?.trips ?? []
+            saved = (try? await services.plans.savedCities()) ?? savedPlaces()?.savedCities ?? []
+            if let me = session.userID, let passport = (try? await services.plans.passport(ownerID: me)) ?? savedPlaces()?.passport {
                 let here = passport.flatMap(\.cities).filter { GeographyKey.normalize($0.city.name) == GeographyKey.normalize(destination.name)
                     && $0.city.countryCode?.uppercased() == destination.countryCode?.uppercased() }
                 markedVisited = here.contains(where: \.isMarked)
@@ -488,12 +504,38 @@ struct CityPageView: View {
                 }
             }
         }
-        if let me = session.userID, let saved = try? await services.lists.want(ownerID: me) {
+        if let me = session.userID, let saved = (try? await services.lists.want(ownerID: me)) ?? savedPlaces()?.wishlist {
             wishlist = saved.filter { CityMatch.same($0.experience, destination) }
         }
         if model == nil { model = ForYouModel(plans: services.plans) }
         await model?.load(destination)
         await friends
+        keepOrShowKept()
+    }
+
+    /// Online, keeps what loaded for next time; offline, shows what was kept in place of the failures.
+    private func keepOrShowKept() {
+        let key = destination.id, storage = services.storage, me = session.userID
+        if let places = model?.phase.value, case .loaded = model?.phase {
+            let friends = isOwn ? friendActivity.value : nil
+            OfflineArea.keep(key, storage: storage, userID: me) { area in
+                area.places = places
+                if let friends { area.friends = friends }
+            }
+        } else if let kept = OfflineArea.read(key, storage: storage, userID: me) {
+            model?.showKept(kept.places)
+            if case .failed = friendActivity, let friends = kept.friends { friendActivity = .loaded(friends) }
+            Log.action("city.opened_offline")
+        }
+    }
+
+    /// The copy of your places saved with Profile, read once per page.
+    private func savedPlaces() -> MyPlacesSnapshot? {
+        if let cached = savedPlacesCache.value { return cached }
+        guard let me = session.userID else { return nil }
+        let read = services.storage.read(MyPlacesSnapshot.self, name: "my-places", userID: me)
+        savedPlacesCache.value = read
+        return read
     }
 
     private func loadFriendActivity() async {
@@ -526,7 +568,10 @@ struct CityPageView: View {
     }
 
     private func loadSpots(of owner: UUID?) async -> [ListEntry] {
-        guard let owner, let been = try? await services.lists.been(ownerID: owner) else { return [] }
+        guard let owner else { return [] }
+        // Offline, your own places come from the copy saved with Profile.
+        let loaded = try? await services.lists.been(ownerID: owner)
+        guard let been = loaded ?? (owner == session.userID ? savedPlaces()?.been : nil) else { return [] }
         return been.filter { CityMatch.same($0.experience, destination) }
             .sorted { ($0.ownerScore?.tenths ?? -1) > ($1.ownerScore?.tenths ?? -1) }
     }
@@ -649,6 +694,10 @@ struct CityHeader: View {
     var isSaved = false
     var onToggleSaved: () -> Void = {}
     var showsPhoto = true
+    /// Offline the name and country go up to the floating row (`CityAreaLine`), so the header starts at the actions.
+    var showsTitle = true
+    /// Just a home city's house and Plan, for the floating row offline (beside the name).
+    var onlyHomeControls = false
 
     @Environment(AppRouter.self) private var router
 
@@ -657,30 +706,7 @@ struct CityHeader: View {
             HStack(spacing: Theme.Spacing.s) {
                 Text(destination.name).font(.roamDisplay(.title)).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
             }
-            // The country first, as a slim grey chip that opens its page (as a place's city does); then the region.
-            HStack(spacing: Theme.Spacing.s) {
-                if let code = destination.countryCode?.uppercased(), code.count == 2 {
-                    Button { router.push(.country(code)) } label: {
-                        HStack(spacing: 3) {
-                            Text(CountryName.display(destination.countryName, code: code) ?? code).lineLimit(1)
-                            Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
-                        }
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Roam.ink)
-                        .padding(.horizontal, 10)
-                        .frame(height: 24)
-                        .background(Capsule().fill(Roam.ink.opacity(0.08)))
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .tapID("city-open-country")
-                    if let region = destination.region, !region.isEmpty, region != destination.name {
-                        Text(region).font(.subheadline).foregroundStyle(Roam.inkMuted).lineLimit(1)
-                    }
-                } else if !destination.subtitle.isEmpty {
-                    Text(destination.subtitle).font(.subheadline).foregroundStyle(Roam.inkMuted)
-                }
-            }
+            CityAreaLine(destination: destination)
         }
     }
 
@@ -757,12 +783,12 @@ struct CityHeader: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            if isHome {
-                // A home city needs no row of actions: just its solid house (tap to remove it as home), then Plan, beside the name.
-                HStack(alignment: .center, spacing: Theme.Spacing.s) {
-                    title.layoutPriority(-1)
-                    Spacer(minLength: Theme.Spacing.xs)
+        if onlyHomeControls { homeControls } else { full }
+    }
+
+    /// A home city's solid house (tap to remove it as home), then Plan.
+    @ViewBuilder private var homeControls: some View {
+        HStack(spacing: Theme.Spacing.s) {
                     if let onToggleHome {
                         Button(action: onToggleHome) { Image(systemName: "house.fill") }
                             .buttonStyle(PillButtonStyle(isSelected: true))  // Ink with paper text (home is ink), so the house shows in dark mode too.
@@ -774,10 +800,24 @@ struct CityHeader: View {
                         .buttonStyle(PillButtonStyle(tint: .pink))
                         .accessibilityLabel("Plan with AI")
                         .tapID("foryou-research-open")
+        }
+    }
+
+    private var full: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+            if isHome {
+                // A home city needs no row of actions: just its house and Plan, beside the name (offline they're up in the
+                // floating row with it).
+                if showsTitle {
+                    HStack(alignment: .center, spacing: Theme.Spacing.s) {
+                        title.layoutPriority(-1)
+                        Spacer(minLength: Theme.Spacing.xs)
+                        homeControls
+                    }
                 }
             } else {
                 // The name, then the actions underneath, as on a place; Home is the last of them.
-                title
+                if showsTitle { title }
                 actionRow
             }
             // Credited once, under the blurb that follows.
@@ -865,5 +905,39 @@ struct CityVisitDatesSheet: View {
             onSaved()
             dismiss()
         } catch { self.error = error.roamMessage }
+    }
+}
+
+/// A city's country as a slim grey chip that opens its page (as a place's city does), then its region.
+struct CityAreaLine: View {
+    let destination: Destination
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.s) {
+            if let code = destination.countryCode?.uppercased(), code.count == 2 {
+                Button { router.push(.country(code)) } label: {
+                    HStack(spacing: 3) {
+                        Text(CountryName.display(destination.countryName, code: code) ?? code).lineLimit(1)
+                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Roam.ink)
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .background(Capsule().fill(Roam.ink.opacity(0.08)))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .tapID("city-open-country")
+                // Its rounded end sits a touch left of the name so the two look lined up (optically, not by the pixel).
+                .padding(.leading, -3)
+                if let region = destination.region, !region.isEmpty, region != destination.name {
+                    Text(region).font(.subheadline).foregroundStyle(Roam.inkMuted).lineLimit(1)
+                }
+            } else if !destination.subtitle.isEmpty {
+                Text(destination.subtitle).font(.subheadline).foregroundStyle(Roam.inkMuted)
+        }
+        }
     }
 }

@@ -26,11 +26,21 @@ final class ProfileModel {
                              source: { try await feed.profileActivity(userID: userID, cursor: $0) })
     }
 
+    /// Where your own profile is kept on the phone (account storage, so signing out removes it).
+    private static let savedOwn = "own-public-profile"
+
     func load() async {
         let span = Log.span("load.profile"); defer { span.end() }
+        // Your own profile opens on the copy kept on the phone (offline, too) while the fresh one loads.
+        let isOwn = services.offline.userID == userID
+        if profile.value == nil, isOwn, let saved = services.storage.read(PublicProfile.self, name: Self.savedOwn, userID: userID) {
+            profile = .loaded(saved)
+        }
         if profile.value == nil { profile = .loading }
         do {
-            profile = .loaded(try await services.profiles.publicProfile(userID: userID))
+            let fresh = try await services.profiles.publicProfile(userID: userID)
+            profile = .loaded(fresh)
+            if isOwn { try? services.storage.write(fresh, name: Self.savedOwn, userID: userID) }
         } catch {
             let message = handle(error)
             if profile.value == nil { profile = .failed(message) }
@@ -126,6 +136,8 @@ struct ProfileGlobeView: View {
     let userID: UUID
     var isTabRoot = false
 
+    @Environment(ConnectionMonitor.self) private var connection
+
     @Environment(AppServices.self) private var services
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
@@ -140,6 +152,8 @@ struct ProfileGlobeView: View {
     @State private var globeBuilt = false
 
     private var isSelf: Bool { userID == session.userID }
+    /// Where the card goes back to: halfway over the globe, or fully up offline (there's no globe).
+    private var restingDetent: GlobeSheetDetent { connection.isOnline ? .half : .full }
     /// Swiped all the way down, the card steps out of the way and the tab bar shows (on someone else's, the tab you opened
     /// them from, such as Friends). Swiping up on the tab bar brings it back; on the Profile tab, so does tapping Profile.
     private var tucked: Bool { detent == .peek }
@@ -163,6 +177,9 @@ struct ProfileGlobeView: View {
                          headerTapToggles: detent == .peek,
                          // Your own, swiped all the way down, steps aside for the tab bar; tapping Profile brings it back.
                          cardHidden: tucked,
+                         locksFull: !connection.isOnline,
+                         rowTitle: rowTitle,
+                         rowTrailing: isSelf ? AnyView(offlineSettingsButton) : nil,
                          scrollToTopToken: isTabRoot ? router.scrollToTopRequests[.myPlaces] ?? 0 : 0,
                          externalLift: { lift }) {
             globe
@@ -172,6 +189,9 @@ struct ProfileGlobeView: View {
             content
         }
         .animation(.spring(duration: 0.35), value: detent)
+        .onChange(of: connection.isOnline, initial: true) { _, online in
+            if !online { detent = .full }
+        }
         .navigationTitle(isTabRoot ? "Profile" : profile?.profile.value?.member.displayName ?? "Profile")
         .navigationBarTitleDisplayMode(.inline)
         // Fully up, the standard tab bar is at the bottom. Halfway it steps aside for the card. Swiped all the way down,
@@ -220,17 +240,17 @@ struct ProfileGlobeView: View {
         // swiped away comes back).
         .onChange(of: router.scrollToTopRequests[.myPlaces]) { _, _ in
             guard isTabRoot else { return }
-            withAnimation(.smooth(duration: 0.35)) { detent = .half }
+            withAnimation(.smooth(duration: 0.35)) { detent = restingDetent }
         }
         // Swiping up on the tab bar while the card is swiped away brings it back halfway.
         .onChange(of: router.tabBarSwipeUps[router.selectedTab]) { _, _ in
             guard tucked, router.path(for: router.selectedTab).last == (isTabRoot ? nil : AppRoute.member(userID)),
                   !isTabRoot || router.selectedTab == .myPlaces else { return }
-            withAnimation(.smooth(duration: 0.35)) { detent = .half }
+            withAnimation(.smooth(duration: 0.35)) { detent = restingDetent }
         }
         // Leaving the tab puts the card back halfway, as it opens.
         .onChange(of: router.selectedTab) { _, selected in
-            if isTabRoot, selected != .myPlaces { detent = .half }
+            if isTabRoot, selected != .myPlaces { detent = restingDetent }
         }
         .onChange(of: library.revision) { _, _ in if isSelf { Task { await places?.load() } } }
         .onChange(of: session.profile) { old, updated in
@@ -253,17 +273,58 @@ struct ProfileGlobeView: View {
 
     // MARK: Toolbar
 
+    /// The same round button as the checkmark on a friend's card, filled like the card of rows under it (Friends,
+    /// Lists, Passport) rather than grey. Edit profile is the first row in Settings.
+    private var settingsButton: some View {
+        Button { router.push(.settings) } label: {
+            Image(systemName: "gearshape")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Roam.ink)
+                .frame(width: 36, height: 36)
+                // As `roamCard`: nearly solid on the see-through card, solid once it's fully up.
+                .background(Circle().fill(detent == .full ? Theme.raisedCard : Theme.raisedCard.opacity(0.85)))
+                .frame(minWidth: Theme.minimumHitTarget, minHeight: Theme.minimumHitTarget)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Settings")
+        .tapID("open-settings")
+    }
+
+    private var backAndRecenter: some View {
+        HStack(spacing: 0) {
+            Button { router.selectedTab = .forYou } label: {
+                Image(systemName: "chevron.left").font(.system(size: 14, weight: .medium))
+                    .frame(width: 48, height: OfflineIndicator.size).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Back to Discover")
+            .tapID("myplaces-back")
+            Button { recenterToken += 1 } label: {
+                Image(systemName: "scope").font(.system(size: 14, weight: .medium))
+                    .frame(width: 48, height: OfflineIndicator.size).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Recenter globe")
+            .tapID("recenter-globe")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Roam.ink)
+        .padding(.horizontal, Theme.Spacing.xs)
+        .floatingBubble(Capsule())
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // Back to Discover over the globe on the tab's own page; fully up the tab bar is there instead.
-        if isTabRoot && detent == .half {
-            ToolbarItem(placement: .topBarLeading) {
-                Button { router.selectedTab = .forYou } label: { Image(systemName: "chevron.left") }
-                    .accessibilityLabel("Back to Discover")
-                    .tapID("myplaces-back")
+        // Back to Discover and recenter over the globe on the tab's own page, with the card halfway or lowered all the
+        // way; fully up the tab bar is there instead. A glass pill as tall as the offline circle.
+        if isTabRoot && detent != .full {
+            if #available(iOS 26.0, *) {
+                ToolbarItem(placement: .topBarLeading) { backAndRecenter }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .topBarLeading) { backAndRecenter }
             }
         }
         // Recentring only matters while the globe is in view.
-        if detent != .full {
+        if !isTabRoot && detent != .full {
             ToolbarItem(placement: .topBarLeading) {
                 // A square icon, so on its own (the card swiped away) its glass is a circle like the gear's.
                 Button { recenterToken += 1 } label: { Image(systemName: "scope").frame(width: 24, height: 24) }
@@ -271,14 +332,8 @@ struct ProfileGlobeView: View {
                     .tapID("recenter-globe")
             }
         }
-        ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
-        if isSelf {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { router.push(.settings) } label: { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Settings")
-                    .tapID("open-settings")
-            }
-        } else if let value = profile?.profile.value {
+        if connection.isOnline { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+        if !isSelf, let value = profile?.profile.value {
             ToolbarItem(placement: .topBarTrailing) { overflow(value) }
         }
     }
@@ -314,6 +369,32 @@ struct ProfileGlobeView: View {
 
     /// Who it is, there at every height: their picture, name and handle, with the edit icon beside your own. Lowered to a
     /// bubble, it's the picture and name centred under a small grab pill, so it's clear it swipes up.
+    /// Offline, the picture and name in the floating row at the top.
+    private var rowTitle: AnyView? {
+        guard let member = profile?.profile.value?.member else { return nil }
+        // The same sizes as the header online.
+        return AnyView(HStack(spacing: Theme.Spacing.m) {
+            AvatarView(member: member, size: 56)
+            VStack(alignment: .leading, spacing: -4) {
+                Text(member.displayName).font(.roamTitle()).foregroundStyle(Roam.ink).lineLimit(1).minimumScaleFactor(0.8)
+                    .accessibilityAddTraits(.isHeader)
+                Text("@\(member.handle)").font(.subheadline).foregroundStyle(Roam.inkMuted).lineLimit(1)
+            }
+        })
+    }
+
+    /// Offline, the settings cog beside the offline circle, the same size and glass.
+    private var offlineSettingsButton: some View {
+        Button { router.push(.settings) } label: {
+            Image(systemName: "gearshape").font(.system(size: 15, weight: .semibold)).foregroundStyle(Roam.ink)
+                .frame(width: OfflineIndicator.size, height: OfflineIndicator.size)
+        }
+        .buttonStyle(.plain)
+        .floatingBubble(Circle())
+        .accessibilityLabel("Settings")
+        .tapID("open-settings-offline")
+    }
+
     @ViewBuilder private var header: some View {
         let member = profile?.profile.value?.member
         if detent == .peek {
@@ -330,25 +411,17 @@ struct ProfileGlobeView: View {
                     .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if !connection.isOnline {
+            // Offline your picture, name and settings are in the floating row at the top.
+            EmptyView()
         } else {
             HStack(spacing: Theme.Spacing.m) {
                 if let member {
                     AvatarView(member: member, size: 56)
-                    // The handle tucked close under the name; the edit icon level with the name, not the pair.
+                    // The handle tucked close under the name.
                     VStack(alignment: .leading, spacing: -4) {
-                        HStack(spacing: Theme.Spacing.s) {
-                            Text(member.displayName).font(.roamTitle()).foregroundStyle(Roam.ink).lineLimit(1)
-                                .accessibilityAddTraits(.isHeader)
-                            if isSelf {
-                                Button { router.push(.editProfile) } label: {
-                                    Image(systemName: "square.and.pencil").font(.title3.weight(.semibold)).foregroundStyle(Roam.ink)
-                                        .frame(width: 36, height: 32).contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Edit profile")
-                                .tapID("profile-edit")
-                            }
-                        }
+                        Text(member.displayName).font(.roamTitle()).foregroundStyle(Roam.ink).lineLimit(1)
+                            .accessibilityAddTraits(.isHeader)
                         HStack(spacing: Theme.Spacing.xs) {
                             Text("@\(member.handle)").lineLimit(1)
                             if profile?.profile.value?.relationship.isMuted == true {
@@ -363,8 +436,10 @@ struct ProfileGlobeView: View {
                     Circle().fill(Roam.fill).frame(width: 56, height: 56)
                 }
                 Spacer(minLength: 0)
-                // Someone else's friendship button at the right edge, level with their picture.
-                if !isSelf, let value = profile?.profile.value, let model = profile {
+                // Your settings cog, or someone else's friendship button, at the right edge, level with the picture.
+                if isSelf {
+                    settingsButton
+                } else if let value = profile?.profile.value, let model = profile {
                     FollowButton(state: FollowButtonState(value.relationship.friendState, pending: model.followPending),
                                  name: value.member.displayName, checkmarkWhenFriends: true) {
                         Task { if await model.toggleFollow() { changes.markFeedStale() } }
@@ -394,6 +469,8 @@ struct ProfileGlobeView: View {
                             }
                         }
                     }
+                    // Logs saved offline: waiting to send, or sent and waiting to be ranked.
+                    if isSelf { OfflineLogsCard() }
                     rows(value, model: profile)
                     if let places {
                         HomeCitiesCard(homes: places.homeCities, ownerID: isSelf ? nil : userID,
@@ -460,6 +537,13 @@ struct ProfileGlobeView: View {
 
     // MARK: Globe
 
+    /// Where the globe first faces: their places, or with none yet (someone new), their home city rather than the
+    /// middle of the map.
+    private func globeCenter(pins: [PlaceMapItem], homes: [Destination]) -> CLLocationCoordinate2D {
+        if pins.isEmpty, let home = homes.first(where: { $0.latitude != 0 || $0.longitude != 0 }) { return home.coordinate }
+        return PlaceMapItem.startingRegion(pins).center
+    }
+
     /// The Earth, with their countries filled in and their places as dots: green where they've been, blue where you're
     /// going (on your own), yellow what's saved. Spin and zoom it freely.
     @ViewBuilder private var globe: some View {
@@ -471,7 +555,7 @@ struct ProfileGlobeView: View {
                          focusRegion: nil,
                          focusToken: recenterToken,
                          onSelectPin: { pin in if let id = UUID(uuidString: pin.id) { router.push(.experience(id)) } },
-                         globeCenter: PlaceMapItem.startingRegion(pins).center,
+                         globeCenter: globeCenter(pins: pins, homes: places.homeCities),
                          countryTints: tints,
                          pinTints: Dictionary(uniqueKeysWithValues: pins.map { ($0.id.uuidString, UIColor($0.state.markerColor)) }))
                 .mapAccessibility(isSelf ? "Globe of the places you've been, planned and saved" : "Globe of their places",
@@ -488,8 +572,14 @@ private struct ProfileActivitySection: View {
     let activity: FeedModel
 
     @Environment(ActivityChangeStore.self) private var changes
+    @Environment(ConnectionMonitor.self) private var connection
 
     var body: some View {
+        // Offline with nothing loaded, the whole section stays out (an extra you'd never miss).
+        if !connection.isOnline && activity.items.isEmpty { EmptyView() } else { section }
+    }
+
+    private var section: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             Text("Activity").font(.roamTitle(.title3)).accessibilityAddTraits(.isHeader)
             if !activity.hasLoaded && activity.isLoading {

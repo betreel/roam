@@ -221,6 +221,7 @@ enum GooglePhotoRefresh {
 /// A small map of where a place is, with a pin, for places without a photo. It doesn't move; tapping goes to
 /// whatever the card opens.
 struct MapStill: View {
+    @Environment(ConnectionMonitor.self) private var connection
     let coordinate: CLLocationCoordinate2D
     /// The place's category symbol, drawn in the pin as on its own page.
     var symbol = "mappin"
@@ -229,6 +230,18 @@ struct MapStill: View {
     var textInset: CGFloat = 0
 
     var body: some View {
+        // Offline the live map would be blank: a plain tile with the place's icon instead.
+        if connection.isOnline { live } else {
+            ZStack {
+                Roam.fill
+                Image(systemName: symbol).font(.title2).foregroundStyle(Roam.inkMuted)
+                    .padding(.bottom, textInset)
+            }
+            .accessibilityHidden(true)
+        }
+    }
+
+    private var live: some View {
         Map(initialPosition: .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: 900, longitudinalMeters: 900)),
             interactionModes: []) {
             Marker("", systemImage: symbol, coordinate: coordinate).tint(tint)

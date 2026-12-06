@@ -68,7 +68,10 @@ struct TripInvitationsCard: View {
     private func load() async {
         if phase.value == nil { phase = .loading }
         do { phase = .loaded(try await services.plans.tripInvitations()) }
-        catch { phase = .failed(session.handle(error)) }
+        catch {
+            // Offline: nothing, rather than a second "Not available offline" above your trips.
+            if error.isConnectionProblem { if phase.value == nil { phase = .loaded([]) } } else { phase = .failed(session.handle(error)) }
+        }
     }
 
     private func respond(_ action: TripMembershipAction, to invitation: TripInvitation) async {
