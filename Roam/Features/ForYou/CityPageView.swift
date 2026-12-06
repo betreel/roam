@@ -61,6 +61,7 @@ struct CityPageView: View {
     /// Places you've saved in this city (yours, or the friend's whose passport you're in).
     @State private var wishlist: [ListEntry] = []
     @State private var explainingSaved = false
+    @State private var savedPlacesCache = Box<MyPlacesSnapshot?>(nil)
 
     /// The view and card height a city opened from another city's map keeps.
     @MainActor static var handoffRegion: [String: MKCoordinateRegion] = [:]
@@ -466,10 +467,11 @@ struct CityPageView: View {
         // Your own state for the city's buttons (Log, Wishlist, Trip, Home), even on someone else's view of it, whose spots
         // fill the list.
         do {
-            homes = (try? await services.plans.homeCities()) ?? []
-            trips = (try? await services.plans.myTrips()) ?? []
-            saved = (try? await services.plans.savedCities()) ?? []
-            if let me = session.userID, let passport = try? await services.plans.passport(ownerID: me) {
+            // Offline, each falls back to the copy saved with Profile, so the buttons still show what you've done here.
+            homes = (try? await services.plans.homeCities()) ?? savedPlaces()?.homeCities ?? []
+            trips = (try? await services.plans.myTrips()) ?? savedPlaces()?.trips ?? []
+            saved = (try? await services.plans.savedCities()) ?? savedPlaces()?.savedCities ?? []
+            if let me = session.userID, let passport = (try? await services.plans.passport(ownerID: me)) ?? savedPlaces()?.passport {
                 let here = passport.flatMap(\.cities).filter { GeographyKey.normalize($0.city.name) == GeographyKey.normalize(destination.name)
                     && $0.city.countryCode?.uppercased() == destination.countryCode?.uppercased() }
                 markedVisited = here.contains(where: \.isMarked)
@@ -488,12 +490,38 @@ struct CityPageView: View {
                 }
             }
         }
-        if let me = session.userID, let saved = try? await services.lists.want(ownerID: me) {
+        if let me = session.userID, let saved = (try? await services.lists.want(ownerID: me)) ?? savedPlaces()?.wishlist {
             wishlist = saved.filter { CityMatch.same($0.experience, destination) }
         }
         if model == nil { model = ForYouModel(plans: services.plans) }
         await model?.load(destination)
         await friends
+        keepOrShowKept()
+    }
+
+    /// Online, keeps what loaded for next time; offline, shows what was kept in place of the failures.
+    private func keepOrShowKept() {
+        let key = destination.id, storage = services.storage, me = session.userID
+        if let places = model?.phase.value, case .loaded = model?.phase {
+            let friends = isOwn ? friendActivity.value : nil
+            OfflineArea.keep(key, storage: storage, userID: me) { area in
+                area.places = places
+                if let friends { area.friends = friends }
+            }
+        } else if let kept = OfflineArea.read(key, storage: storage, userID: me) {
+            model?.showKept(kept.places)
+            if case .failed = friendActivity, let friends = kept.friends { friendActivity = .loaded(friends) }
+            Log.action("city.opened_offline")
+        }
+    }
+
+    /// The copy of your places saved with Profile, read once per page.
+    private func savedPlaces() -> MyPlacesSnapshot? {
+        if let cached = savedPlacesCache.value { return cached }
+        guard let me = session.userID else { return nil }
+        let read = services.storage.read(MyPlacesSnapshot.self, name: "my-places", userID: me)
+        savedPlacesCache.value = read
+        return read
     }
 
     private func loadFriendActivity() async {
@@ -526,7 +554,10 @@ struct CityPageView: View {
     }
 
     private func loadSpots(of owner: UUID?) async -> [ListEntry] {
-        guard let owner, let been = try? await services.lists.been(ownerID: owner) else { return [] }
+        guard let owner else { return [] }
+        // Offline, your own places come from the copy saved with Profile.
+        let loaded = try? await services.lists.been(ownerID: owner)
+        guard let been = loaded ?? (owner == session.userID ? savedPlaces()?.been : nil) else { return [] }
         return been.filter { CityMatch.same($0.experience, destination) }
             .sorted { ($0.ownerScore?.tenths ?? -1) > ($1.ownerScore?.tenths ?? -1) }
     }

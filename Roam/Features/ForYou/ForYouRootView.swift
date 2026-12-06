@@ -41,6 +41,10 @@ final class ForYouModel {
     var places: [DiscoverPlace] { phase.value ?? [] }
     var cities: [DiscoverCity] { cityPhase.value ?? [] }
 
+    /// Shows a kept copy (offline; see `OfflineArea`).
+    func replacePlaces(_ places: [DiscoverPlace]) { phase = .loaded(places) }
+    func replaceCities(_ cities: [DiscoverCity]) { cityPhase = .loaded(cities) }
+
     /// Picks aren't tied to a destination, so they show even before one is chosen.
     func loadPicks() async {
         let span = Log.span("load.discover"); defer { span.end() }

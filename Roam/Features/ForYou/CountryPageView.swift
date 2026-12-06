@@ -450,10 +450,36 @@ struct CountryPageView: View {
         async let mine: Void = model?.load() ?? ()
         async let friends: Void = loadFriendActivity()
         async let saved = region == nil ? services.plans.savedCountries() : services.plans.savedRegions()
-        savedCodes = (try? await saved) ?? savedCodes
+        // Offline, a country's saved mark comes from the copy saved with Profile.
+        let savedOffline = region == nil ? savedCountriesOffline() : nil
+        savedCodes = (try? await saved) ?? savedOffline ?? savedCodes
         await mine
         await suggestions?.loadCities(countryCode: code)
         await friends
+        keepOrShowKept()
+    }
+
+    private var areaKey: String { "country|\(code)|\(region?.id ?? "")" }
+
+    /// Online, keeps what loaded for next time; offline, shows what was kept in place of the failures.
+    private func keepOrShowKept() {
+        let storage = services.storage, me = session.userID
+        if let cities = suggestions?.cityPhase.value {
+            let friends = friendActivity.value
+            OfflineArea.keep(areaKey, storage: storage, userID: me) { area in
+                area.cities = cities
+                if let friends { area.friends = friends }
+            }
+        } else if let kept = OfflineArea.read(areaKey, storage: storage, userID: me) {
+            suggestions?.showKept(cities: kept.cities)
+            if case .failed = friendActivity, let friends = kept.friends { friendActivity = .loaded(friends) }
+            Log.action("country.opened_offline")
+        }
+    }
+
+    private func savedCountriesOffline() -> [String]? {
+        guard let me = session.userID else { return nil }
+        return services.storage.read(MyPlacesSnapshot.self, name: "my-places", userID: me)?.savedCountries
     }
 
     private func loadFriendActivity() async {
