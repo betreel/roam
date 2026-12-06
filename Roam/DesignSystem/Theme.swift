@@ -272,4 +272,10 @@ extension View {
     @ViewBuilder func solidTopEdge() -> some View {
         if #available(iOS 26.0, *) { scrollEdgeEffectStyle(.hard, for: .top) } else { self }
     }
+
+    /// No system blur where the navigation bar meets this scroll view. A card over a map never scrolls under the bar
+    /// (it has its own fade), but iOS 27 draws a hard, frosted band over the top of the screen unless it's turned off.
+    @ViewBuilder func noTopEdgeEffect() -> some View {
+        if #available(iOS 26.0, *) { scrollEdgeEffectHidden(true, for: .top) } else { self }
+    }
 }
