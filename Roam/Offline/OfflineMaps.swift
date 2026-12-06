@@ -37,7 +37,7 @@ final class OfflineMaps {
     }
 
     private nonisolated static func folder(_ storage: AccountStorage, userID: UUID) -> URL {
-        storage.directory(for: userID).appendingPathComponent("offline-map-pictures-2", isDirectory: true)
+        storage.directory(for: userID).appendingPathComponent("offline-map-pictures-3", isDirectory: true)
     }
 
     private nonisolated static func file(_ folder: URL, _ coordinate: CLLocationCoordinate2D, dark: Bool) -> URL {
@@ -65,7 +65,7 @@ final class OfflineMaps {
         let storage = storage
         let folder = Self.folder(storage, userID: userID)
         // Earlier versions' pictures (colour with hand-drawn pins, then red markers).
-        for old in ["offline-maps", "offline-map-pictures"] {
+        for old in ["offline-maps", "offline-map-pictures", "offline-map-pictures-2", "offline-map-pictures-colour-preview"] {
             try? FileManager.default.removeItem(at: storage.directory(for: userID).appendingPathComponent(old, isDirectory: true))
         }
         var made = 0
@@ -198,9 +198,12 @@ final class OfflineMaps {
         guard let grey = CIContext().createCGImage(mono, from: input.extent) else { return nil }
         let format = UIGraphicsImageRendererFormat()
         format.scale = map.scale
-        return UIGraphicsImageRenderer(size: map.size, format: format).image { _ in
+        return UIGraphicsImageRenderer(size: map.size, format: format).image { context in
             UIImage(cgImage: grey, scale: map.scale, orientation: .up).draw(in: CGRect(origin: .zero, size: map.size))
-            if let marker { marker.draw(at: CGPoint(x: point.x - marker.size.width / 2, y: point.y - marker.size.height)) }
+            guard let marker else { return }
+            // A soft shadow so the marker sits on the map (its own was stripped with the off-map smudge).
+            context.cgContext.setShadow(offset: CGSize(width: 0, height: 1.5), blur: 4, color: UIColor.black.withAlphaComponent(0.3).cgColor)
+            marker.draw(at: CGPoint(x: point.x - marker.size.width / 2, y: point.y - marker.size.height))
         }
     }
 
