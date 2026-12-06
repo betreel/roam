@@ -141,21 +141,22 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
             let height = min(max(min(detent.height(in: available, peek: peekHeight), top) - drag, peekHeight), top)
             let floating = isFloating
             ZStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                    if detent != .full, mapAccessory != nil || mapTrailingAccessory != nil {
-                        HStack {
-                            mapAccessory
-                            Spacer()
-                            mapTrailingAccessory
-                        }
-                        .padding(.horizontal, Theme.Spacing.l)
-                        .transition(.opacity)
+                // Hidden, the card is taken out entirely (an offset card's scroll view could still catch touches).
+                // A swiped-away card comes back while a swipe on the tab bar lifts it.
+                if !cardHidden || externalLift() > 0 {
+                    card(height: height, available: available)
+                }
+                // Just above the card's visible top. The card keeps its full height and slides down, so stacking these
+                // on top of it put them at the top of the screen, under the back button.
+                if detent != .full, mapAccessory != nil || mapTrailingAccessory != nil {
+                    HStack {
+                        mapAccessory
+                        Spacer()
+                        mapTrailingAccessory
                     }
-                    // Hidden, the card is taken out entirely (an offset card's scroll view could still catch touches).
-                    // A swiped-away card comes back while a swipe on the tab bar lifts it.
-                    if !cardHidden || externalLift() > 0 {
-                        card(height: height, available: available)
-                    }
+                    .padding(.horizontal, Theme.Spacing.l)
+                    .padding(.bottom, height + Theme.Spacing.s)
+                    .transition(.opacity)
                 }
             }
             .frame(width: proxy.size.width, height: available, alignment: .bottom)

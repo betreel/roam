@@ -272,14 +272,16 @@ struct PlaceSearchResults: View {
         }
         let cityRow = { (city: Destination) in Row(pick: .city(city), symbol: "signpost.right.and.left", title: city.name, subtitle: city.subtitle) }
         if kinds.contains(.places) {
-            // Places and towns as Apple Maps ranks them, near you first.
+            // Places and towns as Apple Maps ranks them, near you first. Two branches with the same name (two Coffee
+            // Cultures in Kitchener) show their street, so they don't look like the same place twice.
+            let placeNames = placeSearch.ranked.compactMap { if case .place(let hit) = $0 { return GeographyKey.normalize(hit.candidate.name) }; return nil }
+            let sharedNames = Set(placeNames.filter { name in placeNames.filter { $0 == name }.count > 1 })
             for result in placeSearch.ranked {
                 switch result {
                 case .city(let city): if kinds.contains(.cities) { rows.append(cityRow(city)) }
                 case .place(let hit):
                     rows.append(Row(pick: .place(hit), symbol: hit.experience?.iconName ?? hit.candidate.iconName, title: hit.candidate.name,
-                                    subtitle: [hit.candidate.locality, CountryName.display(hit.candidate.countryName, code: hit.candidate.countryCode)]
-                                        .compactMap { $0 }.uniqued().joined(separator: ", ")))
+                                    subtitle: Self.placeSubtitle(hit.candidate, withStreet: sharedNames.contains(GeographyKey.normalize(hit.candidate.name)))))
                 }
             }
             // Around a city or in an area, the towns nearby too.
@@ -292,6 +294,15 @@ struct PlaceSearchResults: View {
         }
         // The same place found twice (yours and Apple's) shows once.
         return rows.uniqued { $0.id }.filter { !excluding.contains($0.id) }
+    }
+
+    /// The town and country; with the street first when another result has the same name.
+    static func placeSubtitle(_ candidate: PlaceCandidate, withStreet: Bool) -> String {
+        let street = withStreet ? candidate.address?.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } : nil
+        let country = CountryName.display(candidate.countryName, code: candidate.countryCode)
+        // With a street, just the street and town, so it fits on one line.
+        let parts = withStreet ? [street, candidate.locality] : [candidate.locality, country]
+        return parts.compactMap { $0 }.filter { !$0.isEmpty }.uniqued().joined(separator: ", ")
     }
 
     var body: some View {
