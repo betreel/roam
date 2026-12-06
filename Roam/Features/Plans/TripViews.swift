@@ -76,6 +76,8 @@ struct TripDetailView: View {
     @State private var confirmingDelete = false
     @State private var inviting = false
     @State private var confirmingLeave = false
+    /// The member whose Remove was swiped, while the confirmation is up.
+    @State private var removingMember: UUID?
     @State private var savingDates = false
     @State private var entryError: String?
     @Environment(LibraryStore.self) private var library
@@ -263,18 +265,27 @@ struct TripDetailView: View {
                     Text(entry.member.displayName).font(.headline)
                     Spacer(minLength: 0)
                     if !entry.accepted { Text("Invited").font(.footnote).foregroundStyle(Roam.inkMuted) }
-                    if value.summary.isOwn {
-                        Menu {
-                            Button(entry.accepted ? "Remove from trip" : "Cancel invitation", role: .destructive) {
-                                Task { await changeMembership(entry.id, action: .remove) }
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis").frame(minWidth: Theme.minimumHitTarget, minHeight: Theme.minimumHitTarget)
-                        }
-                        .accessibilityLabel("Options for \(entry.member.displayName)")
-                    }
                 }
                 .listRowInsets(Self.personInsets())
+                // The owner swipes a member off (the page is a List, so its own swipe, as the cities have). It asks once,
+                // from the row; the owner's own row has no swipe.
+                .swipeActions(allowsFullSwipe: false) {
+                    if value.summary.isOwn {
+                        // Red but not `.destructive`: a destructive swipe makes the List treat the row as gone, and
+                        // the question raised from it never shows.
+                        Button("Remove") { removingMember = entry.id }
+                            .tint(.red)
+                            .tapID("trip-member-remove")
+                    }
+                }
+                .confirmationDialog(entry.accepted ? "Remove \(entry.member.displayName) from the trip?" : "Cancel \(entry.member.displayName)'s invitation?",
+                                    isPresented: Binding(get: { removingMember == entry.id }, set: { if !$0 { removingMember = nil } }),
+                                    titleVisibility: .visible) {
+                    Button(entry.accepted ? "Remove" : "Cancel invitation", role: .destructive) {
+                        Task { await changeMembership(entry.id, action: .remove) }
+                    }
+                    .tapID("trip-member-remove-confirm")
+                }
             }
             // A full-width bubble across the bottom of the card, like + New trip, with no line above it. Only the owner can
             // invite; a member can leave instead (red, and it asks once).

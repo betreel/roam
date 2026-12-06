@@ -82,7 +82,9 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
   last one. The line starts after the photo, is a solid 1pt and goes darker on glass by itself.
 - **Ready-made rows:** `PlaceRow`, `CityRow`, `TripRow` (`Features/Lists/MyPlacesSections.swift`), `MyVisitsCard`
   (your visits), `FriendMemoriesSection` (You plus friends on a place), `ActivityCardView` (the Friends tab).
-- **Swipe to delete:** a `List`'s `.swipeActions` with a red Delete, or `SwipeToDelete` for rows inside a card.
+- **Swipe to delete:** a `List`'s `.swipeActions` with a red Delete, or `SwipeToDelete` for rows inside a card. Taking a
+  person off something says Remove instead (a trip's members). When the swipe asks first, give its button a red tint
+  rather than `.destructive`: a destructive swipe makes the List drop the row, and a question raised from it never shows.
 
 ## Photo cards
 
