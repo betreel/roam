@@ -59,6 +59,8 @@ when you change a screen. `docs/design-language.md` covers how they look.
   - The screenshot of the screen you were on, the full width of the page, with × to remove it. More appear under it.
   - An **Add another** row with a photos icon, for more screenshots or recordings from Photos (up to six). With none
     attached it says **Add screenshots or recordings**.
+  - A grey footnote under them: reports are posted publicly on Roam's GitHub page, without your name or email, but
+    screenshots show as they are.
   - **Send**, at the bottom.
 
   Signed out, it's words only. The report is saved with the steps that led to it (see `docs/telemetry.md`).
@@ -321,7 +323,8 @@ the standard `RowSeparator` between rows, starting at the text.
   so Roam can revoke its Apple authorization while removing the account.
 - Safety: Blocked people and Muted people (each can be undone from its list) and Your reports (status of reports
   you filed).
-- About: Support, Privacy, Terms of use and version. Support and Terms end with a Contact card that emails the
+- About: Support, Privacy, Terms of use and version. Privacy covers app activity, crash data and bug reports (public on
+  GitHub); Support says how to report a bug. Support and Terms end with a Contact card that emails the
   support address; Privacy ends with a link to the full published policy. Both come from `ROAM_SUPPORT_EMAIL` and
   `ROAM_PRIVACY_POLICY_URL`; Release builds fail without them, and Debug builds without them hide the links.
 

@@ -87,15 +87,23 @@ contracts before publishing the label.
 | Device location | Requested for nearby search/sorting. Check actual transmission to MapKit and any server endpoint before answering the precise-location question. The app works without permission. |
 | Third-party content requests | MapKit, Google Places server-side, and Wikipedia imagery; confirm any IP/logging or image caching disclosures with their current terms |
 | Optional AI prompt handoff | The app builds a prompt from taste answers and liked places locally. The member can edit and copy it, then open ChatGPT or Claude. The prompt is not sent to either service until the member chooses to paste it there. |
+| App activity (since build 8) | `app_events`: screens, taps, navigation, actions, network calls (function name, status, size, timing), load timings and shown errors. Linked to the account (`app_sessions.user_id`; a signed-out session is claimed at sign-in). Never typed text. Kept 30 days. See `docs/telemetry.md` |
+| Crashes and performance (since build 8) | Unclean exits, MetricKit crash and hang reports with stacks, MetricKit daily summaries (launch time, hangs, memory). Session rows hold app version, build, iOS version, device model and locale |
+| Bug reports (since build 8) | Description, screenshots/recordings (signed in only), screen, device details and the activity trail, linked to the account. Published as a public GitHub issue on `betreel/roam` without name, handle or email (scrubbed of emails, phone numbers and ids); screenshots are not redacted. Account deletion removes the `bug_reports` rows but not the `bug-reports` bucket files or GitHub issues |
 
-The code search found no ad SDK or analytics integration. That does **not** make
-the answer to Apple's "Do you collect data?" question "No." Do not choose "No"
-while these account and user-content records are stored in Supabase.
+There is no ad SDK and no third-party analytics SDK; all telemetry goes to
+Supabase. That does **not** make the answer to Apple's "Do you collect data?"
+question "No," and it does not make Usage Data or Diagnostics "not collected."
 
-## App Privacy label: published November 12, 2026
+## App Privacy label
 
-Published in App Store Connect by Somang Larkin. **Data collection: Yes.** Every type is
-**Linked to the user: Yes** and **Used for tracking: No**.
+**Published November 12, 2026** by Somang Larkin, before telemetry existed. **It is out of date:** builds 8
+and later collect usage data, diagnostics and bug reports. Before submitting, edit the label in App Store Connect
+(App Privacy › Edit) to the table below; the rows marked **new** are the changes. App Store Connect has no API for
+this, so it's done on the website. `Roam/Support/PrivacyInfo.xcprivacy` and `site/privacy.html` (effective
+December 6, 2026) already match it.
+
+**Data collection: Yes.** Every type is **Linked to the user: Yes** and **Used for tracking: No**.
 
 | Category | Data type | Purposes | Why |
 |---|---|---|---|
@@ -105,10 +113,15 @@ Published in App Store Connect by Somang Larkin. **Data collection: Yes.** Every
 | User Content | Other User Content | App Functionality, Product Personalization | Notes, ratings, comments, posts, lists, trips, reports; saved and visited places shape suggestions |
 | Contacts | Contacts | App Functionality, Product Personalization | Friendships are a social graph in Apple's definition; friends' activity drives suggestions |
 | Identifiers | User ID | App Functionality | Account ID |
+| User Content | Customer Support (**new**) | App Functionality | Bug reports: description, screenshots, recordings |
+| Usage Data | Product Interaction (**new**) | App Functionality, Analytics | Screens, taps, navigation and actions in `app_events` |
+| Diagnostics | Crash Data (**new**) | App Functionality, Analytics | Unclean exits and MetricKit crash and hang reports |
+| Diagnostics | Performance Data (**new**) | App Functionality, Analytics | Load and request timings, MetricKit launch time and memory |
+| Diagnostics | Other Diagnostic Data (**new**) | App Functionality, Analytics | Device model, iOS and app version, error messages, network call results |
 
 Not collected: Location (the device's position sorts results on the phone and is never stored on our
-server), Health, Financial, Browsing/Search History, Purchases, Usage Data, Diagnostics, Sensitive
-Info, Other Data. The label becomes public when the product page goes live. If the app starts
+server), Health, Financial, Browsing/Search History (searches log only their length and result count),
+Purchases, Sensitive Info, Other Data, Device ID (session ids are random per launch). The label becomes public when the product page goes live. If the app starts
 collecting anything new, update the label and `site/privacy.html` together.
 
 ## Submission sequence
