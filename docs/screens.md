@@ -48,7 +48,8 @@ when you change a screen. `docs/design-language.md` covers how they look.
     shows a quiet grey "Not available offline" line instead of an error card, and a page's "From everyone else" card
     is left out until the connection is back. Screens that already have something keep it.
   - A saved place's map still shows offline: a picture of the map saved in the background (light or dark to match the
-    phone), with the place's pin on top. It doesn't move or zoom; the live map comes back with the connection.
+    phone), in black and white so it reads as a still picture, with Apple's red marker on the place. It doesn't move or
+    zoom; the live map comes back with the connection.
 - **Profile:** your profile and Settings are on the Profile tab; there's no picture at the top of the other tabs.
 - **Bug button (beta):** a red circle with a bug is the right-most button at the top of every page. That covers the
   tab pages, everything pushed on them, welcome, sign-in and setup. It snaps the screen, then opens **Report a bug**
@@ -269,7 +270,7 @@ available (not with the card fully up), and tapping another place or pin swaps t
     - New logs start with Friends. Public is visible to signed-in Roam members. Editing a log keeps its saved
       audience unless you change it.
   - **People who've been:** a titleless card. "You" comes first with your stars, then each friend with when they last
-    went and their stars. Tapping a friend opens their profile. Long-pressing a friend offers Report.
+    went and their stars, with no chevron. Tapping a friend opens their profile. Long-pressing a friend offers Report.
   - **Everyone else:** other people's visits, with All photos opening the photo viewer.
 
 ## Trip page

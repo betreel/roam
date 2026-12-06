@@ -1,3 +1,4 @@
+import CoreImage
 import ImageIO
 import MapKit
 import UniformTypeIdentifiers
@@ -5,8 +6,9 @@ import SwiftUI
 import UIKit
 
 /// Pictures of the map around saved places, one light and one dark, so a place's map still shows offline. Rendered in
-/// the background with MapKit's snapshotter while online; the pin is drawn on top when shown, so it's always current.
-/// Kept by location in the signed-in account's folder (signing out wipes them), up to `limit` places, oldest out.
+/// the background with MapKit's snapshotter while online: the map in black and white (so it reads as a still picture,
+/// not a live map), with Apple's own red marker on the place. Kept by location in the signed-in account's folder
+/// (signing out wipes them), up to `limit` places, oldest out.
 @MainActor
 final class OfflineMaps {
     /// About 200 KB a picture (HEIC), two a place: 250 places is roughly 100 MB.
@@ -24,12 +26,18 @@ final class OfflineMaps {
         memory.countLimit = 24
     }
 
+    /// A place to draw: where it is, and the symbol in its marker.
+    struct Spot: Sendable {
+        let coordinate: CLLocationCoordinate2D
+        let symbol: String
+    }
+
     nonisolated static func key(_ coordinate: CLLocationCoordinate2D) -> String {
         String(format: "%.4f_%.4f", coordinate.latitude, coordinate.longitude)
     }
 
     private nonisolated static func folder(_ storage: AccountStorage, userID: UUID) -> URL {
-        storage.directory(for: userID).appendingPathComponent("offline-maps", isDirectory: true)
+        storage.directory(for: userID).appendingPathComponent("offline-map-pictures", isDirectory: true)
     }
 
     private nonisolated static func file(_ folder: URL, _ coordinate: CLLocationCoordinate2D, dark: Bool) -> URL {
@@ -52,21 +60,23 @@ final class OfflineMaps {
 
     /// Renders the light and dark pictures for each spot that doesn't have them, one at a time, in the background.
     /// Spots that already have them are marked as just used, so places you keep (trips, wishlist) stay in.
-    func render(_ coordinates: [CLLocationCoordinate2D]) async {
+    func render(_ spots: [Spot]) async {
         guard let userID else { return }
         let storage = storage
         let folder = Self.folder(storage, userID: userID)
+        // The first version's colour pictures with hand-drawn pins.
+        try? FileManager.default.removeItem(at: storage.directory(for: userID).appendingPathComponent("offline-maps", isDirectory: true))
         var made = 0
-        for coordinate in coordinates {
+        for spot in spots {
             guard self.userID == userID, !Task.isCancelled else { return }
             for dark in [false, true] {
-                let url = Self.file(folder, coordinate, dark: dark)
+                let url = Self.file(folder, spot.coordinate, dark: dark)
                 if FileManager.default.fileExists(atPath: url.path) {
                     try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
                     continue
                 }
                 do {
-                    try await Self.snapshot(coordinate, dark: dark, to: url, folder: folder)
+                    try await Self.snapshot(spot, dark: dark, to: url, folder: folder)
                     made += 1
                 } catch {
                     Log.error("offline.map_snapshot", error)
@@ -80,9 +90,9 @@ final class OfflineMaps {
         }
     }
 
-    private nonisolated static func snapshot(_ coordinate: CLLocationCoordinate2D, dark: Bool, to url: URL, folder: URL) async throws {
+    private nonisolated static func snapshot(_ spot: Spot, dark: Bool, to url: URL, folder: URL) async throws {
         let options = MKMapSnapshotter.Options()
-        options.region = MKCoordinateRegion(center: coordinate, latitudinalMeters: widthMeters * size.height / size.width,
+        options.region = MKCoordinateRegion(center: spot.coordinate, latitudinalMeters: widthMeters * size.height / size.width,
                                             longitudinalMeters: widthMeters)
         options.size = size
         options.scale = 1.5
@@ -90,8 +100,11 @@ final class OfflineMaps {
         options.pointOfInterestFilter = .includingAll
         options.traitCollection = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
         let snapshot = try await MKMapSnapshotter(options: options).start()
+        let marker = await marker(symbol: spot.symbol, dark: dark)
+        let point = snapshot.point(for: spot.coordinate)
         try await Task.detached(priority: .utility) {
-            guard let data = heic(snapshot.image, quality: 0.45) else { return }
+            guard let picture = composite(snapshot.image, marker: marker, at: point),
+                  let data = heic(picture, quality: 0.45) else { return }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
@@ -99,6 +112,68 @@ final class OfflineMaps {
             try? excluded.setResourceValues(values)
             try data.write(to: url, options: [.atomic])
         }.value
+    }
+
+    /// Apple's own map marker, red with the place's symbol, as a picture. A marker only draws inside a window, so it's
+    /// drawn in a small off-screen one (UIKit, so on the main thread; it's tiny, and each symbol is drawn once).
+    @MainActor private static var markers: [String: UIImage] = [:]
+
+    @MainActor private static func marker(symbol: String, dark: Bool) -> UIImage? {
+        // Only a handful of symbols are used, so each marker is drawn once and reused.
+        let cacheKey = "\(symbol)-\(dark)"
+        if let cached = markers[cacheKey] { return cached }
+        guard let drawn = drawMarker(symbol: symbol, dark: dark) else { return nil }
+        markers[cacheKey] = drawn
+        return drawn
+    }
+
+    /// One small off-screen window, made once and reused; each symbol gets a fresh marker in it (a reused marker draws
+    /// the previous symbol).
+    @MainActor private static var markerWindow: UIWindow?
+
+    @MainActor private static func drawMarker(symbol: String, dark: Bool) -> UIImage? {
+        if markerWindow == nil {
+            guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return nil }
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: -500, y: -500, width: 120, height: 120)
+            window.backgroundColor = .clear
+            window.isUserInteractionEnabled = false
+            window.isHidden = false
+            markerWindow = window
+        }
+        guard let window = markerWindow else { return nil }
+        window.overrideUserInterfaceStyle = dark ? .dark : .light
+        let view = MKMarkerAnnotationView(annotation: nil, reuseIdentifier: nil)
+        view.markerTintColor = .systemRed
+        view.displayPriority = .required
+        view.glyphImage = UIImage(systemName: symbol)
+        window.addSubview(view)
+        defer { view.removeFromSuperview() }
+        view.center = CGPoint(x: 60, y: 60)
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+        view.layer.displayIfNeeded()
+        CATransaction.flush()
+        let bounds = view.bounds.insetBy(dx: -6, dy: -6)
+        guard !bounds.isEmpty else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.opaque = false
+        return UIGraphicsImageRenderer(bounds: bounds, format: format).image { _ in
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
+        }
+    }
+
+    /// The map in black and white, with the marker's tip on the place.
+    private nonisolated static func composite(_ map: UIImage, marker: UIImage?, at point: CGPoint) -> UIImage? {
+        guard let input = CIImage(image: map) else { return nil }
+        let mono = input.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
+        guard let grey = CIContext().createCGImage(mono, from: input.extent) else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = map.scale
+        return UIGraphicsImageRenderer(size: map.size, format: format).image { _ in
+            UIImage(cgImage: grey, scale: map.scale, orientation: .up).draw(in: CGRect(origin: .zero, size: map.size))
+            if let marker { marker.draw(at: CGPoint(x: point.x - marker.size.width / 2, y: point.y - marker.size.height)) }
+        }
     }
 
     /// HEIC at a set quality: maps are mostly flat colour and lines, so 0.45 still looks clean at a third of the size.
@@ -120,13 +195,11 @@ final class OfflineMaps {
     }
 }
 
-/// A saved map picture with the place's pin, standing in for the live map offline. Shows a plain tile until the
-/// picture loads, and `fallback` when there's none for this spot.
+/// A saved map picture (black and white, with the place's red marker) standing in for the live map offline. Shows a
+/// plain tile until the picture loads, and `fallback` when there's none for this spot.
 struct OfflineMapPicture<Fallback: View>: View {
     let coordinate: CLLocationCoordinate2D
-    var symbol = "mappin"
-    var tint: Color = .red
-    /// Moves the pin (and map) up by this much, as the live map does to keep clear of a card's text.
+    /// Moves the map (and its marker) up by this much, as the live map does to keep clear of a card's text.
     var lift: CGFloat = 0
     @ViewBuilder var fallback: () -> Fallback
 
@@ -145,8 +218,6 @@ struct OfflineMapPicture<Fallback: View>: View {
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         .offset(y: -lift)
                         .clipped()
-                    // The pin's tip on the spot, which is the picture's centre.
-                    pin.offset(y: -lift - 24)
                 } else if looked {
                     fallback()
                 } else {
@@ -160,16 +231,6 @@ struct OfflineMapPicture<Fallback: View>: View {
             looked = true
         }
         .allowsHitTesting(false)
-        .accessibilityLabel("Map of where it is")
-    }
-
-    private var pin: some View {
-        PinShape().fill(tint)
-            .overlay(PinShape().stroke(.white, lineWidth: 2.5))
-            .overlay(alignment: .top) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .bold)).foregroundStyle(.white).frame(height: 36)
-            }
-            .frame(width: 36, height: 48)
-            .shadow(color: .black.opacity(0.2), radius: 3, y: 2)
+        .accessibilityLabel("Map of where it is, saved for offline")
     }
 }

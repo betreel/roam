@@ -232,7 +232,7 @@ struct MapStill: View {
     var body: some View {
         // Offline, the saved picture of the map stands in (the live one would be blank), with the live map as a last resort.
         if connection.isOnline { live } else {
-            OfflineMapPicture(coordinate: coordinate, symbol: symbol, tint: tint, lift: textInset / 2) { live }
+            OfflineMapPicture(coordinate: coordinate, lift: textInset / 2) { live }
         }
     }
 

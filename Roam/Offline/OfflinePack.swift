@@ -62,7 +62,7 @@ final class OfflinePack {
         }.value
         let span = Log.span("offline.pack", ["places": String(ids.count), "full": fullDue ? "yes" : "no"])
         var kept = 0
-        var spots: [CLLocationCoordinate2D] = []
+        var spots: [OfflineMaps.Spot] = []
         for start in stride(from: 0, to: ids.count, by: Self.batchSize) {
             guard services.offline.userID == userID, connection.isOnline else { break }
             let chunk = Array(ids[start..<min(start + Self.batchSize, ids.count)])
@@ -70,7 +70,7 @@ final class OfflinePack {
                 let details = try await services.experiences.details(experienceIDs: chunk)
                 await services.offline.keep(details)
                 kept += details.count
-                spots += details.map(\.summary.coordinate)
+                spots += details.map { OfflineMaps.Spot(coordinate: $0.summary.coordinate, symbol: $0.summary.iconName) }
             } catch {
                 Log.error("offline.pack", error)
                 span.end(["kept": String(kept), "result": "failed"])

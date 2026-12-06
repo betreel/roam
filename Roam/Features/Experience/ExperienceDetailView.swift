@@ -33,7 +33,7 @@ final class ExperienceDetailModel {
             refreshError = nil
             Task {
                 await services.offline.keep([detail])
-                await services.offlineMaps.render([detail.summary.coordinate])
+                await services.offlineMaps.render([OfflineMaps.Spot(coordinate: detail.summary.coordinate, symbol: detail.summary.iconName)])
             }
             // Google's photo and rating arrive in the background on the first visit, then the page refreshes once.
             if detail.summary.googleRating == nil || detail.summary.photoURL == nil,
@@ -75,10 +75,10 @@ struct PlaceBrowserView: View {
     var body: some View {
         let id = current ?? startID
         ZStack {
-            // Offline, the saved picture of the place's map, its pin just above the card (the live map as a last resort).
+            // Offline, the saved black-and-white picture of the place's map, its marker just above the card (the live map as a
+            // last resort).
             if !connection.isOnline, let place = currentPlace, place.id == id {
-                OfflineMapPicture(coordinate: place.coordinate, symbol: place.iconName,
-                                  tint: mine.first { $0.place.id == id }?.tint ?? place.pinTint, lift: 12) { map }
+                OfflineMapPicture(coordinate: place.coordinate, lift: 12) { map }
                     .ignoresSafeArea()
             } else {
                 map
