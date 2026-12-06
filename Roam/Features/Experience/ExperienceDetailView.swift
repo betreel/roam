@@ -171,6 +171,8 @@ struct PlaceBrowserView: View {
 }
 
 struct ExperienceDetailView: View {
+    /// The name's size on the offline page; follows the text size setting.
+    @ScaledMetric(relativeTo: .title) private var offlineTitleSize: CGFloat = 25
     @State private var plannedTrips: [String] = []
     @State private var choosingMapsApp = false
     @State private var sheetDetent = GlobeSheetDetent.half
@@ -345,8 +347,9 @@ struct ExperienceDetailView: View {
                                 collapsesHeaderOnScroll: true,
                                 cardHidden: !cardRisen, seeThrough: overMap, locksFull: !connection.isOnline,
                                 rowTitle: AnyView(VStack(alignment: .leading, spacing: 2) {
-                                    // The page's big title, as on a city's or country's page.
-                                    Text(summary.name).font(.roamDisplay(.title)).foregroundStyle(Roam.ink).lineLimit(2).minimumScaleFactor(0.6)
+                                    // Between the card's title and a city page's: the card's looked small on a full page, a city's too big.
+                                    Text(summary.name).font(.system(size: offlineTitleSize, weight: .bold, design: .rounded))
+                                        .foregroundStyle(Roam.ink).lineLimit(2).minimumScaleFactor(0.7)
                                         .accessibilityAddTraits(.isHeader)
                                     areaLine(summary)
                                 })) {
