@@ -76,13 +76,11 @@ struct MyVisitsCard: View {
 
 /// A row that swipes left to show a small red pill, as a list's rows do; swiping far enough deletes straight away.
 /// It's for rows in a card, and for rows in a List that want this smaller pill rather than the List's own big one.
-/// `label` names it for VoiceOver (Remove for a person, say). The pill shows `systemImage`, or `label` in words when
-/// `showsLabel` is set.
+/// `label` names it for VoiceOver (Remove for a person, say) and `systemImage` is the pill's icon.
 struct SwipeToDelete<Content: View>: View {
     var disabled = false
     var label = "Delete"
     var systemImage = "trash.fill"
-    var showsLabel = false
     var tapName = "myvisitscard.trash-fill"
     let onDelete: () -> Void
     @ViewBuilder let content: () -> Content
@@ -90,20 +88,14 @@ struct SwipeToDelete<Content: View>: View {
     @State private var offset: CGFloat = 0
     @State private var settled: CGFloat = 0
     @State private var horizontal: Bool?
-    /// How far the row slides to show the pill; a little further when it's words, so they have room.
-    private var reveal: CGFloat { showsLabel ? 100 : 84 }
+    private let reveal: CGFloat = 84
 
     var body: some View {
         ZStack(alignment: .trailing) {
             if offset < 0 {
                 Button(role: .destructive) { delete() } label: {
-                    Group {
-                        if showsLabel {
-                            Text(label).font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize()
-                        } else {
-                            Image(systemName: systemImage).font(.body.weight(.semibold))
-                        }
-                    }
+                    Image(systemName: systemImage)
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Capsule().fill(.red))

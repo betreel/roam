@@ -264,8 +264,8 @@ tapping another place or pin swaps the card to it.
   - Start → End date bubbles, edited right there.
   - The owner can delete the trip and manage invitations from the People card. Invitees accept or decline at the top of Trips
     on their profile. Accepted members can edit the itinerary and dates, log their own visits, and leave.
-- **People:** the owner, then each member. The owner swipes a member left for a small red Remove pill, which takes them
-  off the trip (or cancels their invitation) straight away. The owner's own row doesn't swipe.
+- **People:** the owner, then each member. The owner swipes a member left for a small red pill with a person-and-×
+  icon, which takes them off the trip (or cancels their invitation) straight away. The owner's own row doesn't swipe.
   Across the bottom of the card is a full-width bubble: an orange **Invite a friend** for the owner (choose a friend to
   invite), or a red **Leave trip** for a member, which asks once before you leave.
 - **Places:**

@@ -83,8 +83,8 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
 - **Ready-made rows:** `PlaceRow`, `CityRow`, `TripRow` (`Features/Lists/MyPlacesSections.swift`), `MyVisitsCard`
   (your visits), `FriendMemoriesSection` (You plus friends on a place), `ActivityCardView` (the Friends tab).
 - **Swipe to delete:** a `List`'s `.swipeActions` with a red Delete, or `SwipeToDelete` for rows inside a card. Taking a
-  person off something shows the same small pill saying Remove in words (a trip's members, `showsLabel`). A swipe acts
-  straight away, with no confirmation, and the row's background stays white.
+  person off something shows the same small pill with `person.fill.xmark`, named Remove for VoiceOver (a trip's
+  members). A swipe acts straight away, with no confirmation, and the row's background stays white.
 
 ## Photo cards
 

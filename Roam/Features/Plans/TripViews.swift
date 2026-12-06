@@ -151,12 +151,6 @@ struct TripDetailView: View {
                 }
             }
         }
-        .confirmationDialog("Leave this trip?", isPresented: $confirmingLeave, titleVisibility: .visible) {
-            Button("Leave", role: .destructive) {
-                if let me = session.userID { Task { await changeMembership(me, action: .leave) } }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
         .sheet(item: $editing) { draft in
             // The name, description and dates; cities are added and swiped off on the trip's page.
             TripEditorSheet(draft: draft) { _ in Task { await load() } }
@@ -259,9 +253,10 @@ struct TripDetailView: View {
             // 20 below the card's top.
             .listRowInsets(Self.personInsets(top: Theme.Spacing.m + Theme.Spacing.s))
             ForEach(value.members) { entry in
-                // The owner swipes a member left for the small red pill visits use, saying Remove, which takes them off
+                // The owner swipes a member left for the small red pill visits use, with a person-and-× icon, which takes them off
                 // straight away. The owner's own row has no swipe.
-                SwipeToDelete(disabled: !value.summary.isOwn, label: "Remove", showsLabel: true, tapName: "trip-member-remove") {
+                SwipeToDelete(disabled: !value.summary.isOwn, label: "Remove", systemImage: "person.fill.xmark",
+                              tapName: "trip-member-remove") {
                     Task { await changeMembership(entry.id, action: .remove) }
                 } content: {
                     HStack(spacing: Theme.Spacing.m) {
@@ -288,6 +283,13 @@ struct TripDetailView: View {
                         BubbleLabel(title: "Leave trip", systemImage: "rectangle.portrait.and.arrow.right", color: Theme.destructive, smallIcon: true)
                     }
                     .tapID("tripviews.leave-trip")
+                    // Attached to the button, so the question pops up from it rather than from the top of the page.
+                    .confirmationDialog("Leave this trip?", isPresented: $confirmingLeave, titleVisibility: .visible) {
+                        Button("Leave", role: .destructive) {
+                            if let me = session.userID { Task { await changeMembership(me, action: .leave) } }
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    }
                 }
             }
             .buttonStyle(.borderless)
