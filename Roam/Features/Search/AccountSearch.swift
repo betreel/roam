@@ -104,7 +104,12 @@ struct AccountSearchResults: View {
                                 Text("@\(row.member.handle)").font(.footnote).foregroundStyle(Roam.inkMuted).lineLimit(1)
                             }
                             Spacer(minLength: 0)
-                            if picked { Image(systemName: "checkmark") }
+                            // The same round tick as picking places, in the Friends orange.
+                            Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                                .font(.title3)
+                                .foregroundStyle(picked ? Roam.friends : Roam.inkFaint)
+                                // In a touch from the card's edge, as Owner sits on a trip's People card.
+                                .padding(.trailing, Theme.Spacing.xs)
                         }
                         .padding(.vertical, Theme.Spacing.s)
                         .contentShape(Rectangle())

@@ -21,6 +21,8 @@ struct FriendSelectionSheet: View {
     let title: String
     let action: String
     var multiple = false
+    /// The button stays off until someone's picked (inviting to a trip). Single pick always needs one; With can be empty.
+    var needsSomeone = false
     var excluding: Set<UUID> = []
     @State var selection: Set<UUID> = []
     let onSelect: (Set<UUID>) async throws -> Void
@@ -63,7 +65,7 @@ struct FriendSelectionSheet: View {
                 }
                 .buttonStyle(.plain)
                 .floatingBubble(Capsule())
-                .disabled(saving || (!multiple && selection.isEmpty))
+                .disabled(saving || ((needsSomeone || !multiple) && selection.isEmpty))
                 .padding(Theme.Spacing.l)
             }
         }

@@ -54,6 +54,8 @@ Get colours from `PlaceState.markerColor` and symbols from `markerSymbol`. Never
 - **Been beats wishlist** everywhere: once you've been somewhere it's off your wishlist, and Save/Wishlist shows
   greyed out.
 - **Send** opens a friend picker with an optional note on a place. Cities, lists and places all send this way. The Send button is indigo.
+- **Picking from a list** (friends to invite or send to, places to add): a round tick on the right of each row, an
+  empty `circle` in `inkFaint` that fills to `checkmark.circle.fill` in the thing's colour (Friends orange for people).
 
 ## Cards
 
