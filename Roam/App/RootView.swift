@@ -9,6 +9,7 @@ struct RootView: View {
     @Environment(ActivityChangeStore.self) private var activityChanges
     @Environment(SettingsStore.self) private var settingsStore
     @Environment(ConnectionMonitor.self) private var connection
+    @Environment(OfflineLogs.self) private var offlineLogs
     @Environment(\.scenePhase) private var scenePhase
     @State private var offlinePack: OfflinePack?
 
@@ -33,13 +34,24 @@ struct RootView: View {
         // screens), when the app comes back, and when the connection returns.
         .task(id: session.userID) {
             services.offline.userID = session.userID
+            offlineLogs.userID = session.userID
             guard session.userID != nil else { return }
+            // Logs saved offline go first: they're yours, and small.
+            await offlineLogs.sendWaiting()
             try? await Task.sleep(for: .seconds(8))
             await refreshOfflinePack()
         }
-        .onChange(of: connection.reconnects) { Task { await refreshOfflinePack() } }
+        .onChange(of: connection.reconnects) { Task { await offlineLogs.sendWaiting(); await refreshOfflinePack() } }
         // Coming back from the background only: at launch the task above waits, so it never slows the first screens.
-        .onChange(of: scenePhase) { old, phase in if phase == .active, old == .background { Task { await refreshOfflinePack() } } }
+        .onChange(of: scenePhase) { old, phase in
+            if phase == .active, old == .background { Task { await offlineLogs.sendWaiting(); await refreshOfflinePack() } }
+        }
+        // Logs sent from the phone: your places and the feed pick them up.
+        .onChange(of: offlineLogs.sentCount) {
+            library.noteChanged()
+            activityChanges.markFeedStale()
+            Task { await library.refresh() }
+        }
         .onChange(of: session.userID) { _, _ in
             library.reset()
             destinations.reset()

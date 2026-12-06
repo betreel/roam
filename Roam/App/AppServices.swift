@@ -74,7 +74,10 @@ final class AppServices {
     }
 
     func makeLogRequest(experienceID: UUID, mode preferredMode: LogRequest.Mode? = nil) async throws -> LogRequest {
-        let detail = try await experiences.detail(experienceID: experienceID)
+        let detail: ExperienceDetail
+        do { detail = try await experiences.detail(experienceID: experienceID) }
+        // No connection: the copy kept on the phone is enough to log it (the log then waits on the phone too).
+        catch where error.isConnectionProblem { guard let saved = offline.detail(experienceID) else { throw error }; detail = saved }
         let mode = preferredMode ?? (detail.myRating == nil ? .firstLog : .addVisit)
         if mode == .rerank && detail.myRating == nil { throw RoamError.notFound }
         return LogRequest(experience: detail.summary, mode: mode,

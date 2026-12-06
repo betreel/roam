@@ -152,6 +152,11 @@ already shades a piece green or blue.
   Settings (Edit profile is its first row); on anyone else's, their friendship button sits there (Add, Requested or Accept; once you're friends, a round
   checkmark that asks before removing them). Muted shows after their handle.
 - **Bio**, when there is one.
+- **Logged offline** (your own, only while there are any): each log saved with no connection, as the standard row.
+  Waiting ones say "Logged offline · sends when you're back online" with a no-wifi mark; once sent, one saved with a
+  feeling says "Logged · not ranked yet" with a green Rank bubble, which opens straight into the comparisons (the feeling
+  it was logged with is kept) and adds the ranking to that visit. One the server turned down says why, with Remove.
+  Tapping a row opens the place.
 - **A card of rows**, each with its icon in the colour of the round buttons:
   - **Friends:** on your own, Add friends (requests, then your friends); on someone else's, a plain list of their friends.
   - **Lists** on your own (your Wishlist first, then your lists). On someone else's, Lists opens the lists they've shared
@@ -240,8 +245,8 @@ the country in view.
 
 ## Place page
 
-A map with the place's pin and a swipe-up card. On the map, Look Around (binoculars) appears when available, and
-tapping another place or pin swaps the card to it.
+A map with the place's pin and a swipe-up card. Look Around (binoculars) sits in the top bar beside back when
+available (not with the card fully up), and tapping another place or pin swaps the card to it.
 
 - **Header:**
   - The name, a grey city chip that opens the city, and Google's rating `★ 4.6 (1.2K)`.
@@ -331,8 +336,11 @@ the standard `RowSeparator` between rows, starting at the text.
     that the photo fills in once it's read, and adding more moves to the first new one. Uploading shows nothing: Save
     can be tapped straight away and waits for any photo still uploading; only a failed upload shows (Retry).
   - A note, and who can see the visit.
-  - Save saves the visit. A ranked log first asks "Which did you like more?" between pairs of places (Undo, Too tough,
-    Skip), then closes.
+  - Save saves the visit. A ranked log first asks "Which did you like more?" between pairs of places (Undo, Too tough
+    and Skip as grey bubbles), then closes.
+  - Offline, Save keeps the log on the phone, with its feeling, and closes; photos that couldn't upload wait with it. It
+    goes up unranked when the connection is back, then waits on your Profile to be ranked. Log works offline for any
+    place kept on the phone. Rank again and Edit still need the connection.
   - × with anything filled in asks to discard. Nothing is kept as a draft.
 - **Edit a visit:** the same sheet, filled in. It can change the date, trip, photos, note and audience.
 - **Log a city:** the same, plus "Add places" (search, one tap to add) and photos. The places you add are logged as been

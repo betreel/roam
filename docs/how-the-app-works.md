@@ -22,6 +22,10 @@ How Roam's data model, backend and code fit together. For every screen and what 
   - A visit has a feeling (Didn't like, Neutral or Liked it; new logs start at Neutral), an optional date, a trip or
     home, photos (no limit), a note and an audience (Only me, Friends or Public; Public is the default).
   - Ranking uses comparisons, and the score is stored out of 10.
+  - Offline, a new log or visit is kept on the phone (`OfflineLogs`, account storage) and sent unranked, with the same
+    operation ID, as soon as the connection is back; new photos wait in their photo draft and upload first. A log saved
+    with a feeling then shows on Profile to rank: just the comparisons, saved as a first ranking with no visit, which
+    joins the place's latest visit (`20261207000200_rank_a_logged_place`).
   - Cities can be logged too, with the places you went there.
   - Countries and states ask "Where in Norway?".
 - **Friends** are two-way friend requests. Any name or picture opens that person's profile: their globe with a card of

@@ -8,6 +8,8 @@ struct RatingFlowView: View {
     @Environment(AppServices.self) private var services
     @Environment(SessionStore.self) private var account
     @Environment(\.dismiss) private var dismiss
+    @Environment(ConnectionMonitor.self) private var connection
+    @Environment(OfflineLogs.self) private var offlineLogs
     @State private var feeling: Sentiment?
     @State private var model: RatingFlowModel?
     @State private var showsCancel = false
@@ -60,12 +62,17 @@ struct RatingFlowView: View {
                                              storage: services.storage, media: services.media, currentAccount: { account.userID })
                 let flow = RatingFlowModel(request: request, accountID: userID, ranking: services.ranking,
                                            storage: services.storage, currentAccount: { account.userID }, photos: photos)
+                // No connection: a new log or visit waits on the phone and goes when the connection is back.
+                flow.queueOffline = { [offlineLogs] in offlineLogs.add($0) }
+                flow.isOffline = { [connection] in !connection.isOnline }
                 if request.mode == .editVisit, let original = request.existingVisit {
                     flow.saveEdit = { [services] visit, operationID in
                         _ = try await services.memories.updateVisit(visitID: original.id, payload: visit, operationID: operationID)
                     }
                 }
                 model = flow
+                // Ranking a place already logged: its feeling was chosen when it was logged, so straight to comparing.
+                if request.ranksExistingLog, request.startingFeeling != nil { await flow.okay() }
             }
         }
         .sheet(isPresented: $choosingCompanions) {
@@ -149,7 +156,7 @@ struct RatingFlowView: View {
 
     private var title: String {
         switch request.mode {
-        case .firstLog: return "Log a place"
+        case .firstLog: return request.ranksExistingLog ? "Rank" : "Log a place"
         case .rerank: return "Rank again"
         case .addVisit: return "Add a visit"
         case .editVisit: return "Edit visit"
@@ -174,14 +181,14 @@ struct RatingFlowView: View {
                 }
                 switch model.step {
                 case .sentiment: sentiment(model)
-                case .details: details(model)
+                case .details: detailsOrRanking(model)
                 case .loading:
                     ProgressView("Loading your category ranking…").accessibilityIdentifier("rating-loading")
                 case .comparison: comparison(model)
                 // Saving and saved keep the form where it is (Save shows it's working); the log then just closes. After
                 // a comparison, nothing shows while it does, rather than the form coming back for a moment.
                 case .saving, .result:
-                    if !fromComparison { details(model) }
+                    if !fromComparison { detailsOrRanking(model) }
                 case .retry:
                     Button("Retry save") { Task { await model.retrySave() } }
                         .buttonStyle(PrimaryButtonStyle()).tapID("rating-retry")
@@ -209,7 +216,9 @@ struct RatingFlowView: View {
             if [.details, .saving, .result].contains(model.step) && !savingFromComparison(model) {
                 let working = model.step != .details || waitingForPhotos
                 // Photos still uploading don't stop Save: it waits for them (usually they're done by the time it's tapped).
-                let canSave = !working && model.photos?.canCommitOnceUploaded != false
+                // Offline, photos that couldn't upload don't stop Save either: they wait on the phone with the log.
+                let canSave = !working && (model.photos?.canCommitOnceUploaded != false
+                                           || (!connection.isOnline && (request.mode == .firstLog || request.mode == .addVisit)))
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     Button {
@@ -331,6 +340,15 @@ struct RatingFlowView: View {
                     .buttonStyle(QuietButtonStyle())
                     .tapID("rating-skip-ranking")
             }
+        }
+    }
+
+    /// Ranking a place already logged is just the feeling; the visit's details are already saved.
+    @ViewBuilder private func detailsOrRanking(_ model: RatingFlowModel) -> some View {
+        if request.ranksExistingLog {
+            FeelingSlider(selection: Binding(get: { model.sentiment }, set: { _ in })) { picked in model.setFeeling(picked) }
+        } else {
+            details(model)
         }
     }
 
@@ -473,9 +491,10 @@ struct RatingFlowView: View {
                     Task { await model.choose(.preferExisting) }
                 }
             }
-            HStack(spacing: Theme.Spacing.l) {
+            // Grey bubbles, side by side.
+            HStack(spacing: Theme.Spacing.s) {
                 if model.canUndo {
-                    Button { model.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
+                    Button { model.undo() } label: { PillLabel(title: "Undo", systemImage: "arrow.uturn.backward") }
                         .tapID("rating-undo")
                 }
                 Button("Too tough") { Task { await model.choose(.tooTough) } }
@@ -483,10 +502,8 @@ struct RatingFlowView: View {
                 Button("Skip") { Task { await model.choose(.skip) } }
                     .tapID("rating-skip")
             }
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(Theme.secondaryText)
-            .buttonStyle(.plain)
-            .frame(minHeight: Theme.minimumHitTarget)
+            .buttonStyle(PillButtonStyle())
+            .frame(maxWidth: .infinity)
             .padding(.top, Theme.Spacing.s)
         }
         .screenIdentifier("rating-comparison")

@@ -26,11 +26,21 @@ final class ProfileModel {
                              source: { try await feed.profileActivity(userID: userID, cursor: $0) })
     }
 
+    /// Where your own profile is kept on the phone (account storage, so signing out removes it).
+    private static let savedOwn = "own-public-profile"
+
     func load() async {
         let span = Log.span("load.profile"); defer { span.end() }
+        // Your own profile opens on the copy kept on the phone (offline, too) while the fresh one loads.
+        let isOwn = services.offline.userID == userID
+        if profile.value == nil, isOwn, let saved = services.storage.read(PublicProfile.self, name: Self.savedOwn, userID: userID) {
+            profile = .loaded(saved)
+        }
         if profile.value == nil { profile = .loading }
         do {
-            profile = .loaded(try await services.profiles.publicProfile(userID: userID))
+            let fresh = try await services.profiles.publicProfile(userID: userID)
+            profile = .loaded(fresh)
+            if isOwn { try? services.storage.write(fresh, name: Self.savedOwn, userID: userID) }
         } catch {
             let message = handle(error)
             if profile.value == nil { profile = .failed(message) }
@@ -401,6 +411,8 @@ struct ProfileGlobeView: View {
                             }
                         }
                     }
+                    // Logs saved offline: waiting to send, or sent and waiting to be ranked.
+                    if isSelf { OfflineLogsCard() }
                     rows(value, model: profile)
                     if let places {
                         HomeCitiesCard(homes: places.homeCities, ownerID: isSelf ? nil : userID,
