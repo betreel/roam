@@ -108,7 +108,8 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
   colour at 0.15 opacity, the label in that colour, with an icon, usually `plus` (`+ Add visit` green; `+ New trip`,
   `Add to trip` and `Add a city` light blue; `Add places` and `Add photos` grey with black text). On a trip's People
   card, `Invite a friend` is Friends orange with `person.badge.plus` and `Leave trip` is `Theme.destructive` red with
-  `rectangle.portrait.and.arrow.right`. A bubble at the bottom of a card has no line above it.
+  `rectangle.portrait.and.arrow.right`, both drawn a size down (`smallIcon`) so they sit at the + of + New trip's size. A
+  bubble at the bottom of a card has no line above it and sits 8pt under the last row, as + New trip does.
 - **Directions:** a solid blue 38pt circle (`arrow.triangle.turn.up.right.diamond.fill`). It opens a confirmation
   dialog with no title and two choices: Apple Maps and Google Maps.
 - **Profile:** `SettingsToolbarItem` / `ProfileAvatarButton`, your profile picture (or initials) in its own glass circle

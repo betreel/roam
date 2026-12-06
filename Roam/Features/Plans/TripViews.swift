@@ -254,6 +254,9 @@ struct TripDetailView: View {
                 Spacer()
                 Text("Owner").font(.footnote).foregroundStyle(Roam.inkMuted)
             }
+            // Spaced as the upcoming trips card: 8 above and below each row, inside the card's 12, so the first row sits
+            // 20 below the card's top.
+            .listRowInsets(Self.personInsets(top: Theme.Spacing.m + Theme.Spacing.s))
             ForEach(value.members) { entry in
                 HStack(spacing: Theme.Spacing.m) {
                     AvatarView(member: entry.member, size: 48)
@@ -271,26 +274,34 @@ struct TripDetailView: View {
                         .accessibilityLabel("Options for \(entry.member.displayName)")
                     }
                 }
+                .listRowInsets(Self.personInsets())
             }
             // A full-width bubble across the bottom of the card, like + New trip, with no line above it. Only the owner can
             // invite; a member can leave instead (red, and it asks once).
             Group {
                 if value.summary.isOwn {
                     Button { inviting = true } label: {
-                        BubbleLabel(title: "Invite a friend", systemImage: "person.badge.plus", color: Roam.friends)
+                        BubbleLabel(title: "Invite a friend", systemImage: "person.badge.plus", color: Roam.friends, smallIcon: true)
                     }
                     .tapID("trip-invite")
                 } else {
                     Button(role: .destructive) { confirmingLeave = true } label: {
-                        BubbleLabel(title: "Leave trip", systemImage: "rectangle.portrait.and.arrow.right", color: Theme.destructive)
+                        BubbleLabel(title: "Leave trip", systemImage: "rectangle.portrait.and.arrow.right", color: Theme.destructive, smallIcon: true)
                     }
                     .tapID("tripviews.leave-trip")
                 }
             }
             .buttonStyle(.borderless)
             .listRowSeparator(.hidden)
+            // Close under the last person, as + New trip sits under the last trip.
+            .listRowInsets(EdgeInsets(top: Theme.Spacing.s, leading: Theme.Spacing.m, bottom: Theme.Spacing.m, trailing: Theme.Spacing.m))
         }
         .listRowBackground(Roam.paperRaised)
+    }
+
+    /// A People row's insets: the upcoming trips card's 12 at the sides and 8 above and below.
+    private static func personInsets(top: CGFloat = Theme.Spacing.s) -> EdgeInsets {
+        EdgeInsets(top: top, leading: Theme.Spacing.m, bottom: Theme.Spacing.s, trailing: Theme.Spacing.m)
     }
 
     private func changeMembership(_ member: UUID, action: TripMembershipAction) async {

@@ -164,9 +164,15 @@ struct BubbleLabel: View {
     let title: String
     let systemImage: String
     let color: Color
+    /// Wider glyphs than a + (a person with a badge, say) are drawn a size down so they sit at the +'s size.
+    var smallIcon = false
 
     var body: some View {
-        Label(title, systemImage: systemImage)
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: systemImage).font(smallIcon ? .footnote.weight(.semibold) : .headline)
+        }
             .font(.headline)
             .foregroundStyle(color)
             .frame(maxWidth: .infinity)
