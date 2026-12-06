@@ -136,6 +136,8 @@ struct ProfileGlobeView: View {
     let userID: UUID
     var isTabRoot = false
 
+    @Environment(ConnectionMonitor.self) private var connection
+
     @Environment(AppServices.self) private var services
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
@@ -149,6 +151,8 @@ struct ProfileGlobeView: View {
     @State private var reportTarget: ReportTarget?
 
     private var isSelf: Bool { userID == session.userID }
+    /// Where the card goes back to: halfway over the globe, or fully up offline (there's no globe).
+    private var restingDetent: GlobeSheetDetent { connection.isOnline ? .half : .full }
     /// Swiped all the way down, the card steps out of the way and the tab bar shows (on someone else's, the tab you opened
     /// them from, such as Friends). Swiping up on the tab bar brings it back; on the Profile tab, so does tapping Profile.
     private var tucked: Bool { detent == .peek }
@@ -172,15 +176,20 @@ struct ProfileGlobeView: View {
                          headerTapToggles: detent == .peek,
                          // Your own, swiped all the way down, steps aside for the tab bar; tapping Profile brings it back.
                          cardHidden: tucked,
+                         locksFull: !connection.isOnline,
                          scrollToTopToken: isTabRoot ? router.scrollToTopRequests[.myPlaces] ?? 0 : 0,
                          externalLift: { lift }) {
-            globe
+            // Offline there's no globe: the card is fully up, like a country's page.
+            if connection.isOnline { globe } else { Theme.groupedCanvas }
         } header: {
             header
         } content: {
             content
         }
         .animation(.spring(duration: 0.35), value: detent)
+        .onChange(of: connection.isOnline, initial: true) { _, online in
+            if !online { detent = .full }
+        }
         .navigationTitle(isTabRoot ? "Profile" : profile?.profile.value?.member.displayName ?? "Profile")
         .navigationBarTitleDisplayMode(.inline)
         // Fully up, the standard tab bar is at the bottom. Halfway it steps aside for the card. Swiped all the way down,
@@ -211,17 +220,17 @@ struct ProfileGlobeView: View {
         // swiped away comes back).
         .onChange(of: router.scrollToTopRequests[.myPlaces]) { _, _ in
             guard isTabRoot else { return }
-            withAnimation(.smooth(duration: 0.35)) { detent = .half }
+            withAnimation(.smooth(duration: 0.35)) { detent = restingDetent }
         }
         // Swiping up on the tab bar while the card is swiped away brings it back halfway.
         .onChange(of: router.tabBarSwipeUps[router.selectedTab]) { _, _ in
             guard tucked, router.path(for: router.selectedTab).last == (isTabRoot ? nil : AppRoute.member(userID)),
                   !isTabRoot || router.selectedTab == .myPlaces else { return }
-            withAnimation(.smooth(duration: 0.35)) { detent = .half }
+            withAnimation(.smooth(duration: 0.35)) { detent = restingDetent }
         }
         // Leaving the tab puts the card back halfway, as it opens.
         .onChange(of: router.selectedTab) { _, selected in
-            if isTabRoot, selected != .myPlaces { detent = .half }
+            if isTabRoot, selected != .myPlaces { detent = restingDetent }
         }
         .onChange(of: library.revision) { _, _ in if isSelf { Task { await places?.load() } } }
         .onChange(of: session.profile) { old, updated in

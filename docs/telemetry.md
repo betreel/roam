@@ -21,7 +21,6 @@ bug button ──▶ Report a bug ──▶ bug-reports bucket + submit_bug_repo
 | `action` | `ConnectionMonitor`, `InlineRetryView` | `connection.offline`, `connection.online` (with `offline_seconds`), and `connection.auto_retry` when a Try again card reloads itself on reconnecting |
 | `timing` | `OfflinePack` | `offline.pack`: how many `places` it set out to keep, whether it was a `full` pack (Wi-Fi) or trips only, and how many it `kept`; failures log `offline.pack` as an `error` |
 | `action` | `OfflineLogs` | `offline.log_queued` (with `kind` and whether it has `photos`) when a log is kept on the phone, `offline.logs_sent` (with `count`) when they go up; a log the server turns down logs `offline.log_send` as an `error` |
-| `action` | `OfflineMaps` | `offline.maps_rendered` (with how many `pictures`) after a batch of map pictures; a failed render logs `offline.map_snapshot` as an `error` |
 | `action` | `LibraryStore` | `offline.bookmark_queued` (with `saved`) when a save or unsave waits on the phone, `offline.bookmarks_sent` (with `count`) when they go; one the server turns down logs `offline.bookmark_send` as an `error` |
 | `crash` | `CrashRecorder` | `unclean_exit` (the last session ended while the app was open), MetricKit `crash` and `hang` reports with stacks |
 | `lifecycle` | app | launch, foreground, background, MetricKit daily summaries (launch time, hangs, peak memory, memory exits) |

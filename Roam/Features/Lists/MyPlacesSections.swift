@@ -1078,11 +1078,14 @@ struct PlacesMapScreen<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     @Environment(AppRouter.self) private var router
+    @Environment(ConnectionMonitor.self) private var connection
     @State private var detent = GlobeSheetDetent.half
 
     var body: some View {
-        GlobeSheetLayout(detent: $detent, peekHeight: 104, headerLabel: title, headerIdentifier: "places-sheet-header", onRefresh: onRefresh) {
-            if items.isEmpty {
+        GlobeSheetLayout(detent: $detent, peekHeight: 104, headerLabel: title, headerIdentifier: "places-sheet-header", onRefresh: onRefresh,
+                         locksFull: !connection.isOnline) {
+            // Offline there's no map: the card is fully up.
+            if items.isEmpty || !connection.isOnline {
                 Roam.fill
             } else {
                 PlaceMapView(items: items) { router.push(.experience($0)) }
@@ -1099,6 +1102,9 @@ struct PlacesMapScreen<Content: View>: View {
             }
         } content: {
             content()
+        }
+        .onChange(of: connection.isOnline, initial: true) { _, online in
+            if !online { detent = .full }
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)

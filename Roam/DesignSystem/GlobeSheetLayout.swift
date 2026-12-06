@@ -48,6 +48,8 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
     var cardHidden = false
     /// Sits over a map that belongs to the screen underneath (a place's card over its city's map): no backdrop of its own.
     var seeThrough = false
+    /// Offline, with no map to show: the card stays fully up, with no grabber, and can't be lowered.
+    var locksFull = false
     /// Changing it scrolls the card's content back to the top (its tab's button tapped).
     var scrollToTopToken = 0
     /// How far a swipe on the tab bar has lifted a card that was swiped away: it rises with the finger from there. Read
@@ -62,7 +64,7 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
             // The card floats with a margin all round, so the map fills the whole screen behind it. The drag lives in the
             // card, so moving it doesn't rebuild the map (a MapKit update and all its pins, every frame).
             globe().ignoresSafeArea()
-            GlobeSheetCard(detent: $detent, peekHeight: peekHeight, bottomOverlap: bottomOverlap, headerLabel: headerLabel, headerIdentifier: headerIdentifier, onRefresh: onRefresh, floatsWhenPeeking: floatsWhenPeeking, floatingBottomMargin: floatingBottomMargin, floatingSideMargin: floatingSideMargin, mapAccessory: mapAccessory, mapTrailingAccessory: mapTrailingAccessory, collapsesHeaderOnScroll: collapsesHeaderOnScroll, floatingHeight: floatingHeight, peekOpacity: peekOpacity, headerTapToggles: headerTapToggles, cardHidden: cardHidden, seeThrough: seeThrough, scrollToTopToken: scrollToTopToken, externalLift: externalLift, header: header, content: content)
+            GlobeSheetCard(detent: $detent, peekHeight: peekHeight, bottomOverlap: bottomOverlap, headerLabel: headerLabel, headerIdentifier: headerIdentifier, onRefresh: onRefresh, floatsWhenPeeking: floatsWhenPeeking, floatingBottomMargin: floatingBottomMargin, floatingSideMargin: floatingSideMargin, mapAccessory: mapAccessory, mapTrailingAccessory: mapTrailingAccessory, collapsesHeaderOnScroll: collapsesHeaderOnScroll, floatingHeight: floatingHeight, peekOpacity: peekOpacity, headerTapToggles: headerTapToggles, cardHidden: cardHidden, seeThrough: seeThrough, locksFull: locksFull, scrollToTopToken: scrollToTopToken, externalLift: externalLift, header: header, content: content)
         }
         .background(Color.black.opacity(seeThrough ? 0 : 1).ignoresSafeArea())
         .ignoresSafeArea(edges: .bottom)
@@ -101,6 +103,8 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
     var cardHidden = false
     /// Sits over a map that belongs to the screen underneath (a place's card over its city's map): no backdrop of its own.
     var seeThrough = false
+    /// Offline, with no map to show: the card stays fully up, with no grabber, and can't be lowered.
+    var locksFull = false
     /// Changing it scrolls the card's content back to the top (its tab's button tapped).
     var scrollToTopToken = 0
     /// How far a swipe on the tab bar has lifted a card that was swiped away: it rises with the finger from there. Read
@@ -264,7 +268,7 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
         // Short of fully up, the swipe belongs to the whole card, which stays put while its insides swap between the
         // bubble and the card (a swipe held by the header was dropped by that swap, so the bubble couldn't be swiped up).
         .contentShape(shape)
-        .simultaneousGesture(cardDrag, isEnabled: detent != .full)
+        .simultaneousGesture(cardDrag, isEnabled: detent != .full && !locksFull)
         .background {
             // Lowered with no tint asked for, it's exactly the glass of the floating buttons over the map.
             if floating && drag == 0 && peekOpacity == 0 {
@@ -294,7 +298,7 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, new in
             contentScrolled = new > 8
             guard !snapping, detent == .full, drag == 0 else { return }
-            if new < -60 { snap(to: .half) }
+            if new < -60, !locksFull { snap(to: .half) }
         }
         // Content fades out as it scrolls up under the header instead of being cut off at a hard edge.
         .mask {
@@ -359,7 +363,7 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
             } else {
                 VStack(spacing: 2) {
                     // The grabber shows even on the bubble, so it's clear it swipes up.
-                    grabber
+                    if !locksFull { grabber }
                     header()
                 }
                 // As a bubble, the same room below the header as the grabber takes above it, so the row sits centred.
@@ -388,14 +392,14 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
             if detent == .peek { peekHeaderHeight = latestHeaderHeight }
         }
         .contentShape(Rectangle())
-        .onTapGesture { TapRecorder.named("globesheetlayout.handle"); if headerTapToggles { setDetent(detent == .half ? .full : .half) } }
+        .onTapGesture { TapRecorder.named("globesheetlayout.handle"); if headerTapToggles, !locksFull { setDetent(detent == .half ? .full : .half) } }
         // Fully up, dragging the header lowers the card (the content scrolls instead). Short of that, the whole card takes
         // the swipe (see `card`).
-        .simultaneousGesture(cardDrag, isEnabled: detent == .full)
+        .simultaneousGesture(cardDrag, isEnabled: detent == .full && !locksFull)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(headerLabel)
         .accessibilityHint(detent == .full ? "Shows the map" : "Minimizes the map")
-        .accessibilityAction(named: detent == .full ? "Show the map" : "Minimize the map") { setDetent(detent == .half ? .full : .half) }
+        .accessibilityAction(named: detent == .full ? "Show the map" : "Minimize the map") { if !locksFull { setDetent(detent == .half ? .full : .half) } }
         .accessibilityIdentifier(headerIdentifier)
     }
 

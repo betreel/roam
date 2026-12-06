@@ -31,10 +31,7 @@ final class ExperienceDetailModel {
             guard token == generation else { return }
             phase = .loaded(detail)
             refreshError = nil
-            Task {
-                await services.offline.keep([detail])
-                await services.offlineMaps.render([OfflineMaps.Spot(coordinate: detail.summary.coordinate, symbol: detail.summary.iconName)])
-            }
+            Task { await services.offline.keep([detail]) }
             // Google's photo and rating arrive in the background on the first visit, then the page refreshes once.
             if detail.summary.googleRating == nil || detail.summary.photoURL == nil,
                await services.plans.refreshGoogleDetails(experienceIDs: [experienceID]), token == generation,
@@ -75,21 +72,15 @@ struct PlaceBrowserView: View {
     var body: some View {
         let id = current ?? startID
         ZStack {
-            // Offline, the saved black-and-white picture of the place's map, its marker just above the card (the live map as a
-            // last resort).
-            if !connection.isOnline, let place = currentPlace, place.id == id {
-                OfflineMapPicture(coordinate: place.coordinate, lift: 12, nudgesWhenTouched: true) { map }
-                    .ignoresSafeArea()
-            } else {
-                map
-            }
+            // Offline there's no map: the page is the card, fully up, like a country's.
+            if connection.isOnline { map } else { Theme.groupedCanvas.ignoresSafeArea() }
             // Only the card changes between places; the map underneath stays where it is.
             ExperienceDetailView(experienceID: id, overMap: true, startDetent: .half,
                                  onLoaded: { place in placeOnMap(place) },
                                  preview: currentPlace?.id == id ? currentPlace : mine.first { $0.place.id == id }?.place)
                 .id(id)
         }
-        .background(Color.black.ignoresSafeArea())
+        .background((connection.isOnline ? Color.black : Theme.groupedCanvas).ignoresSafeArea())
         .navigationTitle(currentPlace?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
@@ -248,7 +239,7 @@ struct ExperienceDetailView: View {
                     // The card is there at once with the name and area; the rest fills in when it loads.
                     GlobeSheetLayout(detent: $sheetDetent, peekHeight: 150, bottomOverlap: sheetDetent == .full ? RoamTabBar.reservedHeight + 16 : 0, headerLabel: preview?.name ?? "",
                                      headerIdentifier: "detail-sheet-header", floatsWhenPeeking: true, collapsesHeaderOnScroll: true,
-                                     seeThrough: true) {
+                                     seeThrough: true, locksFull: !connection.isOnline) {
                         Color.clear.allowsHitTesting(false)
                     } header: {
                         VStack(alignment: .leading, spacing: 0) {
@@ -263,7 +254,7 @@ struct ExperienceDetailView: View {
                         SkeletonList(rows: 4)
                     }
                     .onAppear {
-                        if let startDetent { sheetDetent = startDetent }
+                        if let startDetent { sheetDetent = connection.isOnline ? startDetent : .full }
                     }
                 } else if let center = Self.handoff[experienceID] {
                     // Arriving from a city's map: show the same map while the place loads, so nothing jumps.
@@ -286,7 +277,7 @@ struct ExperienceDetailView: View {
                         guard !cardRisen else { return }
                         if overMap {
                             // Over a city's map the card is already there: only what's in it changes.
-                            if preview == nil, let startDetent { sheetDetent = startDetent }
+                            if preview == nil, let startDetent { sheetDetent = connection.isOnline ? startDetent : .full }
                             cardRisen = true
                             onLoaded?(detail.summary)
                         } else {
@@ -332,6 +323,10 @@ struct ExperienceDetailView: View {
         .onChange(of: library.revision) { _, _ in Task { await reload() } }
         // Opened offline from the kept copy: fresh once the connection is back.
         .onChange(of: connection.reconnects) { _, _ in Task { await reload() } }
+        // Offline there's no map to show, so the card is fully up (and stays up), like a country's page.
+        .onChange(of: connection.isOnline, initial: true) { _, online in
+            if !online { sheetDetent = .full }
+        }
         .onChange(of: memoriesModel?.authError) { _, error in if let error { _ = session.handle(error) } }
         .screenIdentifier("experience-detail")
         // Look Around beside back, while the map shows (not with the card fully up).
@@ -348,8 +343,10 @@ struct ExperienceDetailView: View {
         return GlobeSheetLayout(detent: $sheetDetent, peekHeight: 150, bottomOverlap: sheetDetent == .full ? RoamTabBar.reservedHeight + 16 : 0, headerLabel: summary.name,
                                 headerIdentifier: "detail-sheet-header", onRefresh: { await reload() }, floatsWhenPeeking: true,
                                 collapsesHeaderOnScroll: true,
-                                cardHidden: !cardRisen, seeThrough: overMap) {
-            if overMap { Color.clear.allowsHitTesting(false) } else { placeMap(detail) }
+                                cardHidden: !cardRisen, seeThrough: overMap, locksFull: !connection.isOnline) {
+            if overMap { Color.clear.allowsHitTesting(false) }
+            else if connection.isOnline { placeMap(detail) }
+            else { Theme.groupedCanvas }
         } header: {
             // Just the name and directions, so the bubble over the map stays short.
             HStack(alignment: .center, spacing: Theme.Spacing.s) {

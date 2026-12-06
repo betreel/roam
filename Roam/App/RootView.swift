@@ -34,7 +34,15 @@ struct RootView: View {
         // screens), when the app comes back, and when the connection returns.
         .task(id: session.userID) {
             services.offline.userID = session.userID
-            services.offlineMaps.userID = session.userID
+            // Map pictures saved by an earlier build (no longer used: offline pages open full screen without a map).
+            if let userID = session.userID {
+                let folder = services.storage.directory(for: userID)
+                Task.detached(priority: .utility) {
+                    for name in ["offline-maps", "offline-map-pictures", "offline-map-pictures-2", "offline-map-pictures-3", "offline-map-pictures-4", "offline-map-pictures-colour-preview"] {
+                        try? FileManager.default.removeItem(at: folder.appendingPathComponent(name, isDirectory: true))
+                    }
+                }
+            }
             offlineLogs.userID = session.userID
             library.userID = session.userID
             library.isOffline = { [connection] in !connection.isOnline }

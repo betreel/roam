@@ -24,6 +24,7 @@ struct CityPageView: View {
     @Environment(AppRouter.self) private var router
     @Environment(SessionStore.self) private var session
     @Environment(LibraryStore.self) private var library
+    @Environment(ConnectionMonitor.self) private var connection
     @State private var model: ForYouModel?
     @State private var friendActivity: LoadPhase<[FriendAreaActivity]> = .idle
     @State private var placeSearch = PlaceSearch()
@@ -154,6 +155,9 @@ struct CityPageView: View {
             TripEditorSheet(draft: TripDraft(), initialCities: [destination]) { trip in router.push(.trip(trip.id)) }
                 .presentationBackground(Roam.paper)
         }
+        .onChange(of: connection.isOnline, initial: true) { _, online in
+            if !online { detent = .full }
+        }
         .screenIdentifier("city-page")
     }
 
@@ -161,8 +165,10 @@ struct CityPageView: View {
         GlobeSheetLayout(detent: $detent, peekHeight: 72, bottomOverlap: detent == .full ? RoamTabBar.reservedHeight + 16 : 0,
                          headerLabel: destination.name, headerIdentifier: "city-sheet-header", onRefresh: { await reload() },
                          floatsWhenPeeking: true, floatingBottomMargin: RoamTabBar.margin, floatingSideMargin: RoamTabBar.sideMargin,
-                         collapsesHeaderOnScroll: true, floatingHeight: RoamTabBar.height, headerTapToggles: detent != .peek ) {
-            cityMap
+                         collapsesHeaderOnScroll: true, floatingHeight: RoamTabBar.height, headerTapToggles: detent != .peek,
+                         locksFull: !connection.isOnline) {
+            // Offline there's no map: the page is the card, fully up, like a country's.
+            if connection.isOnline { cityMap } else { Theme.groupedCanvas }
         } header: {
             // Minimised, the bubble is the search bar. Opened up, a see-through search bar sits over the city's name; scroll
             // and both give way to the city's name, small and white; scroll back up and they come back down.
