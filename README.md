@@ -1,19 +1,17 @@
 # Roam
 
-An iPhone app for travelling with friends: log and rank the places you've been, plan trips, save places you want to
-go, and see where your friends went.
+Roam is a social iOS travel app that helps users find places to love through their friends. Users log the places they
+go, and Roam ranks them by asking which they liked more. They can save places they want to go, plan trips with friends,
+see where their friends have been, and get suggestions based on what they and their friends love.
 
-<p>
-<img src="docs/images/16-discover.png" width="190" alt="Discover">
-<img src="docs/images/47b-place-been-top.png" width="190" alt="A place page">
-<img src="docs/images/57-compare.png" width="190" alt="Ranking a place by comparing it">
-<img src="docs/images/38-my-places-globe.png" width="190" alt="Your places on the globe">
-</p>
+## Key features
 
-**[Beta Release](https://github.com/larkindaniel/roam/releases/tag/v1.0.0-beta)** ·
-**[Docs](docs/README.md)**
+- **Log places** with photos, a note and the friends who came along.
+- **Rank places** by answering "which did you like more?", so each user's list sorts itself.
+- **Plan trips** by city, save places to a wishlist, and invite friends along.
+- **Add friends** to see where they went, like and comment on their visits, and send each other places.
 
-## Run it
+## Running it locally
 
 Needs Xcode 26.3+ and XcodeGen.
 
@@ -22,5 +20,8 @@ Needs Xcode 26.3+ and XcodeGen.
 open Roam.xcodeproj
 ```
 
-Run the `Roam` scheme on any iPhone simulator. A Debug build opens with sample data, no backend needed. To run against a local backend, see
-[Local backend](docs/local-backend.md).
+Run the `Roam` scheme on any iPhone simulator. A Debug build opens with sample data, so no backend is needed.
+
+## Learn more
+
+How the app works, its screens, design language and backend setup are in [docs](docs/README.md).
