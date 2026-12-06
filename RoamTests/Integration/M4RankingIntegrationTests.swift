@@ -62,13 +62,13 @@ final class M4RankingIntegrationTests: BackendTestCase {
             XCTAssertTrue(library.visited.contains(experience.id))
             let detail = try await owner.detail(experienceID: experience.id)
             XCTAssertEqual(detail.myVisits.count, 1)
-            XCTAssertEqual(detail.publicActivity.count, 1)
+            XCTAssertEqual(detail.publicLogs.count, 1)
             XCTAssertEqual(detail.myVisits.first?.publicNote, payload.publicNote)
             let publicDetail = try await viewer.detail(experienceID: experience.id)
             XCTAssertTrue(publicDetail.myVisits.isEmpty)
             XCTAssertNil(publicDetail.myRating)
             XCTAssertFalse(publicDetail.hasPrivateNote)
-            XCTAssertEqual(publicDetail.publicActivity.first?.note, payload.publicNote)
+            XCTAssertEqual(publicDetail.publicLogs.first?.note, payload.publicNote)
         }
     }
 
@@ -86,7 +86,7 @@ final class M4RankingIntegrationTests: BackendTestCase {
         XCTAssertEqual(ranking.placements().map { $0.score.tenths }, [100, 84, 67])
         let before = try await owner.detail(experienceID: experiences[0].id)
         let oldRating = try XCTUnwrap(before.myRating)
-        XCTAssertEqual(before.publicActivity.first?.scoreSnapshot?.tenths, 84)
+        XCTAssertEqual(before.publicLogs.first?.scoreSnapshot?.tenths, 84)
 
         let tied = try await place(owner)
         let tieIntent = try await request(owner, experience: tied.id, choice: .tooTough)
@@ -116,9 +116,9 @@ final class M4RankingIntegrationTests: BackendTestCase {
         XCTAssertEqual(after.myVisits.count, 1)
         XCTAssertEqual(after.myVisits.first?.publicNote, memory.publicNote)
         XCTAssertEqual(after.myVisits.first?.visitDate.date, memory.date)
-        XCTAssertEqual(after.publicActivity.first { $0.id == results[0].activityID }?.scoreSnapshot?.tenths, 84)
-        XCTAssertEqual(after.publicActivity.first { $0.id == results[0].activityID }?.publishedAt, before.publicActivity.first?.publishedAt)
-        XCTAssertEqual(after.publicActivity.first { $0.id == rerank.activityID }?.type, .rerank)
+        XCTAssertEqual(after.publicLogs.first { $0.id == results[0].visitID }?.scoreSnapshot?.tenths, 84)
+        XCTAssertEqual(after.publicLogs.first { $0.id == results[0].visitID }?.publishedAt, before.publicLogs.first?.publishedAt)
+        XCTAssertEqual(after.publicLogs.first { $0.id == rerank.visitID }?.type, .rerank)
     }
 
     func testConcurrentIdenticalOperationReturnsOneReceiptAndChangedIntentConflicts() async throws {
@@ -134,7 +134,7 @@ final class M4RankingIntegrationTests: BackendTestCase {
         XCTAssertEqual(try duplicate.get(), saved)
         let detail = try await owner.detail(experienceID: experience.id)
         XCTAssertEqual(detail.myVisits.count, 1)
-        XCTAssertEqual(detail.publicActivity.count, 1)
+        XCTAssertEqual(detail.publicLogs.count, 1)
         let changed = RatingCommitRequest(operationID: intent.operationID, intent: intent.intent, experienceID: intent.experienceID,
             category: intent.category, sentiment: .fine, baseRevision: intent.baseRevision, answers: intent.answers, visit: intent.visit)
         await requireFailure(owner, changed) { if case .conflict = $0 { return true }; return false }
@@ -237,7 +237,7 @@ final class M4RankingIntegrationTests: BackendTestCase {
         let unranked = try await owner.detail(experienceID: experience.id)
         XCTAssertNil(unranked.myRating)
         XCTAssertEqual(Set(unranked.myVisits.map(\.publicNote)), [payload.publicNote, revisitIntent.visit.publicNote])
-        XCTAssertTrue(unranked.publicActivity.isEmpty)
+        XCTAssertTrue(unranked.publicLogs.isEmpty)
         let memories = try await owner.been(ownerID: try XCTUnwrap(unranked.myVisits.first).ownerID)
         XCTAssertEqual(memories.first { $0.id == experience.id }?.isRanked, false)
         let relog = try await request(owner, experience: experience.id)
@@ -351,8 +351,8 @@ final class M4RankingIntegrationTests: BackendTestCase {
         XCTAssertEqual(after.myVisits.first?.id, originalVisit.id)
         XCTAssertEqual(after.myVisits.first?.media.map(\.id), edited.mediaIDs)
         XCTAssertEqual(after.myVisits.first?.publicNote, edited.publicNote)
-        XCTAssertEqual(after.publicActivity.first { $0.id == saved.activityID }?.publishedAt,
-                       before.publicActivity.first { $0.id == saved.activityID }?.publishedAt)
+        XCTAssertEqual(after.publicLogs.first { $0.id == saved.visitID }?.publishedAt,
+                       before.publicLogs.first { $0.id == saved.visitID }?.publishedAt)
         let changed = RatingCommitRequest(operationID: rerankIntent.operationID, intent: .rerank, experienceID: experience.id,
             category: rerankIntent.category, sentiment: rerankIntent.sentiment, baseRevision: rerankIntent.baseRevision,
             answers: rerankIntent.answers, visit: payload)
@@ -398,7 +398,7 @@ final class M4RankingIntegrationTests: BackendTestCase {
         let unchanged = try await owner.detail(experienceID: experience.id)
         XCTAssertNil(unchanged.myRating)
         XCTAssertTrue(unchanged.myVisits.isEmpty)
-        XCTAssertTrue(unchanged.publicActivity.isEmpty)
+        XCTAssertTrue(unchanged.publicLogs.isEmpty)
         let library = try await owner.library()
         XCTAssertTrue(library.bookmarked.contains(experience.id))
         let ranking = try await owner.categoryRanking(.foodDrink)

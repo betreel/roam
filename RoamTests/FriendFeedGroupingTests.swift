@@ -13,7 +13,7 @@ final class FriendFeedGroupingTests: XCTestCase {
                                            providerPlaceID: nil, followingScore: nil, followingCount: 0, viewer: .none)
         let entry = TripFeedEntry(id: UUID(), experience: experience, publicNote: "",
                                   visitDate: VisitDate(date: date.flatMap { LocalDate(isoString: $0) }, timeZoneIdentifier: nil),
-                                  media: [], createdAt: Date(timeIntervalSince1970: logged), score: nil, activityID: nil)
+                                  media: [], createdAt: Date(timeIntervalSince1970: logged), score: nil)
         return FriendFeedVisit(author: maya.id == author.id ? maya : theo, entry: entry)
     }
 

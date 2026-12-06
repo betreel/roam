@@ -91,7 +91,7 @@ final class M7AccountIntegrationTests: BackendTestCase {
     func testSettingsPersistPerMemberAndAreOwnerOnly() async throws {
         let (member, _) = try await newMember(handlePrefix: "st")
         let (other, _) = try await newMember(handlePrefix: "so")
-        let defaults = try await member.settings()
+        let defaults: UserSettings = try await member.settings()
         XCTAssertEqual(defaults, .defaults)
         let changed = UserSettings(distanceUnit: .miles, hapticsEnabled: false, notifyFollows: true, notifyLikes: false, notifyComments: true)
         let stored = try await member.update(changed)
@@ -100,9 +100,9 @@ final class M7AccountIntegrationTests: BackendTestCase {
         XCTAssertEqual(retried, changed, "A retried save is harmless")
         let relaunched = makeBackend()
         _ = try await relaunched.signIn(email: try XCTUnwrap(member.client.auth.currentUser?.email), password: "integration-pass-123")
-        let reloaded = try await relaunched.settings()
+        let reloaded: UserSettings = try await relaunched.settings()
         XCTAssertEqual(reloaded, changed, "Settings persist across sessions")
-        let otherSettings = try await other.settings()
+        let otherSettings: UserSettings = try await other.settings()
         XCTAssertEqual(otherSettings, .defaults, "Each member has their own settings")
         let memberProfile = try await member.ownProfile()
         let memberID = try XCTUnwrap(memberProfile?.id)
@@ -123,7 +123,7 @@ final class M7AccountIntegrationTests: BackendTestCase {
                                          countryName: "Portugal", latitude: 38.71, longitude: -9.14)
         try await log(leaver, experience, date: "2026-03-03")
         try await befriend(follower, leaver)
-        let before = try await follower.feed(cursor: nil)
+        let before = try await follower.friendsActivity(cursor: nil)
         XCTAssertEqual(before.items.count, 1)
 
         // A different device signs in too; its refresh token must stop working.
@@ -137,7 +137,7 @@ final class M7AccountIntegrationTests: BackendTestCase {
         XCTAssertEqual(readBack?.state, .pending)
 
         await expectFailure("hidden profile", { $0 == .notFound }) { _ = try await follower.publicProfile(userID: leaverID) }
-        let after = try await follower.feed(cursor: nil)
+        let after = try await follower.friendsActivity(cursor: nil)
         XCTAssertTrue(after.items.isEmpty, "Posts leave followers' feeds at once")
         await expectFailure("writes stop", { $0 == .forbidden }) { _ = try await leaver.setBookmark(experienceID: experience.id, saved: true) }
         await expectFailure("no new profile", { $0 == .forbidden }) { _ = try await leaver.createProfile(displayName: "Again", handle: "again_\(Int.random(in: 1000...9999))") }

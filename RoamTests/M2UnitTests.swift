@@ -72,12 +72,22 @@ final class ProfileSetupModelTests: XCTestCase {
         return AppServices.make(options: options)
     }
 
-    func testNewAccountStartsAtNameAndPrefillsAppleName() {
+    func testNewAccountStartsAtName() {
+        let services = services()
+        let auth = AuthSession(userID: FixtureIDs.newcomer, email: "newcomer@roam.test", providers: [.email])
+        let model = ProfileSetupModel(services: services, auth: auth, profile: nil, prefillName: nil)
+        XCTAssertEqual(model.step, .name)
+    }
+
+    func testAppleNameIsPrefilledAndSkipsToTheHandle() {
         let services = services()
         let auth = AuthSession(userID: FixtureIDs.newcomer, email: "newcomer@roam.test", providers: [.apple])
         let model = ProfileSetupModel(services: services, auth: auth, profile: nil, prefillName: "Avery Stone")
-        XCTAssertEqual(model.step, .name)
+        XCTAssertEqual(model.step, .handle)
         XCTAssertEqual(model.displayName, "Avery Stone")
+        XCTAssertEqual(model.handle, "averystone", "A handle is suggested from the name")
+        model.goBack()
+        XCTAssertEqual(model.step, .name, "The name can still be edited")
     }
 
     func testTakenHandleKeepsEnteredDataAndResumesFromDraft() async throws {
@@ -87,7 +97,7 @@ final class ProfileSetupModelTests: XCTestCase {
         model.displayName = "Avery Stone"
         model.continueFromName()
         model.handle = "mayaroams"
-        await model.createProfile()
+        await model.saveHome()
         XCTAssertEqual(model.step, .handle, "Stays on the handle step")
         XCTAssertEqual(model.displayName, "Avery Stone")
         XCTAssertEqual(model.handle, "mayaroams", "Entered data is not lost on conflict")
@@ -97,8 +107,8 @@ final class ProfileSetupModelTests: XCTestCase {
         XCTAssertEqual(resumed.step, .handle)
         XCTAssertEqual(resumed.displayName, "Avery Stone")
         model.handle = "avery_stone"
-        await model.createProfile()
-        XCTAssertEqual(model.step, .photo)
+        await model.saveHome()
+        XCTAssertEqual(model.step, .friends, "Saving home makes the profile and moves on to friends")
         XCTAssertNil(services.storage.read(ProfileSetupModel.Draft.self, name: "setup-draft", userID: FixtureIDs.newcomer), "Draft cleared once the profile exists")
     }
 
@@ -108,7 +118,7 @@ final class ProfileSetupModelTests: XCTestCase {
         let created = try await services.profiles.createProfile(displayName: "Avery", handle: "avery_resume")
         XCTAssertEqual(ProfileSetupModel(services: services, auth: auth, profile: created, prefillName: nil).step, .photo)
         let optional = try await services.profiles.setSetupCheckpoint(.optionalDetails)
-        XCTAssertEqual(ProfileSetupModel(services: services, auth: auth, profile: optional, prefillName: nil).step, .preferences)
+        XCTAssertEqual(ProfileSetupModel(services: services, auth: auth, profile: optional, prefillName: nil).step, .friends)
     }
 
     func testSuggestionsNeverPreselectFollows() async throws {

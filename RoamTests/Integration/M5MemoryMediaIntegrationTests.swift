@@ -154,10 +154,10 @@ final class M5MemoryMediaIntegrationTests: BackendTestCase {
             _ = try await viewer.updateVisit(visitID: visitID, note: "Hijack", date: .unknown, mediaIDs: [], operationID: UUID())
         }
         let after = try await viewer.detail(experienceID: experience.id)
-        XCTAssertEqual(after.publicActivity.count, 1, "An edit publishes nothing new")
-        XCTAssertEqual(after.publicActivity.first?.publishedAt, before.publicActivity.first?.publishedAt)
-        XCTAssertEqual(after.publicActivity.first?.note, "After edit")
-        XCTAssertEqual(after.publicActivity.first?.media.map(\.id), [added.id])
+        XCTAssertEqual(after.publicLogs.count, 1, "An edit publishes nothing new")
+        XCTAssertEqual(after.publicLogs.first?.publishedAt, before.publicLogs.first?.publishedAt)
+        XCTAssertEqual(after.publicLogs.first?.note, "After edit")
+        XCTAssertEqual(after.publicLogs.first?.media.map(\.id), [added.id])
     }
 
     func testPrivateNoteNeverReachesAnotherMemberOrAnyPublicPayload() async throws {
@@ -197,30 +197,11 @@ final class M5MemoryMediaIntegrationTests: BackendTestCase {
         let retained = try await viewer.publicMemories(experienceID: experience.id, cursor: nil)
         let memory = try XCTUnwrap(retained.items.first { $0.id == logged.visitID })
         XCTAssertEqual(memory.publicNote, "Retained with photo")
-        XCTAssertNil(memory.activityID, "The rating post is gone")
         let stillReadable = try await viewer.imageData(path: staged.path)
         XCTAssertEqual(stillReadable, prepared.data, "Retained memories keep authorized photo access")
         _ = try await owner.deleteVisit(visitID: try XCTUnwrap(logged.visitID), operationID: UUID(), allowRatingRemoval: false)
         let afterDeletion = try await viewer.publicMemories(experienceID: experience.id, cursor: nil)
         XCTAssertFalse(afterDeletion.items.contains { $0.id == logged.visitID })
         await expectFailure("reading a deleted Visit's photo", { _ in true }) { _ = try await viewer.imageData(path: staged.path) }
-    }
-
-    func testRemovingAPostKeepsTheRatingAndVisit() async throws {
-        let (owner, _) = try await newMember(handlePrefix: "mx")
-        let (viewer, _) = try await newMember(handlePrefix: "my")
-        let experience = try await place(owner)
-        let logged = try await log(owner, experience)
-        await expectFailure("another member removing the post", { $0 == .forbidden }) { try await viewer.deleteActivity(id: logged.activityID) }
-        try await owner.deleteActivity(id: logged.activityID)
-        try await owner.deleteActivity(id: logged.activityID)
-        let detail = try await owner.detail(experienceID: experience.id)
-        XCTAssertTrue(detail.publicActivity.isEmpty)
-        XCTAssertEqual(detail.myRating?.ratingID, logged.ratingID)
-        XCTAssertEqual(detail.myVisits.map(\.id), [try XCTUnwrap(logged.visitID)])
-        let revisit = try await owner.addVisit(AddVisitRequest(operationID: UUID(), experienceID: experience.id,
-            visit: VisitPayload(date: nil, timeZoneIdentifier: nil, publicNote: "Again", mediaIDs: [], audience: .public)))
-        let republished = try await viewer.detail(experienceID: experience.id)
-        XCTAssertEqual(republished.publicActivity.map(\.id), [revisit.activityID], "A later completion still publishes automatically")
     }
 }
