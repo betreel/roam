@@ -347,6 +347,8 @@ private struct GlobeSheetCard<Header: View, Content: View>: View {
                 .padding(.bottom, Theme.Spacing.xxl + bottomOverlap)
         }
         .scrollPosition($scroll)
+        // The map stays clear at the top: no frosted band behind back and the bug button.
+        .noTopEdgeEffect()
         .onChange(of: scrollToTopToken) { _, _ in withAnimation { scroll.scrollTo(edge: .top) } }
         // Fully up, pulling down past the top of the content lowers the card.
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, new in
