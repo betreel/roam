@@ -103,8 +103,34 @@ final class LaunchOrder {
         span.end()
     }
 
+    // MARK: The Friends tab
+
+    @ObservationIgnored private var friendsDone = false
+    @ObservationIgnored private var waitingForFriends: [CheckedContinuation<Void, Never>] = []
+
+    /// The Friends tab's first load is in (or failed). The Profile tab is built after it, so the two aren't built in the
+    /// same frame.
+    func friendsLoaded() {
+        guard !friendsDone else { return }
+        friendsDone = true
+        let ready = waitingForFriends
+        waitingForFriends = []
+        ready.forEach { $0.resume() }
+    }
+
+    /// Returns once the Friends tab has loaded, or after the longest wait.
+    func afterFriends() async {
+        guard !friendsDone else { return }
+        Task { [longestWait] in
+            try? await Task.sleep(for: longestWait)
+            self.friendsLoaded()
+        }
+        await withCheckedContinuation { waitingForFriends.append($0) }
+    }
+
     /// A new account starts again with Discover first, behind the loading screen.
     func reset() {
+        friendsDone = false
         discoverDone = false
         curtainUp = true
         curtainClockStarted = false

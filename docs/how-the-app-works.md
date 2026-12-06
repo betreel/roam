@@ -43,6 +43,11 @@ How Roam's data model, backend and code fit together. For every screen and what 
     first, and the Friends and Profile tabs wait for it (at most 3 s) unless they're the open tab (`LaunchOrder`). The
     Friends feed's first page and your places (Profile) are kept the same way. The feed loads once per app open and isn't
     reloaded on switching tabs: only on pull to refresh, after your own changes, or coming back after 10+ minutes.
+  - Keeping the app smooth as it opens: only the open tab is built straight away. The others are built one at a time
+    behind it (`MainTabView.buildOtherTabs`): Friends once Discover has loaded, Profile once Friends has, and Profile's
+    globe a moment after its tab. A tab you open first is built at once. Saved copies are written, and read for tabs out
+    of sight, off the main thread (`AccountStorage.writeInBackground` / `readInBackground`), photos are unpacked off it
+    (`SmallImage.unpack`), and a profile's activity cards are built only as they scroll into view.
   - Wikipedia blurbs are kept on the phone for a month (a page with no article for three days), in
     `Caches/wikipedia-guides.json`; Discover looks up its first ten cities' blurbs ahead of time.
 - **Set aside, not deleted:** a friend's travel profile, "new this year" and your shared wishlist. The code is all
