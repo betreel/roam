@@ -263,7 +263,10 @@ struct TripDetailView: View {
                         AvatarView(member: entry.member, size: 48)
                         Text(entry.member.displayName).font(.headline)
                         Spacer(minLength: 0)
-                        if !entry.accepted { Text("Invited").font(.footnote).foregroundStyle(Roam.inkMuted) }
+                        // In from the edge by as much as Owner, so the two line up.
+                        if !entry.accepted {
+                            Text("Invited").font(.footnote).foregroundStyle(Roam.inkMuted).padding(.trailing, Theme.Spacing.xs)
+                        }
                     }
                     .padding(.vertical, Theme.Spacing.s)
                     .contentShape(Rectangle())
