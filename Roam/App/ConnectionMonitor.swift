@@ -10,6 +10,8 @@ final class ConnectionMonitor {
     private(set) var isOnline = true
     /// Goes up by one each time the connection comes back after being down.
     private(set) var reconnects = 0
+    /// On mobile data or a personal hotspot: big downloads wait for Wi-Fi.
+    private(set) var isExpensive = false
 
     @ObservationIgnored private let monitor = NWPathMonitor()
     @ObservationIgnored private var offlineSince: Date?
@@ -21,7 +23,11 @@ final class ConnectionMonitor {
         }
         monitor.pathUpdateHandler = { [weak self] path in
             let online = path.status == .satisfied
-            Task { @MainActor in self?.update(online: online) }
+            let expensive = path.isExpensive
+            Task { @MainActor in
+                self?.isExpensive = expensive
+                self?.update(online: online)
+            }
         }
         monitor.start(queue: DispatchQueue(label: "roam.connection", qos: .utility))
     }
@@ -37,6 +43,17 @@ final class ConnectionMonitor {
         } else {
             offlineSince = .now
             Log.action("connection.offline")
+        }
+    }
+}
+
+extension Error {
+    /// No answer because the connection is down or too slow, rather than a real answer from the server.
+    var isConnectionProblem: Bool {
+        if self is URLError { return true }
+        switch self as? RoamError {
+        case .offline, .timeout: return true
+        default: return false
         }
     }
 }

@@ -135,7 +135,20 @@ protocol ExperienceService: AnyObject, Sendable {
     /// Existing Roam experiences for provider candidates, keyed by `PlaceCandidate.id`.
     func matches(for candidates: [PlaceCandidate]) async throws -> [String: ExperienceSummary]
     func detail(experienceID: UUID) async throws -> ExperienceDetail
+    /// Several places' pages at once (at most 100), in the order asked; places that no longer exist are left out.
+    func details(experienceIDs: [UUID]) async throws -> [ExperienceDetail]
     func experiences(in bounds: GeoBounds, category: ExperienceCategory?) async throws -> [ExperienceSummary]
+}
+
+extension ExperienceService {
+    /// One page at a time, for backends without a batch call.
+    func details(experienceIDs: [UUID]) async throws -> [ExperienceDetail] {
+        var result: [ExperienceDetail] = []
+        for id in experienceIDs {
+            do { result.append(try await detail(experienceID: id)) } catch RoamError.notFound { continue }
+        }
+        return result
+    }
 }
 
 // MARK: Lists

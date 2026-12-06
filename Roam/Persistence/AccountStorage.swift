@@ -88,6 +88,16 @@ final class AccountStorage: @unchecked Sendable {
         }
     }
 
+    /// Keeps the `keeping` most recently written files with this prefix and deletes the rest.
+    func trimOldest(userID: UUID, prefix: String, keeping: Int) {
+        lock.lock(); defer { lock.unlock() }
+        let directory = directory(for: userID)
+        let files = names(userID: userID, prefix: prefix).map { directory.appendingPathComponent("\($0).json") }
+        guard files.count > keeping else { return }
+        let dated = files.map { ($0, (try? fileManager.attributesOfItem(atPath: $0.path)[.modificationDate] as? Date) ?? .distantPast) }
+        for (fileURL, _) in dated.sorted(by: { $0.1 < $1.1 }).prefix(files.count - keeping) { try? fileManager.removeItem(at: fileURL) }
+    }
+
     /// Hash the caller's stable draft identity so it cannot become a filesystem path.
     private func photoDirectory(draftID: String, userID: UUID) -> URL {
         let key = SHA256.hash(data: Data(draftID.utf8)).map { String(format: "%02x", $0) }.joined()

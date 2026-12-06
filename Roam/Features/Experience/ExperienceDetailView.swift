@@ -22,6 +22,8 @@ final class ExperienceDetailModel {
         let span = Log.span("load.place"); defer { span.end() }
         generation += 1
         let token = generation
+        // Opens straight away on the copy kept on the phone (offline pack, or the last time it was opened).
+        if detail == nil, let saved = services.offline.detail(experienceID) { phase = .loaded(saved) }
         if detail == nil { phase = .loading }
         do {
             let detail = try await services.experiences.detail(experienceID: experienceID)
@@ -29,6 +31,7 @@ final class ExperienceDetailModel {
             guard token == generation else { return }
             phase = .loaded(detail)
             refreshError = nil
+            Task { await services.offline.keep([detail]) }
             // Google's photo and rating arrive in the background on the first visit, then the page refreshes once.
             if detail.summary.googleRating == nil || detail.summary.photoURL == nil,
                await services.plans.refreshGoogleDetails(experienceIDs: [experienceID]), token == generation,
@@ -40,7 +43,9 @@ final class ExperienceDetailModel {
             if detail == nil { phase = .idle }
         } catch {
             guard token == generation else { return }
-            if detail == nil { phase = .failed(error.roamMessage) } else { refreshError = error.roamMessage }
+            if detail == nil { phase = .failed(error.roamMessage) }
+            // Showing the kept copy with no connection: the offline circle already says so, and it reloads on reconnecting.
+            else if !error.isConnectionProblem { refreshError = error.roamMessage }
         }
     }
 }
@@ -188,6 +193,7 @@ struct ExperienceDetailView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(AppRouter.self) private var router
     @Environment(\.openURL) private var openURL
+    @Environment(ConnectionMonitor.self) private var connection
     @State private var friendMemories: [PublicMemory] = []
     @State private var recommendations: [DirectShare] = []
     /// Your own photos of this place (from your logs), shown ahead of Google's.
@@ -313,6 +319,8 @@ struct ExperienceDetailView: View {
             await reload()
         }
         .onChange(of: library.revision) { _, _ in Task { await reload() } }
+        // Opened offline from the kept copy: fresh once the connection is back.
+        .onChange(of: connection.reconnects) { _, _ in Task { await reload() } }
         .onChange(of: memoriesModel?.authError) { _, error in if let error { _ = session.handle(error) } }
         .screenIdentifier("experience-detail")
     }
@@ -439,7 +447,8 @@ struct ExperienceDetailView: View {
                     Label("This listing is no longer available in Apple Maps. Your memories stay here.", systemImage: "exclamationmark.triangle")
                         .font(.footnote).foregroundStyle(Theme.fine)
                 }
-                if let memoriesModel, !memoriesModel.hasLoaded || memoriesModel.memories.contains(where: { !$0.isOwn && !friendMemories.map(\.id).contains($0.id) }) {
+                // Left out while offline with nothing loaded (it reloads when the connection is back).
+                if let memoriesModel, !memoriesModel.unreachable, !memoriesModel.hasLoaded || memoriesModel.memories.contains(where: { !$0.isOwn && !friendMemories.map(\.id).contains($0.id) }) {
                     PublicMemoriesSection(model: memoriesModel, onOpenAuthor: { router.push(.member($0)) },
                                           onOpenPhotos: { router.push(.gallery(experienceID: experienceID, visitID: $0)) },
                                           onReport: { target in reportReason = nil; reportTarget = target },

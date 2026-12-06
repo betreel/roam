@@ -178,7 +178,10 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
   (as Send), Friends orange (`Roam.friends`).
 - **Offline:** `OfflineIndicator`, a 48pt glass circle (as tall as the search bar) with `wifi.slash` at `.subheadline`, just before every
   `BugReportButton`, the same on every page (navigation bars included, via `bugReportToolbar()`). It reads
-  `ConnectionMonitor` from the environment and shows nothing while online. `InlineRetryView` retries by
+  `ConnectionMonitor` from the environment and shows nothing while online.
+- **Offline errors:** `InlineRetryView` given the offline message draws a quiet line instead of its card: `wifi.slash`
+  and "Not available offline" in `.subheadline`, `inkMuted`, centred, no button (it reloads on reconnecting). A screen
+  that already shows something keeps it and shows no error for a lost connection. `InlineRetryView` retries by
   itself when the connection comes back; pass `retriesOnReconnect: false` when retrying would redo a change.
 - **Loading:** `SkeletonCards` where photo cards will appear, `SkeletonResults` (places or people) for search results, `SkeletonList` where other rows will. A placeholder has the shape of what replaces it. Errors use
   `InlineRetryView` with Try again.
