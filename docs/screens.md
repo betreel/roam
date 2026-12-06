@@ -45,8 +45,8 @@ when you change a screen. `docs/design-language.md` covers how they look.
   failed delete).
   - Place pages open offline for places on your trips, wishlist and places, the Friends feed and Sent to you, and any
     place opened before. A friend's post opens as the Friends feed last showed it. Something that can't load offline
-    shows a quiet grey "Not available offline" line instead of an error card, and a page's "From everyone else" card
-    is left out until the connection is back. Screens that already have something keep it.
+    shows a quiet grey "Not available offline" line instead of an error card. Screens that already have something keep
+    it.
   - Save on a place works offline: it fills in straight away and goes when the connection is back (saving and unsaving
     offline sends only the last one). Saving a city or country still needs the connection.
   - Offline there are no maps: place, city and profile pages (friends' too) and a list's map open as a plain
@@ -272,7 +272,7 @@ available (not with the card fully up), and tapping another place or pin swaps t
       audience unless you change it.
   - **People who've been:** a titleless card. "You" comes first with your stars, then each friend with when they last
     went and their stars, with no chevron. Tapping a friend opens their profile. Long-pressing a friend offers Report.
-  - **Everyone else:** other people's visits, with All photos opening the photo viewer.
+  - Only you and your friends show. Visits from people you aren't friends with aren't listed.
 
 ## Trip page
 

@@ -203,7 +203,6 @@ struct ExperienceDetailView: View {
     /// Your own photos of this place (from your logs), shown ahead of Google's.
     @State private var myPhotos: [String] = []
     @State private var model: ExperienceDetailModel?
-    @State private var memoriesModel: PublicMemoriesModel?
     @State private var reportTarget: ReportTarget?
     @State private var reportReason: ReportReason?
     @State private var pendingDeletion: DetailDeletion?
@@ -319,7 +318,6 @@ struct ExperienceDetailView: View {
                 }
             }
             if model == nil { model = ExperienceDetailModel(experienceID: experienceID, services: services) }
-            if memoriesModel == nil { memoriesModel = PublicMemoriesModel(experienceID: experienceID, service: services.memories) }
             await reload()
         }
         .onChange(of: library.revision) { _, _ in Task { await reload() } }
@@ -329,7 +327,6 @@ struct ExperienceDetailView: View {
         .onChange(of: connection.isOnline, initial: true) { _, online in
             if !online { sheetDetent = .full }
         }
-        .onChange(of: memoriesModel?.authError) { _, error in if let error { _ = session.handle(error) } }
         .screenIdentifier("experience-detail")
         // Look Around beside back, while the map shows (not with the card fully up).
         .toolbar {
@@ -453,13 +450,6 @@ struct ExperienceDetailView: View {
                     Label("This listing is no longer available in Apple Maps. Your memories stay here.", systemImage: "exclamationmark.triangle")
                         .font(.footnote).foregroundStyle(Theme.fine)
                 }
-                // Left out while offline with nothing loaded (it reloads when the connection is back).
-                if let memoriesModel, !memoriesModel.unreachable, !memoriesModel.hasLoaded || memoriesModel.memories.contains(where: { !$0.isOwn && !friendMemories.map(\.id).contains($0.id) }) {
-                    PublicMemoriesSection(model: memoriesModel, onOpenAuthor: { router.push(.member($0)) },
-                                          onOpenPhotos: { router.push(.gallery(experienceID: experienceID, visitID: $0)) },
-                                          onReport: { target in reportReason = nil; reportTarget = target },
-                                          excludedIDs: Set(friendMemories.map(\.id)))
-                }
         }
         .toolbarBackground(.hidden, for: .navigationBar)
         .task(id: summary.id) {
@@ -484,13 +474,12 @@ struct ExperienceDetailView: View {
 
     private func reload() async {
         async let detail: Void = model?.load() ?? ()
-        async let memories: Void = memoriesModel?.load() ?? ()
         async let friends = try? services.plans.friendMemories(experienceID: experienceID)
         async let mine = services.plans.myPhotos(experienceID: experienceID, country: nil, region: nil, regionName: nil, city: nil)
         async let shares = try? services.plans.sharedWithMe()
         let loadedFriends = await friends
         recommendations = (await shares ?? []).filter { $0.experience?.id == experienceID }
-        _ = await (detail, memories)
+        _ = await detail
         if let loadedFriends { friendMemories = loadedFriends }
         myPhotos = await mine
     }
