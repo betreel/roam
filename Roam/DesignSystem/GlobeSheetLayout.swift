@@ -102,12 +102,16 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
         .overlay(alignment: .top) {
             if pageScrolledPastRow { ScrolledTitleFade(title: headerLabel).transition(.opacity) }
         }
+        // Its tab's button tapped: back to the top, as online.
+        .scrollPosition($pageScroll)
+        .onChange(of: scrollToTopToken) { _, _ in withAnimation { pageScroll.scrollTo(edge: .top) } }
         .toolbar(.hidden, for: .navigationBar)
         .background(Roam.paper.ignoresSafeArea())
         .refreshable { await onRefresh() }
     }
 
     @State private var pageScrolledPastRow = false
+    @State private var pageScroll = ScrollPosition(edge: .top)
 
     private var cardOverMap: some View {
         ZStack(alignment: .bottom) {

@@ -546,8 +546,14 @@ private struct ProfileActivitySection: View {
     let activity: FeedModel
 
     @Environment(ActivityChangeStore.self) private var changes
+    @Environment(ConnectionMonitor.self) private var connection
 
     var body: some View {
+        // Offline with nothing loaded, the whole section stays out (an extra you'd never miss).
+        if !connection.isOnline && activity.items.isEmpty { EmptyView() } else { section }
+    }
+
+    private var section: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             Text("Activity").font(.roamTitle(.title3)).accessibilityAddTraits(.isHeader)
             if !activity.hasLoaded && activity.isLoading {
