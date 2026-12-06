@@ -190,5 +190,30 @@ select ok((select count(*) > 0 from public.app_events where session_id = 'b10000
           'recent events are kept');
 select is((select count(*)::int from cron.job where jobname = 'prune-app-events'), 1, 'clean-up runs daily');
 
+-- Deleting an account removes the member's bug reports and their screenshots and recordings. The job stays open until
+-- the files are gone. Copies made for public GitHub links (issues/) aren't in the member's folder and stay.
+insert into auth.users(id, email, aud, role, instance_id)
+values ('a1000000-0000-4000-8000-000000000003', 'leaver10@test.local', 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000');
+insert into storage.objects(bucket_id, name, owner, metadata) values
+  ('bug-reports', 'a1000000-0000-4000-8000-000000000003/shot.jpg', 'a1000000-0000-4000-8000-000000000003', '{"size":100}'),
+  ('bug-reports', 'issues/c1000000-0000-4000-8000-000000000001.jpg', null, '{"size":100}');
+insert into public.bug_reports(user_id, description, attachments)
+values ('a1000000-0000-4000-8000-000000000003', 'Leaver bug',
+        '[{"path":"a1000000-0000-4000-8000-000000000003/shot.jpg","kind":"screenshot"}]');
+insert into app_private.account_deletion_jobs(id, user_id, state, apple_revocation, claimed_by, lease_expires_at)
+values ('c1000000-0000-4000-8000-0000000000d1', 'a1000000-0000-4000-8000-000000000003', 'processing', 'not_applicable',
+        'c1000000-0000-4000-8000-0000000000e1', now() + interval '5 minutes');
+select is(public.process_account_deletion('c1000000-0000-4000-8000-0000000000d1', 'c1000000-0000-4000-8000-0000000000e1',
+          'not_applicable') ->> 'state', 'processing', 'a deleted account waits for its bug report files');
+select is((select count(*)::int from public.bug_reports where description = 'Leaver bug'), 0, 'their bug reports are deleted');
+select is((select array_agg(object_path order by object_path) from app_private.storage_cleanup
+           where bucket = 'bug-reports' and done_at is null and reason = 'account_deleted'),
+          array['a1000000-0000-4000-8000-000000000003/shot.jpg'], 'their screenshots are queued for removal, not the public copies');
+set local storage.allow_delete_query = 'true';
+delete from storage.objects where bucket_id = 'bug-reports' and name like 'a1000000-0000-4000-8000-000000000003/%';
+set local storage.allow_delete_query = 'false';
+select is(public.refresh_account_deletion('c1000000-0000-4000-8000-0000000000d1') ->> 'state', 'completed',
+          'the deletion completes once the files are gone');
+
 select * from finish();
 rollback;
