@@ -94,70 +94,6 @@ final class PublicMemoriesModel {
     }
 }
 
-/// "From travellers": other members' memories. Your own Visits are listed under Your memories.
-struct PublicMemoriesSection: View {
-    let model: PublicMemoriesModel
-    let onOpenAuthor: (UUID) -> Void
-    let onOpenPhotos: (UUID?) -> Void
-    let onReport: (ReportTarget) -> Void
-    /// Friends' entries, already shown in their own section above.
-    var excludedIDs: Set<UUID> = []
-
-    private var others: [PublicMemory] { model.memories.filter { !$0.isOwn && !excludedIDs.contains($0.id) } }
-
-    private var header: some View {
-        Text("From everyone else").font(.roamTitle(.title3)).accessibilityAddTraits(.isHeader)
-    }
-
-    @ViewBuilder private var allPhotos: some View {
-        if model.memories.contains(where: { !$0.media.isEmpty }) {
-            Button("All photos") { onOpenPhotos(nil) }
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .fixedSize()
-                .frame(minHeight: Theme.minimumHitTarget)
-                .tapID("detail-all-photos")
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            ViewThatFits(in: .horizontal) {
-                HStack { header; Spacer(minLength: 0); allPhotos }
-                VStack(alignment: .leading, spacing: Theme.Spacing.s) { header; allPhotos }
-            }
-            if let error = model.error {
-                InlineRetryView(message: model.hasLoaded ? "Couldn't refresh memories. \(error)" : error, hidesWhenOffline: model.hasLoaded) { Task { await model.load() } }
-                    .accessibilityIdentifier("memories-error")
-            }
-            if !model.hasLoaded && model.isLoading {
-                SkeletonList(rows: 2)
-            } else if model.hasLoaded && others.isEmpty {
-                Text("Nobody else has shared anything about this place yet.")
-                    .font(.subheadline).foregroundStyle(Theme.secondaryText)
-                    .accessibilityIdentifier("memories-empty")
-            } else {
-                ForEach(others) { memory in
-                    PublicMemoryCard(memory: memory, onOpenAuthor: { onOpenAuthor(memory.author.id) },
-                                     onOpenPhotos: { _ in onOpenPhotos(memory.id) }, onReport: { onReport(.visit(memory.id)) })
-                    Divider()
-                }
-                if let pageError = model.pageError {
-                    InlineRetryView(message: pageError, retryTitle: "Load more", hidesWhenOffline: true) { Task { await model.loadMore() } }
-                } else if model.nextCursor != nil {
-                    Button(model.loadingMore ? "Loading…" : "Show more memories") { Task { await model.loadMore() } }
-                        .disabled(model.loadingMore)
-                        .frame(minHeight: Theme.minimumHitTarget)
-                        .tapID("memories-more")
-                }
-            }
-        }
-        .roamCard()
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("detail-public-memories")
-    }
-}
-
 /// Friends who've been here, as a card with no title: one row each, their name with when they last went tucked right
 /// under it, and their stars at the far right when they ranked it.
 struct FriendMemoriesSection: View {
@@ -246,16 +182,7 @@ struct FriendMemoriesSection: View {
 
     private func row(_ memory: PublicMemory) -> some View {
         Button { onOpenVisits(memory.author) } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                line(member: memory.author, name: memory.author.displayName, date: memory.visitDate,
-                     score: memory.score)
-                if let companions = memory.companions, !companions.isEmpty {
-                    Text("With \(companions.map(\.displayName).formatted(.list(type: .and)))")
-                        .font(.footnote).foregroundStyle(Roam.inkMuted)
-                        .padding(.leading, 48 + Theme.Spacing.m)
-                        .padding(.bottom, Theme.Spacing.s)
-                }
-            }
+            line(member: memory.author, name: memory.author.displayName, date: memory.visitDate, score: memory.score)
         }.tapID("publicmemoriessection.with")
         .buttonStyle(.plain)
         .accessibilityHint("Opens visits at this place")
@@ -264,71 +191,5 @@ struct FriendMemoriesSection: View {
         }
         .accessibilityElement(children: .combine)
         .tapID("memory-card-\(memory.id.uuidString)")
-    }
-}
-
-struct PublicMemoryCard: View {
-    let memory: PublicMemory
-    let onOpenAuthor: () -> Void
-    let onOpenPhotos: (UUID) -> Void
-    let onReport: () -> Void
-    var compactNote = true
-    @State private var expanded = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-            HStack(alignment: .top, spacing: Theme.Spacing.m) {
-                Button(action: onOpenAuthor) {
-                    HStack(spacing: Theme.Spacing.m) {
-                        AvatarView(member: memory.author, size: 36)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(memory.author.displayName).font(.subheadline.weight(.semibold))
-                            Text(memory.visitDate.date.map { "Visited \($0.displayString)" } ?? "Visit date unknown")
-                                .font(.caption).foregroundStyle(Theme.secondaryText)
-                        }
-                    }
-                    .frame(minHeight: Theme.minimumHitTarget, alignment: .leading)
-                }.tapID("publicmemoriessection.visited")
-                .buttonStyle(.plain)
-                .allowsHitTesting(MemberProfiles.available)
-                .accessibilityLabel("\(memory.author.displayName), \(memory.visitDate.displayString)")
-                .accessibilityHint(MemberProfiles.available ? "Opens the profile" : "")
-                Spacer(minLength: 0)
-                if Score.isShown, let score = memory.score {
-                    Text(score.formatted)
-                        .font(.system(.body, design: .rounded).bold())
-                        .monospacedDigit()
-                        .frame(minHeight: Theme.minimumHitTarget)
-                        .accessibilityLabel("Rated \(score.formatted) out of 5")
-                }
-            }
-            if !memory.publicNote.isEmpty {
-                Text(memory.publicNote)
-                    .font(.body)
-                    .lineLimit(compactNote && !expanded ? 4 : nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                if compactNote && memory.publicNote.count > 180 && !expanded {
-                    Button("See more") { expanded = true }.tapID("publicmemoriessection.see-more").font(.footnote.weight(.semibold))
-                }
-            }
-            if !memory.media.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Theme.Spacing.s) {
-                        ForEach(Array(memory.media.sorted { $0.position < $1.position }.enumerated()), id: \.element.id) { index, media in
-                            Button { onOpenPhotos(media.id) } label: {
-                                RemoteImageView(path: media.path, accessibilityLabel: "Photo \(index + 1) from \(memory.author.displayName)'s visit")
-                                    .frame(width: 120, height: 96)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                            }
-                            .buttonStyle(.plain)
-                            .tapID("memory-photo-\(memory.id.uuidString)-\(index)")
-                        }
-                    }
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("memory-card-\(memory.id.uuidString)")
-        .contextMenu { Button("Report", systemImage: "flag", action: onReport) }
     }
 }
