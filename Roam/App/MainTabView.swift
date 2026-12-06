@@ -272,13 +272,18 @@ struct RouteDestinationView: View {
 }
 
 struct SheetContent: View {
+    @Environment(OfflineLogs.self) private var offlineLogs
     let route: SheetRoute
     @Environment(LibraryStore.self) private var library
 
     private func saved(_ request: LogRequest, _ completion: RatingFlowCompletion) {
+        // A log saved offline, now ranked: it's off the Profile card.
+        if request.ranksExistingLog, case .rating = completion, let log = offlineLogs.log(for: request.experience.id) {
+            offlineLogs.remove(log.id)
+        }
         switch completion {
         case .rating(let result): library.applyRated(request.experience.id, category: result.category)
-        case .visit, .edited: library.noteChanged()
+        case .visit, .edited, .queued: library.noteChanged()
         }
         Task { await library.refresh() }
     }

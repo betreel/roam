@@ -159,6 +159,10 @@ struct LogRequest: Hashable, Identifiable, Sendable {
     var existingVisit: Visit? = nil
     /// Opens on the visit details, with ranking offered rather than required.
     var startsWithDetails = false
+    /// Ranks a place already logged without a feeling (a log saved offline): just the feeling and comparisons, and the
+    /// rating joins its latest visit rather than adding one. Starts on `startingFeeling`.
+    var ranksExistingLog = false
+    var startingFeeling: Sentiment? = nil
 }
 
 @MainActor

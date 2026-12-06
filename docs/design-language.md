@@ -179,6 +179,10 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
 - **Offline:** `OfflineIndicator`, a 48pt glass circle (as tall as the search bar) with `wifi.slash` at `.subheadline`, just before every
   `BugReportButton`, the same on every page (navigation bars included, via `bugReportToolbar()`). It reads
   `ConnectionMonitor` from the environment and shows nothing while online.
+- **Logged offline card** (`OfflineLogsCard`): standard rows; Rank is a `PillButtonStyle` bubble in Been green, Remove
+  a grey one, and a waiting log has a small `wifi.slash` in `inkMuted` on the right.
+- **Comparison options** (Undo, Too tough, Skip under "Which did you like more?"): grey `PillButtonStyle` bubbles, side
+  by side and centred.
 - **Offline errors:** `InlineRetryView` given the offline message draws a quiet line instead of its card: `wifi.slash`
   and "Not available offline" in `.subheadline`, `inkMuted`, centred, no button (it reloads on reconnecting). A screen
   that already shows something keeps it and shows no error for a lost connection. `InlineRetryView` retries by
