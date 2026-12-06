@@ -343,46 +343,34 @@ struct ExperienceDetailView: View {
         return GlobeSheetLayout(detent: $sheetDetent, peekHeight: 150, bottomOverlap: sheetDetent == .full ? RoamTabBar.reservedHeight + 16 : 0, headerLabel: summary.name,
                                 headerIdentifier: "detail-sheet-header", onRefresh: { await reload() }, floatsWhenPeeking: true,
                                 collapsesHeaderOnScroll: true,
-                                cardHidden: !cardRisen, seeThrough: overMap, locksFull: !connection.isOnline) {
+                                cardHidden: !cardRisen, seeThrough: overMap, locksFull: !connection.isOnline,
+                                rowTitle: AnyView(VStack(alignment: .leading, spacing: 2) {
+                                    Text(summary.name).font(.headline).foregroundStyle(Roam.ink).lineLimit(1).accessibilityAddTraits(.isHeader)
+                                    areaLine(summary)
+                                })) {
             if overMap { Color.clear.allowsHitTesting(false) } else { placeMap(detail) }
         } header: {
             // Just the name and directions, so the bubble over the map stays short.
             HStack(alignment: .center, spacing: Theme.Spacing.s) {
                 // Opened up, the city sits right under the name.
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(summary.name)
-                        .font(.roamTitle())
-                        .foregroundStyle(Roam.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .accessibilityAddTraits(.isHeader)
-                    if sheetDetent != .peek {
-                        // The city, as a slim grey chip that opens its page.
-                        HStack(spacing: Theme.Spacing.s) {
-                            if let city = summary.locality, !city.isEmpty {
-                                // A tap handler, like Log and Save: Buttons in this card didn't get their taps.
-                                HStack(spacing: 3) {
-                                    Text(city).lineLimit(1)
-                                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
-                                }
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(Roam.ink)
-                                .padding(.horizontal, 10)
-                                .frame(height: 24)
-                                .background(Capsule().fill(Roam.ink.opacity(0.08)))
-                                .contentShape(Capsule())
-                                .onTapGesture { TapRecorder.named("experiencedetailview.content"); Task { await openCity(summary) } }
-                                .accessibilityAddTraits(.isButton)
-                                .accessibilityAction { Task { await openCity(summary) } }
-                                .accessibilityLabel("Open \(city)")
-                                .accessibilityIdentifier("detail-open-city")
-                            }
-                            googleRating(summary)
-                        }
-                        .padding(.top, 2)
+                    // Offline the name is in the floating row at the top instead.
+                    if connection.isOnline {
+                        Text(summary.name)
+                            .font(.roamTitle())
+                            .foregroundStyle(Roam.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    // Offline the city and rating go up to the floating row with the name.
+                    if sheetDetent != .peek, connection.isOnline {
+                        areaLine(summary).padding(.top, 2)
                     }
                 }
                 Spacer(minLength: 0)
+                // Offline, directions sit with Log, Save and Send instead.
+                if connection.isOnline {
                 Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
                     .font(.headline)
                     .foregroundStyle(.white)
@@ -396,12 +384,13 @@ struct ExperienceDetailView: View {
                 .accessibilityAction { choosingMapsApp = true }
                 .accessibilityLabel("Directions to \(summary.name)")
                 .accessibilityIdentifier("detail-directions")
-                .confirmationDialog("Directions", isPresented: $choosingMapsApp, titleVisibility: .hidden) {
-                    Button("Apple Maps") { openInMaps(detail) }
-                    Button("Google Maps") { openInGoogleMaps(detail) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .confirmationDialog("Directions", isPresented: $choosingMapsApp, titleVisibility: .hidden) {
+                Button("Apple Maps") { openInMaps(detail) }
+                Button("Google Maps") { openInGoogleMaps(detail) }
+            }
             // Log, Save and Send sit in the card's fixed header, under the name, as in Apple Maps (buttons in the
             // scrolling part weren't reliably receiving taps).
             if sheetDetent != .peek {
@@ -553,6 +542,31 @@ struct ExperienceDetailView: View {
 
     /// The place's state is shown by its button alone: once you've been, planned or saved it, that button fills in
     /// and the other two step aside. Send is always there.
+    /// The city, as a slim grey chip that opens its page, and the Google rating.
+    private func areaLine(_ summary: ExperienceSummary) -> some View {
+        HStack(spacing: Theme.Spacing.s) {
+            if let city = summary.locality, !city.isEmpty {
+                // A tap handler, like Log and Save: Buttons in this card didn't get their taps.
+                HStack(spacing: 3) {
+                    Text(city).lineLimit(1)
+                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Roam.ink)
+                .padding(.horizontal, 10)
+                .frame(height: 24)
+                .background(Capsule().fill(Roam.ink.opacity(0.08)))
+                .contentShape(Capsule())
+                .onTapGesture { TapRecorder.named("experiencedetailview.content"); Task { await openCity(summary) } }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { Task { await openCity(summary) } }
+                .accessibilityLabel("Open \(city)")
+                .accessibilityIdentifier("detail-open-city")
+            }
+            googleRating(summary)
+        }
+    }
+
     private func actionRow(_ detail: ExperienceDetail) -> some View {
         let id = detail.summary.id
         let rated = detail.myRating != nil
@@ -586,6 +600,13 @@ struct ExperienceDetailView: View {
                 }
                 circleAction("paperplane", tint: .indigo, filled: false, caption: "Send", label: "Send", identifier: "detail-recommend") {
                     router.sheet = .share(.place(id), title: detail.summary.name)
+                }
+                // Offline the name takes the top row, so directions join this row.
+                if !connection.isOnline {
+                    circleAction("arrow.triangle.turn.up.right.diamond.fill", tint: PlaceState.planned.markerColor, filled: true,
+                                 caption: "Directions", label: "Directions to \(detail.summary.name)", identifier: "detail-directions-offline") {
+                        choosingMapsApp = true
+                    }
                 }
                 Spacer(minLength: 0)
             }

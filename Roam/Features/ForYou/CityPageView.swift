@@ -166,7 +166,11 @@ struct CityPageView: View {
                          headerLabel: destination.name, headerIdentifier: "city-sheet-header", onRefresh: { await reload() },
                          floatsWhenPeeking: true, floatingBottomMargin: RoamTabBar.margin, floatingSideMargin: RoamTabBar.sideMargin,
                          collapsesHeaderOnScroll: true, floatingHeight: RoamTabBar.height, headerTapToggles: detent != .peek,
-                         locksFull: !connection.isOnline) {
+                         locksFull: !connection.isOnline,
+                         rowTitle: AnyView(VStack(alignment: .leading, spacing: 2) {
+                             Text(destination.name).font(.headline).foregroundStyle(Roam.ink).lineLimit(1).accessibilityAddTraits(.isHeader)
+                             CityAreaLine(destination: destination)
+                         })) {
             cityMap
         } header: {
             // Minimised, the bubble is the search bar. Opened up, a see-through search bar sits over the city's name; scroll
@@ -439,7 +443,7 @@ struct CityPageView: View {
                    onToggleSaved: {
                        if isSaved && matchingSaved.isEmpty { explainingSaved = true } else { Task { await setSaved(!isSaved) } }
                    },
-                   showsPhoto: showsPhoto)
+                   showsPhoto: showsPhoto, showsTitle: connection.isOnline)
     }
 
     /// A whole city on your wishlist; it shows on My Places' Saved tab.
@@ -688,6 +692,8 @@ struct CityHeader: View {
     var isSaved = false
     var onToggleSaved: () -> Void = {}
     var showsPhoto = true
+    /// Offline the name and country go up to the floating row (`CityAreaLine`), so the header starts at the actions.
+    var showsTitle = true
 
     @Environment(AppRouter.self) private var router
 
@@ -696,30 +702,7 @@ struct CityHeader: View {
             HStack(spacing: Theme.Spacing.s) {
                 Text(destination.name).font(.roamDisplay(.title)).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
             }
-            // The country first, as a slim grey chip that opens its page (as a place's city does); then the region.
-            HStack(spacing: Theme.Spacing.s) {
-                if let code = destination.countryCode?.uppercased(), code.count == 2 {
-                    Button { router.push(.country(code)) } label: {
-                        HStack(spacing: 3) {
-                            Text(CountryName.display(destination.countryName, code: code) ?? code).lineLimit(1)
-                            Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
-                        }
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Roam.ink)
-                        .padding(.horizontal, 10)
-                        .frame(height: 24)
-                        .background(Capsule().fill(Roam.ink.opacity(0.08)))
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .tapID("city-open-country")
-                    if let region = destination.region, !region.isEmpty, region != destination.name {
-                        Text(region).font(.subheadline).foregroundStyle(Roam.inkMuted).lineLimit(1)
-                    }
-                } else if !destination.subtitle.isEmpty {
-                    Text(destination.subtitle).font(.subheadline).foregroundStyle(Roam.inkMuted)
-                }
-            }
+            CityAreaLine(destination: destination)
         }
     }
 
@@ -800,7 +783,7 @@ struct CityHeader: View {
             if isHome {
                 // A home city needs no row of actions: just its solid house (tap to remove it as home), then Plan, beside the name.
                 HStack(alignment: .center, spacing: Theme.Spacing.s) {
-                    title.layoutPriority(-1)
+                    if showsTitle { title.layoutPriority(-1) }
                     Spacer(minLength: Theme.Spacing.xs)
                     if let onToggleHome {
                         Button(action: onToggleHome) { Image(systemName: "house.fill") }
@@ -816,7 +799,7 @@ struct CityHeader: View {
                 }
             } else {
                 // The name, then the actions underneath, as on a place; Home is the last of them.
-                title
+                if showsTitle { title }
                 actionRow
             }
             // Credited once, under the blurb that follows.
@@ -904,5 +887,37 @@ struct CityVisitDatesSheet: View {
             onSaved()
             dismiss()
         } catch { self.error = error.roamMessage }
+    }
+}
+
+/// A city's country as a slim grey chip that opens its page (as a place's city does), then its region.
+struct CityAreaLine: View {
+    let destination: Destination
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.s) {
+            if let code = destination.countryCode?.uppercased(), code.count == 2 {
+                Button { router.push(.country(code)) } label: {
+                    HStack(spacing: 3) {
+                        Text(CountryName.display(destination.countryName, code: code) ?? code).lineLimit(1)
+                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Roam.ink)
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .background(Capsule().fill(Roam.ink.opacity(0.08)))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .tapID("city-open-country")
+                if let region = destination.region, !region.isEmpty, region != destination.name {
+                    Text(region).font(.subheadline).foregroundStyle(Roam.inkMuted).lineLimit(1)
+                }
+            } else if !destination.subtitle.isEmpty {
+                Text(destination.subtitle).font(.subheadline).foregroundStyle(Roam.inkMuted)
+        }
+        }
     }
 }

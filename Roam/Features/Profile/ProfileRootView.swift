@@ -177,6 +177,8 @@ struct ProfileGlobeView: View {
                          // Your own, swiped all the way down, steps aside for the tab bar; tapping Profile brings it back.
                          cardHidden: tucked,
                          locksFull: !connection.isOnline,
+                         rowTitle: rowTitle,
+                         rowTrailing: isSelf ? AnyView(offlineSettingsButton) : nil,
                          scrollToTopToken: isTabRoot ? router.scrollToTopRequests[.myPlaces] ?? 0 : 0,
                          externalLift: { lift }) {
             globe
@@ -348,6 +350,30 @@ struct ProfileGlobeView: View {
 
     /// Who it is, there at every height: their picture, name and handle, with the edit icon beside your own. Lowered to a
     /// bubble, it's the picture and name centred under a small grab pill, so it's clear it swipes up.
+    /// Offline, the picture and name in the floating row at the top.
+    private var rowTitle: AnyView? {
+        guard let member = profile?.profile.value?.member else { return nil }
+        return AnyView(HStack(spacing: Theme.Spacing.s) {
+            AvatarView(member: member, size: 36)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(member.displayName).font(.headline).foregroundStyle(Roam.ink).lineLimit(1).accessibilityAddTraits(.isHeader)
+                Text("@\(member.handle)").font(.caption).foregroundStyle(Roam.inkMuted).lineLimit(1)
+            }
+        })
+    }
+
+    /// Offline, the settings cog beside the offline circle, the same size and glass.
+    private var offlineSettingsButton: some View {
+        Button { router.push(.settings) } label: {
+            Image(systemName: "gearshape").font(.system(size: 15, weight: .semibold)).foregroundStyle(Roam.ink)
+                .frame(width: OfflineIndicator.size, height: OfflineIndicator.size)
+        }
+        .buttonStyle(.plain)
+        .floatingBubble(Circle())
+        .accessibilityLabel("Settings")
+        .tapID("open-settings-offline")
+    }
+
     @ViewBuilder private var header: some View {
         let member = profile?.profile.value?.member
         if detent == .peek {
@@ -364,6 +390,9 @@ struct ProfileGlobeView: View {
                     .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if !connection.isOnline {
+            // Offline your picture, name and settings are in the floating row at the top.
+            EmptyView()
         } else {
             HStack(spacing: Theme.Spacing.m) {
                 if let member {

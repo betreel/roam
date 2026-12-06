@@ -51,6 +51,10 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
     /// Offline, with no map to show: a plain full-screen page instead of a card, like a country's (the header, then the
     /// content, scrolling under the navigation bar).
     var locksFull = false
+    /// On that page, what sits in the floating row between back and the offline circle (a place's name with its city
+    /// and rating; your picture and name), and any buttons just left of the offline circle (your settings cog).
+    var rowTitle: AnyView? = nil
+    var rowTrailing: AnyView? = nil
     /// Changing it scrolls the card's content back to the top (its tab's button tapped).
     var scrollToTopToken = 0
     /// How far a swipe on the tab bar has lifted a card that was swiped away: it rises with the finger from there. Read
@@ -95,7 +99,12 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
                     .accessibilityLabel("Back")
                     .tapID("offline-page-back")
                 }
-                Spacer(minLength: 0)
+                if let rowTitle {
+                    rowTitle.frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Spacer(minLength: 0)
+                }
+                if let rowTrailing { rowTrailing }
                 OfflineIndicator()
                 BugReportButton()
             }
