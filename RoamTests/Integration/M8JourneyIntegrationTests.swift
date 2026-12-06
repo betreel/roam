@@ -36,7 +36,7 @@ final class M8JourneyIntegrationTests: BackendTestCase {
         let mayaID = try XCTUnwrap(mayaProfile?.id), theoID = try XCTUnwrap(theoProfile?.id)
 
         // Empty, no-follow start.
-        let emptyFeed = try await theo.feed(cursor: nil)
+        let emptyFeed = try await theo.friendsActivity(cursor: nil)
         XCTAssertTrue(emptyFeed.items.isEmpty, "No default follows, so nothing in the feed")
 
         // Want, then the first log ranks it at once and moves it out of Want to Go.
@@ -56,23 +56,23 @@ final class M8JourneyIntegrationTests: BackendTestCase {
         let ranking = try await maya.categoryRanking(.foodDrink)
         XCTAssertEqual(ranking.groups(for: .liked).count, 1, "One tie group")
 
-        // Following exposes both automatic posts, newest first; a comment notifies the author.
+        // Following shows both logs, newest first; a comment notifies the author.
         try await befriend(theo, maya)
-        let feed = try await theo.feed(cursor: nil)
-        XCTAssertEqual(feed.items.map(\.id), [tied.activityID, first.activityID])
-        XCTAssertEqual(feed.items.last?.scoreSnapshot, Score(tenths: 84), "Posts carry the score when posted")
-        let comment = try await theo.postComment(activityID: first.activityID, body: "Saving this for Lisbon!", operationID: UUID())
+        let feed = try await theo.friendsActivity(cursor: nil)
+        XCTAssertEqual(feed.items.map(\.id), [try XCTUnwrap(tied.visitID), try XCTUnwrap(first.visitID)])
+        XCTAssertEqual(feed.items.last?.scoreSnapshot, Score(tenths: 84), "Logs carry the score")
+        _ = try await theo.postComment(visitID: try XCTUnwrap(first.visitID), body: "Saving this for Lisbon!", operationID: UUID())
         let notices = try await maya.notifications(cursor: nil)
         XCTAssertEqual(Set(notices.items.map(\.type)), [.comment])
         XCTAssertTrue(notices.items.allSatisfy { $0.actor.id == theoID })
 
-        // A repeat visit posts without reranking; Rank again moves it to fine, alone at 5.0.
+        // A repeat visit is a new log without reranking; Rank again moves it to fine, alone at 5.0, with no new log.
         let revisit = try await maya.addVisit(AddVisitRequest(operationID: UUID(), experienceID: harbor.id,
             visit: VisitPayload(date: today, timeZoneIdentifier: "Europe/Lisbon", publicNote: "Back for more.", mediaIDs: [])))
         let rerank = try await commit(maya, harbor, category: .foodDrink, sentiment: .fine, intent: .rerank)
         XCTAssertEqual(rerank.score, Score(tenths: 50))
-        let feedAfter = try await theo.feed(cursor: nil)
-        XCTAssertEqual(Array(feedAfter.items.map(\.id).prefix(2)), [rerank.activityID, revisit.activityID])
+        let feedAfter = try await theo.friendsActivity(cursor: nil)
+        XCTAssertEqual(feedAfter.items.first?.id, revisit.visitID)
 
         // Travel: one country, one city, both places new this year (the revisit doesn't count again).
         let travel = try await theo.travelProfile(userID: mayaID, year: year)
@@ -91,15 +91,11 @@ final class M8JourneyIntegrationTests: BackendTestCase {
         let shared = try await theo.sharedWants(with: mayaID)
         XCTAssertEqual(shared.map(\.experience.id), [baths.id])
 
-        // Removing the ranking keeps memories and travel, and removes the rating's post and comment.
+        // Removing the ranking keeps memories and travel.
         try await maya.removeRating(experienceID: harbor.id, operationID: UUID())
         let memories = try await theo.publicMemories(experienceID: harbor.id, cursor: nil)
         XCTAssertEqual(Set(memories.items.map(\.publicNote)), ["Sunset tarts on the terrace.", "Back for more."])
         let travelAfter = try await theo.travelProfile(userID: mayaID, year: year)
         XCTAssertEqual(travelAfter.pins.count, travel.pins.count, "Visits still count after the ranking is removed")
-        let feedAfterRemoval = try await theo.feed(cursor: nil)
-        XCTAssertFalse(feedAfterRemoval.items.contains { $0.id == first.activityID || $0.id == rerank.activityID })
-        let comments = try? await theo.comments(activityID: first.activityID, cursor: nil)
-        XCTAssertFalse(comments?.items.contains { $0.id == comment.id } ?? false, "The rating post's comments go with it")
     }
 }

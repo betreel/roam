@@ -29,7 +29,7 @@ final class M4FixtureParityTests: XCTestCase {
         } catch { guard case RoamError.conflict = error else { return XCTFail("Expected operation conflict") } }
         let detail = try await backend.detail(experienceID: experience.id)
         XCTAssertEqual(detail.myVisits.count, 1)
-        XCTAssertEqual(detail.publicActivity.count, 1)
+        XCTAssertEqual(detail.publicLogs.count, 1)
     }
 
     func testOldRemovalReceiptCannotRemoveNewRankingAndRetainsMemory() async throws {
@@ -43,7 +43,7 @@ final class M4FixtureParityTests: XCTestCase {
         XCTAssertNil(removed.myRating)
         XCTAssertEqual(removed.myVisits.first?.publicNote, "Retained public memory")
         XCTAssertTrue(removed.hasPrivateNote)
-        XCTAssertTrue(removed.publicActivity.isEmpty)
+        XCTAssertTrue(removed.publicLogs.isEmpty)
         let current = try await backend.categoryRanking(.foodDrink)
         let rerated = try await backend.commitRating(request(experience.id, revision: current.revision, note: "New rating"))
         try await backend.removeRating(experienceID: experience.id, operationID: removeOperation)
@@ -65,7 +65,7 @@ final class M4FixtureParityTests: XCTestCase {
         let detail = try await backend.detail(experienceID: experience.id)
         XCTAssertNil(detail.myRating)
         XCTAssertTrue(detail.myVisits.isEmpty)
-        XCTAssertTrue(detail.publicActivity.isEmpty)
+        XCTAssertTrue(detail.publicLogs.isEmpty)
     }
 
     func testRerankEditsRetainedVisitWithoutAddingVisitOrChangingPublishedTime() async throws {
@@ -79,8 +79,8 @@ final class M4FixtureParityTests: XCTestCase {
         XCTAssertEqual(updated.myVisits.first?.id, original.myVisits.first?.id)
         XCTAssertEqual(updated.myVisits.first?.publicNote, "Edited during rerank")
         XCTAssertEqual(updated.myRating?.score, Score(tenths: 50))
-        let oldActivity = try XCTUnwrap(updated.publicActivity.first { $0.id == logged.activityID })
-        let previous = try XCTUnwrap(original.publicActivity.first { $0.id == logged.activityID })
+        let oldActivity = try XCTUnwrap(updated.publicLogs.first { $0.visitID == logged.visitID && $0.type == .rating })
+        let previous = try XCTUnwrap(original.publicLogs.first { $0.visitID == logged.visitID && $0.type == .rating })
         XCTAssertEqual(oldActivity.publishedAt, previous.publishedAt)
         XCTAssertEqual(oldActivity.scoreSnapshot, Score(tenths: 84))
         XCTAssertEqual(oldActivity.note, "Edited during rerank")
@@ -101,7 +101,7 @@ final class M4FixtureParityTests: XCTestCase {
         let detail = try await backend.detail(experienceID: experience.id)
         XCTAssertEqual(after, before)
         XCTAssertEqual(detail.myVisits.count, 1)
-        XCTAssertEqual(detail.publicActivity.count, 1)
+        XCTAssertEqual(detail.publicLogs.count, 1)
     }
 
     func testInvalidComparisonAndTimeZoneRejectBeforeWriting() async throws {

@@ -44,25 +44,24 @@ private actor SocialTestService: FeedService, NotificationService, SocialService
 
     private func next(_ list: inout [RoamError?]) throws { if !list.isEmpty, let error = list.removeFirst() { throw error } }
 
-    func feed(cursor: String?) async throws -> Page<ActivityItem> { try next(&feedOutcomes); return pages[cursor ?? "first"] ?? .empty }
-    func profileActivity(userID: UUID, cursor: String?) async throws -> Page<ActivityItem> { try await feed(cursor: cursor) }
+    func friendsActivity(cursor: String?) async throws -> Page<ActivityItem> { try next(&feedOutcomes); return pages[cursor ?? "first"] ?? .empty }
+    func profileActivity(userID: UUID, cursor: String?) async throws -> Page<ActivityItem> { try await friendsActivity(cursor: cursor) }
     func activity(id: UUID) async throws -> ActivityItem {
         guard let item = activities[id] else { throw RoamError.unavailable }
         return item
     }
-    func setLike(activityID: UUID, liked: Bool) async throws -> Bool { try next(&likeOutcomes); return liked }
-    func comments(activityID: UUID, cursor: String?) async throws -> Page<Comment> { Page(items: comments, nextCursor: nil) }
-    func postComment(activityID: UUID, body: String, operationID: UUID) async throws -> Comment {
+    func setLike(visitID: UUID, liked: Bool) async throws -> Bool { try next(&likeOutcomes); return liked }
+    func comments(visitID: UUID, cursor: String?) async throws -> Page<Comment> { Page(items: comments, nextCursor: nil) }
+    func postComment(visitID: UUID, body: String, operationID: UUID) async throws -> Comment {
         commentOperations.append(operationID)
         let existing = comments.first { $0.id == operationID }
-        let comment = existing ?? Comment(id: operationID, activityID: activityID, author: member("me"), body: body, createdAt: Date(), isOwn: true)
+        let comment = existing ?? Comment(id: operationID, visitID: visitID, author: member("me"), body: body, createdAt: Date(), isOwn: true)
         if existing == nil { comments.append(comment) }
         // A retryable outcome models a committed comment whose response was lost.
         try next(&commentOutcomes)
         return comment
     }
     func deleteComment(id: UUID) async throws { comments.removeAll { $0.id == id } }
-    func deleteActivity(id: UUID) async throws { activities[id] = nil }
 
     func notifications(cursor: String?) async throws -> Page<AppNotification> { try next(&notificationOutcomes); return notificationPage }
     func unreadCount() async throws -> Int { notificationPage.items.filter(\.isUnread).count }
@@ -195,11 +194,11 @@ final class M6SocialModelTests: XCTestCase {
         let service = SocialTestService()
         let actor = member("theo")
         let activity = UUID()
-        let unread = AppNotification(id: UUID(), type: .comment, actor: actor, activityID: activity, experienceName: "Place",
+        let unread = AppNotification(id: UUID(), type: .comment, actor: actor, visitID: activity, experienceName: "Place",
                                      commentPreview: "Hi", createdAt: Date(), readAt: nil, targetAvailable: true)
-        let gone = AppNotification(id: UUID(), type: .like, actor: actor, activityID: UUID(), experienceName: nil,
+        let gone = AppNotification(id: UUID(), type: .like, actor: actor, visitID: UUID(), experienceName: nil,
                                    commentPreview: nil, createdAt: Date(), readAt: nil, targetAvailable: false)
-        let follow = AppNotification(id: UUID(), type: .follow, actor: actor, activityID: nil, experienceName: nil,
+        let follow = AppNotification(id: UUID(), type: .follow, actor: actor, visitID: nil, experienceName: nil,
                                      commentPreview: nil, createdAt: Date().addingTimeInterval(-60), readAt: Date(), targetAvailable: true)
         await service.setNotifications(Page(items: [unread, gone, follow], nextCursor: nil))
         let model = NotificationsModel(service: service)
@@ -220,7 +219,7 @@ final class M6SocialModelTests: XCTestCase {
 
     func testMarkAllReadRollsBackOnFailure() async throws {
         let service = SocialTestService()
-        let item = AppNotification(id: UUID(), type: .like, actor: member("lena"), activityID: UUID(), experienceName: nil,
+        let item = AppNotification(id: UUID(), type: .like, actor: member("lena"), visitID: UUID(), experienceName: nil,
                                    commentPreview: nil, createdAt: Date(), readAt: nil, targetAvailable: true)
         await service.setNotifications(Page(items: [item], nextCursor: nil))
         let model = NotificationsModel(service: service)
@@ -353,7 +352,7 @@ final class TripTopPicksTests: XCTestCase {
         var value = place ?? self.place
         if place == nil { value = ExperienceSummary(id: UUID(), placeID: UUID(), name: "Place", latitude: 0, longitude: 0, followingCount: 0, viewer: self.place.viewer) }
         return TripFeedEntry(id: UUID(), experience: value, publicNote: "", visitDate: VisitDate(date: nil, timeZoneIdentifier: nil), media: [],
-                             createdAt: Date(), score: score.map(Score.init(tenths:)), activityID: nil)
+                             createdAt: Date(), score: score.map(Score.init(tenths:)))
     }
 
     func testBestRankedVisitsComeFirstAndUnrankedOnesAreLeftOut() {

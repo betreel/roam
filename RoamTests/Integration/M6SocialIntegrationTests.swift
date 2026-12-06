@@ -46,23 +46,23 @@ final class M6SocialIntegrationTests: BackendTestCase {
         let ownerID = try await id(owner)
         let earlier = try await log(owner, try await place(owner, name: "Earlier"))
         _ = try await log(stranger, try await place(stranger, name: "Stranger"))
-        let empty = try await follower.feed(cursor: nil)
+        let empty = try await follower.friendsActivity(cursor: nil)
         XCTAssertTrue(empty.items.isEmpty, "No default follows; nothing until following")
         let requested = try await follower.friendAction(userID: ownerID, action: .request)
         XCTAssertEqual(requested, .sent)
-        let pending = try await follower.feed(cursor: nil)
+        let pending = try await follower.friendsActivity(cursor: nil)
         XCTAssertTrue(pending.items.isEmpty, "A pending request shows nothing")
         let followerID = try await id(follower)
         let accepted = try await owner.friendAction(userID: followerID, action: .accept)
         XCTAssertEqual(accepted, .friends)
-        let history = try await follower.feed(cursor: nil)
-        XCTAssertEqual(history.items.map(\.id), [earlier.activityID], "Following exposes earlier eligible posts, never strangers'")
+        let history = try await follower.friendsActivity(cursor: nil)
+        XCTAssertEqual(history.items.map(\.id), try [earlier.logID], "Following exposes earlier eligible posts, never strangers'")
         let newer = try await log(owner, try await place(owner, name: "Newer"))
-        let updated = try await follower.feed(cursor: nil)
-        XCTAssertEqual(updated.items.map(\.id), [newer.activityID, earlier.activityID], "Newest publication first")
+        let updated = try await follower.friendsActivity(cursor: nil)
+        XCTAssertEqual(updated.items.map(\.id), try [newer.logID, earlier.logID], "Newest publication first")
         let removed = try await follower.friendAction(userID: ownerID, action: .remove)
         XCTAssertEqual(removed, .none)
-        let afterUnfollow = try await follower.feed(cursor: nil)
+        let afterUnfollow = try await follower.friendsActivity(cursor: nil)
         XCTAssertTrue(afterUnfollow.items.isEmpty)
         let profile = try await follower.publicProfile(userID: ownerID)
         XCTAssertEqual(profile.followingCount, 0)
@@ -74,17 +74,17 @@ final class M6SocialIntegrationTests: BackendTestCase {
         let ownerID = try await id(owner)
         let posted = try await log(owner, try await place(owner))
         try await befriend(fan, owner)
-        let likedOnce = try await fan.setLike(activityID: posted.activityID, liked: true)
-        let likedTwice = try await fan.setLike(activityID: posted.activityID, liked: true)
+        let likedOnce = try await fan.setLike(visitID: posted.logID, liked: true)
+        let likedTwice = try await fan.setLike(visitID: posted.logID, liked: true)
         XCTAssertTrue(likedOnce && likedTwice)
-        let liked = try await fan.activity(id: posted.activityID)
+        let liked = try await fan.activity(id: posted.logID)
         XCTAssertEqual(liked.likeCount, 1)
         let operation = UUID()
-        let comment = try await fan.postComment(activityID: posted.activityID, body: "Count me in", operationID: operation)
-        let retried = try await fan.postComment(activityID: posted.activityID, body: "Count me in", operationID: operation)
+        let comment = try await fan.postComment(visitID: posted.logID, body: "Count me in", operationID: operation)
+        let retried = try await fan.postComment(visitID: posted.logID, body: "Count me in", operationID: operation)
         XCTAssertEqual(retried.id, comment.id, "A retried comment is stored once")
         await expectFailure("same operation, different text", { if case .conflict = $0 { return true }; return false }) {
-            _ = try await fan.postComment(activityID: posted.activityID, body: "Changed", operationID: operation)
+            _ = try await fan.postComment(visitID: posted.logID, body: "Changed", operationID: operation)
         }
         let notes = try await owner.notifications(cursor: nil)
         XCTAssertEqual(Set(notes.items.map(\.type)), [.like, .comment], "Accepting a request clears its notification")
@@ -99,7 +99,7 @@ final class M6SocialIntegrationTests: BackendTestCase {
         try await fan.deleteComment(id: comment.id)
         let afterDelete = try await owner.notifications(cursor: nil)
         XCTAssertFalse(afterDelete.items.contains { $0.type == .comment }, "A deleted comment removes its notification")
-        let afterDeletePost = try await fan.activity(id: posted.activityID)
+        let afterDeletePost = try await fan.activity(id: posted.logID)
         XCTAssertEqual(afterDeletePost.commentCount, 0)
         // Recipient preferences are proven in 05_m6_social_test.sql; the settings API and UI arrive in M7.
     }
@@ -115,10 +115,10 @@ final class M6SocialIntegrationTests: BackendTestCase {
         try await befriend(blocked, owner)
         try await owner.setBlock(userID: blockedID, blocked: true)
         await expectFailure("profile", { $0 == .notFound }) { _ = try await blocked.publicProfile(userID: ownerID) }
-        await expectFailure("post", { $0 == .unavailable }) { _ = try await blocked.activity(id: posted.activityID) }
-        await expectFailure("like", { $0 == .unavailable }) { _ = try await blocked.setLike(activityID: posted.activityID, liked: true) }
+        await expectFailure("post", { $0 == .unavailable }) { _ = try await blocked.activity(id: posted.logID) }
+        await expectFailure("like", { $0 == .unavailable }) { _ = try await blocked.setLike(visitID: posted.logID, liked: true) }
         await expectFailure("comment", { $0 == .unavailable }) {
-            _ = try await blocked.postComment(activityID: posted.activityID, body: "Hi", operationID: UUID())
+            _ = try await blocked.postComment(visitID: posted.logID, body: "Hi", operationID: UUID())
         }
         await expectFailure("lists", { $0 == .notFound }) { _ = try await blocked.want(ownerID: ownerID) }
         await expectFailure("shared wants", { $0 == .notFound }) { _ = try await blocked.sharedWants(with: ownerID) }
@@ -142,15 +142,15 @@ final class M6SocialIntegrationTests: BackendTestCase {
         let posted = try await log(author, try await place(author))
         try await befriend(muter, author)
         try await muter.setMute(userID: authorID, muted: true)
-        let mutedFeed = try await muter.feed(cursor: nil)
+        let mutedFeed = try await muter.friendsActivity(cursor: nil)
         XCTAssertTrue(mutedFeed.items.isEmpty)
         let profilePosts = try await muter.profileActivity(userID: authorID, cursor: nil)
-        XCTAssertEqual(profilePosts.items.map(\.id), [posted.activityID])
+        XCTAssertEqual(profilePosts.items.map(\.id), try [posted.logID])
         let muted = try await muter.mutedMembers()
         XCTAssertEqual(muted.map(\.id), [authorID])
         try await muter.setMute(userID: authorID, muted: false)
-        let unmutedFeed = try await muter.feed(cursor: nil)
-        XCTAssertEqual(unmutedFeed.items.map(\.id), [posted.activityID])
+        let unmutedFeed = try await muter.friendsActivity(cursor: nil)
+        XCTAssertEqual(unmutedFeed.items.map(\.id), try [posted.logID])
     }
 
     func testSharedWantToGoIsTheExactIntersection() async throws {
@@ -183,7 +183,12 @@ final class M6SocialIntegrationTests: BackendTestCase {
         let page2 = try await owner.followers(of: ownerID, query: "", cursor: page1.nextCursor)
         XCTAssertEqual(page2.items.count, 1)
         XCTAssertTrue(Set(page1.items.map(\.id)).isDisjoint(with: page2.items.map(\.id)))
-        let (status, _) = try await rest("rest/v1/rpc/feed", method: "POST", body: Data("{}".utf8))
+        let (status, _) = try await rest("rest/v1/rpc/friends_logs", method: "POST", body: Data("{}".utf8))
         XCTAssertTrue(status == 401 || status == 403, "Anonymous feed reads are denied (HTTP \(status))")
     }
+}
+
+private extension RatingCommitResult {
+    /// A log is its visit, so the log's id is the visit's.
+    var logID: UUID { get throws { try XCTUnwrap(visitID, "Logging a place records a visit") } }
 }

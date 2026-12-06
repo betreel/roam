@@ -81,7 +81,7 @@ final class M4RatingFlowTests: XCTestCase {
                           categoryLocked: locked, existingVisit: existingVisit)
     }
     private func result(_ category: ExperienceCategory = .foodDrink, sentiment: Sentiment = .liked) -> RatingCommitResult {
-        RatingCommitResult(ratingID: UUID(), visitID: UUID(), activityID: UUID(), category: category, sentiment: sentiment,
+        RatingCommitResult(ratingID: UUID(), visitID: UUID(), category: category, sentiment: sentiment,
                            score: Score(tenths: sentiment == .liked ? 84 : sentiment == .fine ? 50 : 17),
                            rank: 1, groupSize: 1, categoryCount: 1, revision: 1)
     }
@@ -379,7 +379,7 @@ final class M4RatingFlowTests: XCTestCase {
     }
 
     func testAddVisitUsesExistingRatingWithoutCategoryLoadOrComparison() async throws {
-        let acknowledged = AddVisitResult(visitID: UUID(), activityID: UUID())
+        let acknowledged = AddVisitResult(visitID: UUID())
         let service = RatingFlowTestService(visitResponses: [.success(acknowledged)])
         let model = RatingFlowModel(request: request(mode: .addVisit), accountID: UUID(), ranking: service, storage: try storage())
         XCTAssertEqual(model.step, .details)
@@ -467,7 +467,7 @@ final class M4RatingFlowTests: XCTestCase {
     }
 
     func testLogAPlaceSavesAVisitInOneStepWithoutARating() async throws {
-        let service = RatingFlowTestService(visitResponses: [.success(AddVisitResult(visitID: UUID(), activityID: UUID()))])
+        let service = RatingFlowTestService(visitResponses: [.success(AddVisitResult(visitID: UUID()))])
         let model = RatingFlowModel(request: quickRequest(), accountID: UUID(), ranking: service, storage: try storage())
         XCTAssertEqual(model.step, .details, "No feeling or comparison is asked for first")
         XCTAssertEqual(model.sentiment, .fine, "A new log starts at Neutral")

@@ -78,9 +78,9 @@ final class M5FixtureParityTests: XCTestCase {
             XCTFail("One operation changed its edit")
         } catch { guard case RoamError.conflict = error else { return XCTFail("Expected a conflict") } }
         let after = try await backend.detail(experienceID: experience.id)
-        XCTAssertEqual(after.publicActivity.count, 1)
-        XCTAssertEqual(after.publicActivity.first?.publishedAt, before.publicActivity.first?.publishedAt)
-        XCTAssertEqual(after.publicActivity.first?.note, "Edited fixture memory")
+        XCTAssertEqual(after.publicLogs.count, 1)
+        XCTAssertEqual(after.publicLogs.first?.publishedAt, before.publicLogs.first?.publishedAt)
+        XCTAssertEqual(after.publicLogs.first?.note, "Edited fixture memory")
         XCTAssertNil(after.myVisits.first?.visitDate.date, "An unknown date stays unknown")
     }
 
@@ -90,33 +90,17 @@ final class M5FixtureParityTests: XCTestCase {
         let logged = try await log(backend, experience, note: "Kept memory")
         _ = try await backend.signIn(email: "theo@roam.test", password: FixtureSeed.password)
         var memories = try await backend.publicMemories(experienceID: experience.id, cursor: nil)
-        XCTAssertEqual(memories.items.first?.activityID, logged.activityID)
+        XCTAssertEqual(memories.items.first?.id, logged.visitID)
         XCTAssertEqual(memories.items.first?.isOwn, false)
         _ = try await backend.signIn(email: "maya@roam.test", password: FixtureSeed.password)
         try await backend.removeRating(experienceID: experience.id, operationID: UUID())
         _ = try await backend.signIn(email: "theo@roam.test", password: FixtureSeed.password)
         memories = try await backend.publicMemories(experienceID: experience.id, cursor: nil)
         XCTAssertEqual(memories.items.first?.publicNote, "Kept memory", "Removing a ranking keeps the populated memory")
-        XCTAssertNil(memories.items.first?.activityID)
         _ = try await backend.signIn(email: "maya@roam.test", password: FixtureSeed.password)
         _ = try await backend.deleteVisit(visitID: try XCTUnwrap(logged.visitID), operationID: UUID(), allowRatingRemoval: false)
         memories = try await backend.publicMemories(experienceID: experience.id, cursor: nil)
         XCTAssertTrue(memories.items.isEmpty, "Deleting the Visit removes its memory")
-    }
-
-    func testRemovingAPostKeepsTheRatingAndVisit() async throws {
-        let backend = backend()
-        let experience = try await place(backend)
-        let logged = try await log(backend, experience)
-        _ = try await backend.signIn(email: "theo@roam.test", password: FixtureSeed.password)
-        do { try await backend.deleteActivity(id: logged.activityID); XCTFail("Another member removed the post") }
-        catch { XCTAssertEqual(error as? RoamError, .forbidden) }
-        _ = try await backend.signIn(email: "maya@roam.test", password: FixtureSeed.password)
-        try await backend.deleteActivity(id: logged.activityID)
-        let detail = try await backend.detail(experienceID: experience.id)
-        XCTAssertTrue(detail.publicActivity.isEmpty)
-        XCTAssertEqual(detail.myRating?.ratingID, logged.ratingID)
-        XCTAssertEqual(detail.myVisits.map(\.id), [logged.visitID].compactMap { $0 })
     }
 
     func testPrivateNoteIsOwnerOnlyAndAbsentFromPublicProjections() async throws {
