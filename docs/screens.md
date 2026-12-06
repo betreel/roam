@@ -47,6 +47,8 @@ when you change a screen. `docs/design-language.md` covers how they look.
     place opened before. A friend's post opens as the Friends feed last showed it. Something that can't load offline
     shows a quiet grey "Not available offline" line instead of an error card, and a page's "From everyone else" card
     is left out until the connection is back. Screens that already have something keep it.
+  - A saved place's map still shows offline: a picture of the map saved in the background (light or dark to match the
+    phone), with the place's pin on top. It doesn't move or zoom; the live map comes back with the connection.
 - **Profile:** your profile and Settings are on the Profile tab; there's no picture at the top of the other tabs.
 - **Bug button (beta):** a red circle with a bug is the right-most button at the top of every page. That covers the
   tab pages, everything pushed on them, welcome, sign-in and setup. It snaps the screen, then opens **Report a bug**
