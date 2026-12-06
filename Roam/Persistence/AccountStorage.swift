@@ -9,14 +9,15 @@ final class AccountStorage: @unchecked Sendable {
     private let fileManager = FileManager.default
     // Encoding and filesystem changes are serialized, including clear versus asset writes.
     private let lock = NSRecursiveLock()
-    private let encoder: JSONEncoder = {
+    /// A fresh encoder per write, so encoding can happen outside the lock.
+    private static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .custom { date, encoder in
             var container = encoder.singleValueContainer()
             try container.encode(RoamJSON.formatDate(date))
         }
         return encoder
-    }()
+    }
     private let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
@@ -43,10 +44,11 @@ final class AccountStorage: @unchecked Sendable {
     }
 
     func write<T: Encodable>(_ value: T, name: String, userID: UUID) throws {
+        // Encoded before taking the lock, so a big write in the background doesn't hold up reads on the main thread.
+        let data = try Self.makeEncoder().encode(value)
         lock.lock(); defer { lock.unlock() }
         let directory = directory(for: userID)
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        let data = try encoder.encode(value)
         try data.write(to: url(name, userID: userID), options: [.atomic, .completeFileProtection])
     }
 
@@ -89,13 +91,15 @@ final class AccountStorage: @unchecked Sendable {
     }
 
     /// Keeps the `keeping` most recently written files with this prefix and deletes the rest.
+    /// The file dates are read without holding the lock; only the removals take it.
     func trimOldest(userID: UUID, prefix: String, keeping: Int) {
-        lock.lock(); defer { lock.unlock() }
         let directory = directory(for: userID)
         let files = names(userID: userID, prefix: prefix).map { directory.appendingPathComponent("\($0).json") }
         guard files.count > keeping else { return }
         let dated = files.map { ($0, (try? fileManager.attributesOfItem(atPath: $0.path)[.modificationDate] as? Date) ?? .distantPast) }
-        for (fileURL, _) in dated.sorted(by: { $0.1 < $1.1 }).prefix(files.count - keeping) { try? fileManager.removeItem(at: fileURL) }
+        for (fileURL, _) in dated.sorted(by: { $0.1 < $1.1 }).prefix(files.count - keeping) {
+            lock.lock(); try? fileManager.removeItem(at: fileURL); lock.unlock()
+        }
     }
 
     /// Hash the caller's stable draft identity so it cannot become a filesystem path.
@@ -109,7 +113,7 @@ final class AccountStorage: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         let directory = photoDirectory(draftID: draftID, userID: userID)
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        try encoder.encode(value).write(to: directory.appendingPathComponent("manifest.json"), options: [.atomic, .completeFileProtection])
+        try Self.makeEncoder().encode(value).write(to: directory.appendingPathComponent("manifest.json"), options: [.atomic, .completeFileProtection])
     }
 
     func readPhotoDraft<T: Decodable>(_ type: T.Type, draftID: String, userID: UUID) -> T? {

@@ -38,7 +38,8 @@ struct RootView: View {
             await refreshOfflinePack()
         }
         .onChange(of: connection.reconnects) { Task { await refreshOfflinePack() } }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await refreshOfflinePack() } } }
+        // Coming back from the background only: at launch the task above waits, so it never slows the first screens.
+        .onChange(of: scenePhase) { old, phase in if phase == .active, old == .background { Task { await refreshOfflinePack() } } }
         .onChange(of: session.userID) { _, _ in
             library.reset()
             destinations.reset()

@@ -51,10 +51,14 @@ final class OfflinePack {
         running = true
         defer { running = false }
         let storage = services.storage
-        let ids = Self.placeIDs(myPlaces: storage.read(MyPlacesSnapshot.self, name: "my-places", userID: userID),
-                                feed: storage.read([ActivityItem].self, name: "friends-feed", userID: userID),
-                                discover: storage.read(DiscoverSnapshot.self, name: "discover", userID: userID),
-                                tripsOnly: !fullDue)
+        let tripsOnly = !fullDue
+        // Reading the saved lists can take a moment (Profile's has every trip), so it's done off the main thread.
+        let ids = await Task.detached(priority: .utility) {
+            Self.placeIDs(myPlaces: storage.read(MyPlacesSnapshot.self, name: "my-places", userID: userID),
+                          feed: storage.read([ActivityItem].self, name: "friends-feed", userID: userID),
+                          discover: storage.read(DiscoverSnapshot.self, name: "discover", userID: userID),
+                          tripsOnly: tripsOnly)
+        }.value
         let span = Log.span("offline.pack", ["places": String(ids.count), "full": fullDue ? "yes" : "no"])
         var kept = 0
         for start in stride(from: 0, to: ids.count, by: Self.batchSize) {
