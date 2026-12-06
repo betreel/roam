@@ -66,13 +66,7 @@ struct MyVisitsCard: View {
     /// A light green bubble the full width, like + New trip's in blue.
     private var addButton: some View {
         Button(action: onAdd) {
-            Label("Add visit", systemImage: "plus")
-                .font(.headline)
-                .foregroundStyle(PlaceState.visited.markerColor)
-                .frame(maxWidth: .infinity)
-                .frame(height: 44)
-                .background(Capsule().fill(PlaceState.visited.markerColor.opacity(0.15)))
-                .contentShape(Capsule())
+            BubbleLabel(title: "Add visit", systemImage: "plus", color: PlaceState.visited.markerColor)
         }
         .buttonStyle(.plain)
         .disabled(disabled)

@@ -272,14 +272,23 @@ struct TripDetailView: View {
                     }
                 }
             }
-            if value.summary.isOwn {
-                Button { inviting = true } label: { Label { Text("Invite a friend") } icon: { Image(systemName: "person.badge.plus").foregroundStyle(Roam.friends) } }
-                    .frame(minHeight: Theme.minimumHitTarget)
+            // A full-width bubble across the bottom of the card, like + New trip, with no line above it. Only the owner can
+            // invite; a member can leave instead (red, and it asks once).
+            Group {
+                if value.summary.isOwn {
+                    Button { inviting = true } label: {
+                        BubbleLabel(title: "Invite a friend", systemImage: "person.badge.plus", color: Roam.friends)
+                    }
                     .tapID("trip-invite")
-            } else {
-                Button("Leave trip", role: .destructive) { confirmingLeave = true }.tapID("tripviews.leave-trip")
-                    .frame(minHeight: Theme.minimumHitTarget)
+                } else {
+                    Button(role: .destructive) { confirmingLeave = true } label: {
+                        BubbleLabel(title: "Leave trip", systemImage: "rectangle.portrait.and.arrow.right", color: Theme.destructive)
+                    }
+                    .tapID("tripviews.leave-trip")
+                }
             }
+            .buttonStyle(.borderless)
+            .listRowSeparator(.hidden)
         }
         .listRowBackground(Roam.paperRaised)
     }

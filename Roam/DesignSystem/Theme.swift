@@ -157,6 +157,25 @@ struct PillLabel: View {
     }
 }
 
+/// The full-width bubble button's label (+ New trip, + Add visit, Invite a friend, Leave trip): a 44pt capsule filled
+/// with the colour at 0.15 opacity, the icon and words in that colour, in the middle. Put it in a plain button (borderless
+/// inside a List, so only the bubble takes the tap).
+struct BubbleLabel: View {
+    let title: String
+    let systemImage: String
+    let color: Color
+
+    var body: some View {
+        Label(title, systemImage: systemImage)
+            .font(.headline)
+            .foregroundStyle(color)
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .background(Capsule().fill(color.opacity(0.15)))
+            .contentShape(Capsule())
+    }
+}
+
 extension EnvironmentValues {
     /// Inside a swipe-up card that isn't fully up, cards are a see-through grey rather than white.
     @Entry var onGlass = false

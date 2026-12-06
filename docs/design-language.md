@@ -104,9 +104,11 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
 - **Round action buttons** (place, city, country pages): a 38pt circle with the symbol at `.headline`, the state colour
   at 0.15 opacity behind it (solid colour with a white symbol once that state is on), and a `.caption2` caption
   underneath. Spread them evenly. Once a state is on, its button fills in; buttons that no longer apply grey out.
-- **Full-width bubble:** a 44pt capsule filled with the colour at 0.15 opacity, the label in that colour, with a `plus`
-  icon (`+ Add visit` green; `+ New trip`, `Add to trip` and `Add a city` light blue; `Add places` and `Add photos`
-  grey with black text).
+- **Full-width bubble:** `BubbleLabel` inside a plain button (borderless inside a List): a 44pt capsule filled with the
+  colour at 0.15 opacity, the label in that colour, with an icon, usually `plus` (`+ Add visit` green; `+ New trip`,
+  `Add to trip` and `Add a city` light blue; `Add places` and `Add photos` grey with black text). On a trip's People
+  card, `Invite a friend` is Friends orange with `person.badge.plus` and `Leave trip` is `Theme.destructive` red with
+  `rectangle.portrait.and.arrow.right`. A bubble at the bottom of a card has no line above it.
 - **Directions:** a solid blue 38pt circle (`arrow.triangle.turn.up.right.diamond.fill`). It opens a confirmation
   dialog with no title and two choices: Apple Maps and Google Maps.
 - **Profile:** `SettingsToolbarItem` / `ProfileAvatarButton`, your profile picture (or initials) in its own glass circle

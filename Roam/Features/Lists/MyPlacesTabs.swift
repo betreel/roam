@@ -99,13 +99,7 @@ struct UpcomingTripsCard: View {
     /// A light blue bubble the full width, its label in the middle.
     private var newTripButton: some View {
         Button(action: onNewTrip) {
-            Label("New trip", systemImage: "plus")
-                .font(.headline)
-                .foregroundStyle(PlaceState.planned.markerColor)
-                .frame(maxWidth: .infinity)
-                .frame(height: 44)
-                .background(Capsule().fill(PlaceState.planned.markerColor.opacity(0.15)))
-                .contentShape(Capsule())
+            BubbleLabel(title: "New trip", systemImage: "plus", color: PlaceState.planned.markerColor)
         }
         .buttonStyle(.plain)
         .tapID("upcoming-new-trip")
