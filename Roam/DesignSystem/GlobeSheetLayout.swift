@@ -64,6 +64,9 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
         if locksFull { page } else { cardOverMap }
     }
 
+    /// Scrolls like Discover: a floating row of buttons instead of the navigation bar. Reading down tucks the row away and
+    /// the name shows small and white on a fade at the top; any move back up brings the row back. The page never changes
+    /// size, so nothing under your finger moves.
     private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
@@ -76,21 +79,44 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
             // Clear of the tab bar floating over the bottom.
             .padding(.bottom, Theme.Spacing.xxl + RoamTabBar.reservedHeight)
         }
-        // Scrolled past the title, the name sits in the middle of the bar, as on a country's page.
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 44 } action: { _, past in
-            withAnimation(.easeInOut(duration: 0.2)) { pageScrolledPastTitle = past }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { old, new in
+            if new <= 40 || new < old - 4 { if pageBarsHidden { withAnimation(.easeOut(duration: 0.2)) { pageBarsHidden = false } } }
+            else if new > old && !pageBarsHidden { withAnimation(.easeOut(duration: 0.2)) { pageBarsHidden = true } }
         }
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(headerLabel).font(.headline).foregroundStyle(Roam.ink).lineLimit(1)
-                    .opacity(pageScrolledPastTitle ? 1 : 0).accessibilityHidden(!pageScrolledPastTitle)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: Theme.Spacing.s) {
+                if isPresented {
+                    Button { dismissPage() } label: {
+                        Image(systemName: "chevron.left").font(.system(size: 17, weight: .medium)).foregroundStyle(Roam.ink)
+                            .frame(width: OfflineIndicator.size, height: OfflineIndicator.size)
+                    }
+                    .buttonStyle(.plain)
+                    .floatingBubble(Circle())
+                    .accessibilityLabel("Back")
+                    .tapID("offline-page-back")
+                }
+                Spacer(minLength: 0)
+                OfflineIndicator()
+                BugReportButton()
             }
+            .padding(.horizontal, Theme.Spacing.l)
+            .padding(.bottom, Theme.Spacing.s)
+            .offset(y: pageBarsHidden ? -140 : 0)
+            .opacity(pageBarsHidden ? 0 : 1)
+            .accessibilityHidden(pageBarsHidden)
+            .allowsHitTesting(!pageBarsHidden)
         }
+        .overlay(alignment: .top) {
+            if pageBarsHidden { ScrolledTitleFade(title: headerLabel).transition(.opacity) }
+        }
+        .toolbar(.hidden, for: .navigationBar)
         .background(Roam.paper.ignoresSafeArea())
         .refreshable { await onRefresh() }
     }
 
-    @State private var pageScrolledPastTitle = false
+    @State private var pageBarsHidden = false
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.dismiss) private var dismissPage
 
     private var cardOverMap: some View {
         ZStack(alignment: .bottom) {
