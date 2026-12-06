@@ -234,14 +234,16 @@ struct ProfileGlobeView: View {
 
     // MARK: Toolbar
 
-    /// The same round grey button as the checkmark on a friend's card. Edit profile is the first row in Settings.
+    /// The same round button as the checkmark on a friend's card, filled like the card of rows under it (Friends,
+    /// Lists, Passport) rather than grey. Edit profile is the first row in Settings.
     private var settingsButton: some View {
         Button { router.push(.settings) } label: {
             Image(systemName: "gearshape")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Roam.ink)
                 .frame(width: 36, height: 36)
-                .background(Circle().fill(Roam.fill))
+                // As `roamCard`: nearly solid on the see-through card, solid once it's fully up.
+                .background(Circle().fill(detent == .full ? Theme.raisedCard : Theme.raisedCard.opacity(0.85)))
                 .frame(minWidth: Theme.minimumHitTarget, minHeight: Theme.minimumHitTarget)
                 .contentShape(Circle())
         }
@@ -250,18 +252,40 @@ struct ProfileGlobeView: View {
         .tapID("open-settings")
     }
 
+    private var backAndRecenter: some View {
+        HStack(spacing: 0) {
+            Button { router.selectedTab = .forYou } label: {
+                Image(systemName: "chevron.left").font(.system(size: 16, weight: .semibold))
+                    .frame(width: 44, height: OfflineIndicator.size).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Back to Discover")
+            .tapID("myplaces-back")
+            Button { recenterToken += 1 } label: {
+                Image(systemName: "scope").font(.system(size: 16))
+                    .frame(width: 44, height: OfflineIndicator.size).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Recenter globe")
+            .tapID("recenter-globe")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Roam.ink)
+        .padding(.horizontal, Theme.Spacing.xs)
+        .floatingBubble(Capsule())
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // Back to Discover over the globe on the tab's own page, with the card halfway or lowered all the way; fully up
-        // the tab bar is there instead.
+        // Back to Discover and recenter over the globe on the tab's own page, with the card halfway or lowered all the
+        // way; fully up the tab bar is there instead. A 40pt glass pill, the same height as the offline and bug circles.
         if isTabRoot && detent != .full {
-            ToolbarItem(placement: .topBarLeading) {
-                Button { router.selectedTab = .forYou } label: { Image(systemName: "chevron.left") }
-                    .accessibilityLabel("Back to Discover")
-                    .tapID("myplaces-back")
+            if #available(iOS 26.0, *) {
+                ToolbarItem(placement: .topBarLeading) { backAndRecenter }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .topBarLeading) { backAndRecenter }
             }
         }
         // Recentring only matters while the globe is in view.
-        if detent != .full {
+        if !isTabRoot && detent != .full {
             ToolbarItem(placement: .topBarLeading) {
                 // A square icon, so on its own (the card swiped away) its glass is a circle like the gear's.
                 Button { recenterToken += 1 } label: { Image(systemName: "scope").frame(width: 24, height: 24) }
