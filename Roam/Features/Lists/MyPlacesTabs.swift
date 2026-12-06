@@ -160,7 +160,15 @@ struct TripsView: View {
             details = await services.plans.trips(ids: loaded.map(\.id))
             trips = .loaded(loaded)
         } catch {
-            if trips.value == nil { trips = .failed(session.handle(error)) }
+            guard trips.value == nil else { return }
+            // Offline: the trips saved with your places.
+            if error.isConnectionProblem, let me = session.userID,
+               let saved = services.storage.read(MyPlacesSnapshot.self, name: "my-places", userID: me) {
+                details = saved.details
+                trips = .loaded(saved.trips)
+            } else {
+                trips = .failed(session.handle(error))
+            }
         }
     }
 }
