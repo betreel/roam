@@ -171,8 +171,7 @@ struct CityPageView: View {
                              Text(destination.name).font(.roamDisplay(.title)).foregroundStyle(Roam.ink).lineLimit(1).minimumScaleFactor(0.6)
                                  .accessibilityAddTraits(.isHeader)
                              CityAreaLine(destination: destination)
-                         }),
-                         rowTrailing: isHome ? AnyView(cityHeader(showsPhoto: false, onlyHomeControls: true)) : nil) {
+                         })) {
             cityMap
         } header: {
             // Minimised, the bubble is the search bar. Opened up, a see-through search bar sits over the city's name; scroll
@@ -416,7 +415,7 @@ struct CityPageView: View {
             .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
-    private func cityHeader(showsPhoto: Bool, onlyHomeControls: Bool = false) -> some View {
+    private func cityHeader(showsPhoto: Bool) -> some View {
         // Log ticks straight away; it's saved once both dates are picked or you leave the page.
         CityHeader(destination: destination, hasBeen: mySpotCount > 0 || markedVisited || loggingDates, spotCount: mySpotCount, isHome: isHome, showsPlanWithAI: loadedSpots && (mySpotCount == 0 || isHome),
                    // Your own buttons, even on a friend's view of the city (theirs is only the list of spots).
@@ -445,7 +444,7 @@ struct CityPageView: View {
                    onToggleSaved: {
                        if isSaved && matchingSaved.isEmpty { explainingSaved = true } else { Task { await setSaved(!isSaved) } }
                    },
-                   showsPhoto: showsPhoto, showsTitle: connection.isOnline, onlyHomeControls: onlyHomeControls)
+                   showsPhoto: showsPhoto, showsTitle: connection.isOnline)
     }
 
     /// A whole city on your wishlist; it shows on My Places' Saved tab.
@@ -696,8 +695,6 @@ struct CityHeader: View {
     var showsPhoto = true
     /// Offline the name and country go up to the floating row (`CityAreaLine`), so the header starts at the actions.
     var showsTitle = true
-    /// Just a home city's house and Plan, for the floating row offline (beside the name).
-    var onlyHomeControls = false
 
     @Environment(AppRouter.self) private var router
 
@@ -782,9 +779,7 @@ struct CityHeader: View {
         .contentShape(Rectangle())
     }
 
-    var body: some View {
-        if onlyHomeControls { homeControls } else { full }
-    }
+    var body: some View { full }
 
     /// A home city's solid house (tap to remove it as home), then Plan.
     @ViewBuilder private var homeControls: some View {
@@ -806,14 +801,16 @@ struct CityHeader: View {
     private var full: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             if isHome {
-                // A home city needs no row of actions: just its house and Plan, beside the name (offline they're up in the
-                // floating row with it).
+                // A home city needs no row of actions: just its house and Plan, beside the name (offline, where the name is
+                // up in the top row, as a row of their own under it, from the left).
                 if showsTitle {
                     HStack(alignment: .center, spacing: Theme.Spacing.s) {
                         title.layoutPriority(-1)
                         Spacer(minLength: Theme.Spacing.xs)
                         homeControls
                     }
+                } else {
+                    homeControls.frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
                 // The name, then the actions underneath, as on a place; Home is the last of them.
