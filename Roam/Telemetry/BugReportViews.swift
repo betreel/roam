@@ -91,22 +91,20 @@ extension View {
     func bugReportToolbar() -> some View { modifier(TopBarTrailingItems()) }
 }
 
-/// The bar's offline symbol (only while offline, in the system's own glass so it matches the bar's other buttons),
-/// then the bug button, right-most.
+/// The offline circle (the same 40pt one as Discover's and Friends'), then the bug button, right-most.
 private struct TopBarTrailingItems: ViewModifier {
-    @Environment(ConnectionMonitor.self) private var connection
-
     func body(content: Content) -> some View {
         content.toolbar {
-            if !connection.isOnline {
-                ToolbarItem(placement: .primaryAction) { OfflineIndicator.symbol }
-            }
             if #available(iOS 26.0, *) {
                 ToolbarSpacer(.fixed, placement: .primaryAction)
-                ToolbarItem(placement: .primaryAction) { BugReportButton() }
-                    .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .primaryAction) {
+                    HStack(spacing: Theme.Spacing.s) { OfflineIndicator(); BugReportButton() }
+                }
+                .sharedBackgroundVisibility(.hidden)
             } else {
-                ToolbarItem(placement: .topBarTrailing) { BugReportButton() }
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: Theme.Spacing.s) { OfflineIndicator(); BugReportButton() }
+                }
             }
         }
     }

@@ -251,8 +251,9 @@ struct ProfileGlobeView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // Back to Discover over the globe on the tab's own page; fully up the tab bar is there instead.
-        if isTabRoot && detent == .half {
+        // Back to Discover over the globe on the tab's own page, with the card halfway or lowered all the way; fully up
+        // the tab bar is there instead.
+        if isTabRoot && detent != .full {
             ToolbarItem(placement: .topBarLeading) {
                 Button { router.selectedTab = .forYou } label: { Image(systemName: "chevron.left") }
                     .accessibilityLabel("Back to Discover")
