@@ -436,7 +436,8 @@ struct SharedBetweenView: View {
                 }
                 .padding(Theme.Spacing.l)
             }
-            .defaultScrollAnchor(.bottom)
+            // Like Messages, the thread starts at the bottom; anything else (loading, offline, empty) sits at the top.
+            .defaultScrollAnchor(phase.value?.isEmpty == false ? .bottom : .top)
             .onChange(of: phase.value?.count) { _, _ in
                 // Opened from a message: straight to it; otherwise the newest, at the bottom, as in Messages.
                 guard let shares = phase.value, let target = focus ?? shares.last?.id else { return }
