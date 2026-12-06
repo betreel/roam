@@ -264,6 +264,10 @@ tapping another place or pin swaps the card to it.
   - Start → End date bubbles, edited right there.
   - The owner can delete the trip and manage invitations from the People card. Invitees accept or decline at the top of Trips
     on their profile. Accepted members can edit the itinerary and dates, log their own visits, and leave.
+- **People:** the owner, then each member. The owner swipes a member left for a small red pill with a person-and-×
+  icon, which takes them off the trip (or cancels their invitation) straight away. The owner's own row doesn't swipe.
+  Across the bottom of the card is a full-width bubble: an orange **Invite a friend** for the owner (choose a friend to
+  invite), or a red **Leave trip** for a member, which asks once before you leave.
 - **Places:**
   - **One country:** each city as a big photo card that opens the city.
   - **Several countries:** one card per country, with the country's photo on top (opens the country) and its cities as
@@ -271,7 +275,7 @@ tapping another place or pin swaps the card to it.
   - Swiping a city or country deletes it from the trip.
 - **Visits:** Scroll below the itinerary to see the places logged on the trip, with who went and when. Tap a row to
   open its activity, or the place if it has no activity. This section appears once there's a visit you can see.
-- **Add to trip:** opens the city search.
+- **Add to trip:** opens the city search. A trip with no cities yet shows just this button, with no other prompt.
 
 ## Lists and Sent to you
 

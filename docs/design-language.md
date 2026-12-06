@@ -82,7 +82,9 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
   last one. The line starts after the photo, is a solid 1pt and goes darker on glass by itself.
 - **Ready-made rows:** `PlaceRow`, `CityRow`, `TripRow` (`Features/Lists/MyPlacesSections.swift`), `MyVisitsCard`
   (your visits), `FriendMemoriesSection` (You plus friends on a place), `ActivityCardView` (the Friends tab).
-- **Swipe to delete:** a `List`'s `.swipeActions` with a red Delete, or `SwipeToDelete` for rows inside a card.
+- **Swipe to delete:** a `List`'s `.swipeActions` with a red Delete, or `SwipeToDelete` for rows inside a card. Taking a
+  person off something shows the same small pill with `person.fill.xmark`, named Remove for VoiceOver (a trip's
+  members). A swipe acts straight away, with no confirmation, and the row's background stays white.
 
 ## Photo cards
 
@@ -104,9 +106,12 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
 - **Round action buttons** (place, city, country pages): a 38pt circle with the symbol at `.headline`, the state colour
   at 0.15 opacity behind it (solid colour with a white symbol once that state is on), and a `.caption2` caption
   underneath. Spread them evenly. Once a state is on, its button fills in; buttons that no longer apply grey out.
-- **Full-width bubble:** a 44pt capsule filled with the colour at 0.15 opacity, the label in that colour, with a `plus`
-  icon (`+ Add visit` green; `+ New trip`, `Add to trip` and `Add a city` light blue; `Add places` and `Add photos`
-  grey with black text).
+- **Full-width bubble:** `BubbleLabel` inside a plain button (borderless inside a List): a 44pt capsule filled with the
+  colour at 0.15 opacity, the label in that colour, with an icon, usually `plus` (`+ Add visit` green; `+ New trip`,
+  `Add to trip` and `Add a city` light blue; `Add places` and `Add photos` grey with black text). On a trip's People
+  card, `Invite a friend` is Friends orange with `person.badge.plus` and `Leave trip` is `Theme.destructive` red with
+  `rectangle.portrait.and.arrow.right`, both drawn a size down (`smallIcon`) so they sit at the + of + New trip's size. A
+  bubble at the bottom of a card has no line above it and sits 8pt under the last row, as + New trip does.
 - **Directions:** a solid blue 38pt circle (`arrow.triangle.turn.up.right.diamond.fill`). It opens a confirmation
   dialog with no title and two choices: Apple Maps and Google Maps.
 - **Profile:** `SettingsToolbarItem` / `ProfileAvatarButton`, your profile picture (or initials) in its own glass circle

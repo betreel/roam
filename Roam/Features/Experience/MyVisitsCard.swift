@@ -66,13 +66,7 @@ struct MyVisitsCard: View {
     /// A light green bubble the full width, like + New trip's in blue.
     private var addButton: some View {
         Button(action: onAdd) {
-            Label("Add visit", systemImage: "plus")
-                .font(.headline)
-                .foregroundStyle(PlaceState.visited.markerColor)
-                .frame(maxWidth: .infinity)
-                .frame(height: 44)
-                .background(Capsule().fill(PlaceState.visited.markerColor.opacity(0.15)))
-                .contentShape(Capsule())
+            BubbleLabel(title: "Add visit", systemImage: "plus", color: PlaceState.visited.markerColor)
         }
         .buttonStyle(.plain)
         .disabled(disabled)
@@ -80,10 +74,14 @@ struct MyVisitsCard: View {
     }
 }
 
-/// A row that swipes left to show a red Delete pill, as a list's rows do; swiping far enough deletes straight away.
-/// It's for rows in a card rather than a List, which has this built in.
+/// A row that swipes left to show a small red pill, as a list's rows do; swiping far enough deletes straight away.
+/// It's for rows in a card, and for rows in a List that want this smaller pill rather than the List's own big one.
+/// `label` names it for VoiceOver (Remove for a person, say) and `systemImage` is the pill's icon.
 struct SwipeToDelete<Content: View>: View {
     var disabled = false
+    var label = "Delete"
+    var systemImage = "trash.fill"
+    var tapName = "myvisitscard.trash-fill"
     let onDelete: () -> Void
     @ViewBuilder let content: () -> Content
 
@@ -96,16 +94,16 @@ struct SwipeToDelete<Content: View>: View {
         ZStack(alignment: .trailing) {
             if offset < 0 {
                 Button(role: .destructive) { delete() } label: {
-                    Image(systemName: "trash.fill")
+                    Image(systemName: systemImage)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Capsule().fill(.red))
-                }.tapID("myvisitscard.trash-fill")
+                }.tapID(tapName)
                 .buttonStyle(.plain)
                 .frame(width: max(0, -offset - Theme.Spacing.s))
                 .padding(.vertical, Theme.Spacing.s)
-                .accessibilityLabel("Delete")
+                .accessibilityLabel(label)
             }
             content()
                 .offset(x: offset)
@@ -130,7 +128,7 @@ struct SwipeToDelete<Content: View>: View {
                     }
                 }
         )
-        .accessibilityAction(named: "Delete") { delete() }
+        .accessibilityAction(named: Text(label)) { delete() }
     }
 
     private func delete() {
