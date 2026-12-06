@@ -17,7 +17,7 @@ struct PlaceListsView: View {
                 Text("Lists").font(.roamDisplay(.title)).accessibilityAddTraits(.isHeader)
                 switch lists {
                 case .idle, .loading: SkeletonList(rows: 3)
-                case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
+                case .failed(let message): InlineRetryView(message: message, fillsPage: true) { Task { await load() } }
                 case .loaded(let value):
                     // Your wishlist is always the first list.
                     VStack(spacing: 0) {
@@ -180,7 +180,7 @@ struct PlaceListDetailView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
                 switch detail {
                 case .idle, .loading: SkeletonList(rows: 3)
-                case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
+                case .failed(let message): InlineRetryView(message: message, fillsPage: true) { Task { await load() } }
                 case .loaded(let value): content(value)
                 }
             }

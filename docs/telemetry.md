@@ -21,7 +21,7 @@ bug button ──▶ Report a bug ──▶ bug-reports bucket + submit_bug_repo
 | `action` | `ConnectionMonitor`, `InlineRetryView` | `connection.offline`, `connection.online` (with `offline_seconds`), and `connection.auto_retry` when a Try again card reloads itself on reconnecting |
 | `timing` | `OfflinePack` | `offline.pack`: how many `places` it set out to keep, whether it was a `full` pack (Wi-Fi) or trips only, and how many it `kept`; failures log `offline.pack` as an `error` |
 | `action` | `OfflineLogs` | `offline.log_queued` (with `kind` and whether it has `photos`) when a log is kept on the phone, `offline.logs_sent` (with `count`) when they go up; a log the server turns down logs `offline.log_send` as an `error` |
-| `action` | `OfflineMaps` | `offline.maps_rendered` (with how many `pictures`) after a batch of map pictures; a failed render logs `offline.map_snapshot` as an `error` |
+| `action` | `LibraryStore` | `offline.bookmark_queued` (with `saved`) when a save or unsave waits on the phone, `offline.bookmarks_sent` (with `count`) when they go; one the server turns down logs `offline.bookmark_send` as an `error` |
 | `crash` | `CrashRecorder` | `unclean_exit` (the last session ended while the app was open), MetricKit `crash` and `hang` reports with stacks |
 | `lifecycle` | app | launch, foreground, background, MetricKit daily summaries (launch time, hangs, peak memory, memory exits) |
 
@@ -145,6 +145,13 @@ Screenshots and recordings are in the private `bug-reports` bucket (Dashboard �
 
 MetricKit stacks aren't symbolicated. Symbolicate them against the build's dSYM, or use TestFlight's own crash
 reports (App Store Connect → TestFlight → Crashes), which are.
+
+## Offline
+
+A report sent with no connection is kept on the phone (`OfflineBugReports`: a folder per report in Application Support,
+with its screenshots and recordings as files) and the sheet says "Saved. It sends when you're back online." Saved
+reports go, oldest first, at launch, on coming back from the background, and when the connection returns, the same
+moments offline logs are sent. While offline, the no-wifi circle sits just left of the bug button.
 
 ## GitHub issues
 

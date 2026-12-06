@@ -139,9 +139,11 @@ struct RoamTabBar: View {
         HStack(spacing: 4) {
             ForEach(AppTab.allCases, id: \.self) { tab in
                 let selected = tab == selection
-                // Each tab always opens on its main page, like a back button to it.
-                // Back to the tab's home page, scrolled to the top.
-                Button { router.popToRoot(tab); router.requestTop(tab); selection = tab } label: {
+                // Each tab always opens on its main page: the one you left was reset when you left it. Tapping the tab
+                // you're on goes back to its main page, scrolled to the top.
+                Button {
+                    if tab == selection { router.popToRoot(tab); router.requestTop(tab) } else { selection = tab }
+                } label: {
                     VStack(spacing: 1) {
                         Image(systemName: tab.symbolName).font(.system(size: 17, weight: .semibold)).frame(height: 21)
                         Text(tab.title).font(.caption2.weight(.semibold))

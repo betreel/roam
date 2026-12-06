@@ -121,7 +121,7 @@ struct TripsView: View {
                 TripInvitationsCard()
                 switch trips {
                 case .idle, .loading: SkeletonList(rows: 3)
-                case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
+                case .failed(let message): InlineRetryView(message: message, fillsPage: true) { Task { await load() } }
                 case .loaded(let value):
                     section("Upcoming") { UpcomingTripsCard(trips: value, details: details, onNewTrip: { creating = true }) }
                     let today = MyTimeline.today()
@@ -160,7 +160,15 @@ struct TripsView: View {
             details = await services.plans.trips(ids: loaded.map(\.id))
             trips = .loaded(loaded)
         } catch {
-            if trips.value == nil { trips = .failed(session.handle(error)) }
+            guard trips.value == nil else { return }
+            // Offline: the trips saved with your places.
+            if error.isConnectionProblem, let me = session.userID,
+               let saved = services.storage.read(MyPlacesSnapshot.self, name: "my-places", userID: me) {
+                details = saved.details
+                trips = .loaded(saved.trips)
+            } else {
+                trips = .failed(session.handle(error))
+            }
         }
     }
 }
@@ -180,7 +188,7 @@ struct WishlistView: View {
                 if let model, model.hasLoaded {
                     WishlistCountries(model: model)
                 } else if let error = model?.error {
-                    InlineRetryView(message: error) { Task { await model?.load() } }
+                    InlineRetryView(message: error, fillsPage: true) { Task { await model?.load() } }
                 } else {
                     SkeletonList(rows: 3)
                 }
@@ -432,7 +440,7 @@ struct TripsWithView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                 switch trips {
                 case .idle, .loading: SkeletonList(rows: 3)
-                case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
+                case .failed(let message): InlineRetryView(message: message, fillsPage: true) { Task { await load() } }
                 case .loaded(let value):
                     let today = MyTimeline.today()
                     let upcoming = value.filter { $0.phase(today: today) != .past }

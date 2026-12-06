@@ -230,9 +230,14 @@ struct MapStill: View {
     var textInset: CGFloat = 0
 
     var body: some View {
-        // Offline, the saved picture of the map stands in (the live one would be blank), with the live map as a last resort.
+        // Offline the live map would be blank: a plain tile with the place's icon instead.
         if connection.isOnline { live } else {
-            OfflineMapPicture(coordinate: coordinate, lift: textInset / 2) { live }
+            ZStack {
+                Roam.fill
+                Image(systemName: symbol).font(.title2).foregroundStyle(Roam.inkMuted)
+                    .padding(.bottom, textInset)
+            }
+            .accessibilityHidden(true)
         }
     }
 

@@ -33,7 +33,7 @@ struct ExpandedGlobeView: View {
             case .idle, .loading:
                 ProgressView("Loading travels…").frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message):
-                InlineRetryView(message: message) { Task { await load() } }.padding()
+                InlineRetryView(message: message, fillsPage: true) { Task { await load() } }.padding()
                 Spacer()
             case .loaded(let value):
                 header(value)

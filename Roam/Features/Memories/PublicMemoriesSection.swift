@@ -127,7 +127,7 @@ struct PublicMemoriesSection: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.s) { header; allPhotos }
             }
             if let error = model.error {
-                InlineRetryView(message: model.hasLoaded ? "Couldn't refresh memories. \(error)" : error) { Task { await model.load() } }
+                InlineRetryView(message: model.hasLoaded ? "Couldn't refresh memories. \(error)" : error, hidesWhenOffline: model.hasLoaded) { Task { await model.load() } }
                     .accessibilityIdentifier("memories-error")
             }
             if !model.hasLoaded && model.isLoading {
@@ -143,7 +143,7 @@ struct PublicMemoriesSection: View {
                     Divider()
                 }
                 if let pageError = model.pageError {
-                    InlineRetryView(message: pageError, retryTitle: "Load more") { Task { await model.loadMore() } }
+                    InlineRetryView(message: pageError, retryTitle: "Load more", hidesWhenOffline: true) { Task { await model.loadMore() } }
                 } else if model.nextCursor != nil {
                     Button(model.loadingMore ? "Loading…" : "Show more memories") { Task { await model.loadMore() } }
                         .disabled(model.loadingMore)

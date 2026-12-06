@@ -136,6 +136,8 @@ struct ProfileGlobeView: View {
     let userID: UUID
     var isTabRoot = false
 
+    @Environment(ConnectionMonitor.self) private var connection
+
     @Environment(AppServices.self) private var services
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
@@ -149,6 +151,8 @@ struct ProfileGlobeView: View {
     @State private var reportTarget: ReportTarget?
 
     private var isSelf: Bool { userID == session.userID }
+    /// Where the card goes back to: halfway over the globe, or fully up offline (there's no globe).
+    private var restingDetent: GlobeSheetDetent { connection.isOnline ? .half : .full }
     /// Swiped all the way down, the card steps out of the way and the tab bar shows (on someone else's, the tab you opened
     /// them from, such as Friends). Swiping up on the tab bar brings it back; on the Profile tab, so does tapping Profile.
     private var tucked: Bool { detent == .peek }
@@ -172,6 +176,9 @@ struct ProfileGlobeView: View {
                          headerTapToggles: detent == .peek,
                          // Your own, swiped all the way down, steps aside for the tab bar; tapping Profile brings it back.
                          cardHidden: tucked,
+                         locksFull: !connection.isOnline,
+                         rowTitle: rowTitle,
+                         rowTrailing: isSelf ? AnyView(offlineSettingsButton) : nil,
                          scrollToTopToken: isTabRoot ? router.scrollToTopRequests[.myPlaces] ?? 0 : 0,
                          externalLift: { lift }) {
             globe
@@ -181,6 +188,9 @@ struct ProfileGlobeView: View {
             content
         }
         .animation(.spring(duration: 0.35), value: detent)
+        .onChange(of: connection.isOnline, initial: true) { _, online in
+            if !online { detent = .full }
+        }
         .navigationTitle(isTabRoot ? "Profile" : profile?.profile.value?.member.displayName ?? "Profile")
         .navigationBarTitleDisplayMode(.inline)
         // Fully up, the standard tab bar is at the bottom. Halfway it steps aside for the card. Swiped all the way down,
@@ -211,17 +221,17 @@ struct ProfileGlobeView: View {
         // swiped away comes back).
         .onChange(of: router.scrollToTopRequests[.myPlaces]) { _, _ in
             guard isTabRoot else { return }
-            withAnimation(.smooth(duration: 0.35)) { detent = .half }
+            withAnimation(.smooth(duration: 0.35)) { detent = restingDetent }
         }
         // Swiping up on the tab bar while the card is swiped away brings it back halfway.
         .onChange(of: router.tabBarSwipeUps[router.selectedTab]) { _, _ in
             guard tucked, router.path(for: router.selectedTab).last == (isTabRoot ? nil : AppRoute.member(userID)),
                   !isTabRoot || router.selectedTab == .myPlaces else { return }
-            withAnimation(.smooth(duration: 0.35)) { detent = .half }
+            withAnimation(.smooth(duration: 0.35)) { detent = restingDetent }
         }
         // Leaving the tab puts the card back halfway, as it opens.
         .onChange(of: router.selectedTab) { _, selected in
-            if isTabRoot, selected != .myPlaces { detent = .half }
+            if isTabRoot, selected != .myPlaces { detent = restingDetent }
         }
         .onChange(of: library.revision) { _, _ in if isSelf { Task { await places?.load() } } }
         .onChange(of: session.profile) { old, updated in
@@ -303,7 +313,7 @@ struct ProfileGlobeView: View {
                     .tapID("recenter-globe")
             }
         }
-        ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+        if connection.isOnline { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
         if !isSelf, let value = profile?.profile.value {
             ToolbarItem(placement: .topBarTrailing) { overflow(value) }
         }
@@ -340,6 +350,32 @@ struct ProfileGlobeView: View {
 
     /// Who it is, there at every height: their picture, name and handle, with the edit icon beside your own. Lowered to a
     /// bubble, it's the picture and name centred under a small grab pill, so it's clear it swipes up.
+    /// Offline, the picture and name in the floating row at the top.
+    private var rowTitle: AnyView? {
+        guard let member = profile?.profile.value?.member else { return nil }
+        // The same sizes as the header online.
+        return AnyView(HStack(spacing: Theme.Spacing.m) {
+            AvatarView(member: member, size: 56)
+            VStack(alignment: .leading, spacing: -4) {
+                Text(member.displayName).font(.roamTitle()).foregroundStyle(Roam.ink).lineLimit(1).minimumScaleFactor(0.8)
+                    .accessibilityAddTraits(.isHeader)
+                Text("@\(member.handle)").font(.subheadline).foregroundStyle(Roam.inkMuted).lineLimit(1)
+            }
+        })
+    }
+
+    /// Offline, the settings cog beside the offline circle, the same size and glass.
+    private var offlineSettingsButton: some View {
+        Button { router.push(.settings) } label: {
+            Image(systemName: "gearshape").font(.system(size: 15, weight: .semibold)).foregroundStyle(Roam.ink)
+                .frame(width: OfflineIndicator.size, height: OfflineIndicator.size)
+        }
+        .buttonStyle(.plain)
+        .floatingBubble(Circle())
+        .accessibilityLabel("Settings")
+        .tapID("open-settings-offline")
+    }
+
     @ViewBuilder private var header: some View {
         let member = profile?.profile.value?.member
         if detent == .peek {
@@ -356,6 +392,9 @@ struct ProfileGlobeView: View {
                     .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if !connection.isOnline {
+            // Offline your picture, name and settings are in the floating row at the top.
+            EmptyView()
         } else {
             HStack(spacing: Theme.Spacing.m) {
                 if let member {
@@ -514,8 +553,14 @@ private struct ProfileActivitySection: View {
     let activity: FeedModel
 
     @Environment(ActivityChangeStore.self) private var changes
+    @Environment(ConnectionMonitor.self) private var connection
 
     var body: some View {
+        // Offline with nothing loaded, the whole section stays out (an extra you'd never miss).
+        if !connection.isOnline && activity.items.isEmpty { EmptyView() } else { section }
+    }
+
+    private var section: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             Text("Activity").font(.roamTitle(.title3)).accessibilityAddTraits(.isHeader)
             if !activity.hasLoaded && activity.isLoading {

@@ -47,9 +47,10 @@ when you change a screen. `docs/design-language.md` covers how they look.
     place opened before. A friend's post opens as the Friends feed last showed it. Something that can't load offline
     shows a quiet grey "Not available offline" line instead of an error card, and a page's "From everyone else" card
     is left out until the connection is back. Screens that already have something keep it.
-  - A saved place's map still shows offline: a picture of the map saved in the background (light or dark to match the
-    phone), in black and white so it reads as a still picture, with Apple's black marker on the place (white in dark mode). It doesn't move or
-    zoom (trying makes the offline circle bounce); the live map comes back with the connection.
+  - Save on a place works offline: it fills in straight away and goes when the connection is back (saving and unsaving
+    offline sends only the last one). Saving a city or country still needs the connection.
+  - Offline there are no maps: place, city and profile pages (friends' too) and a list's map open as a plain
+    full-screen page, like a country's, with no search bar on a city. The map comes back with the connection.
 - **Profile:** your profile and Settings are on the Profile tab; there's no picture at the top of the other tabs.
 - **Bug button (beta):** a red circle with a bug is the right-most button at the top of every page. That covers the
   tab pages, everything pushed on them, welcome, sign-in and setup. It snaps the screen, then opens **Report a bug**
@@ -156,8 +157,8 @@ already shades a piece green or blue.
   checkmark that asks before removing them). Muted shows after their handle.
 - **Bio**, when there is one.
 - **Logged offline** (your own, only while there are any): each log saved with no connection, as the standard row.
-  Waiting ones say "Logged offline · sends when you're back online" with a no-wifi mark; once sent, one saved with a
-  feeling says "Logged · not ranked yet" with a green Rank bubble, which opens straight into the comparisons (the feeling
+  Waiting ones say "Uploads when you're back online" with a no-wifi mark; once sent, one saved with a
+  feeling says "Logged" with a green Rank bubble (greyed out while offline, since ranking needs your list from the server), which opens straight into the comparisons (the feeling
   it was logged with is kept) and adds the ranking to that visit. One the server turned down says why, with Remove.
   Tapping a row opens the place.
 - **A card of rows**, each with its icon in the colour of the round buttons:
@@ -293,6 +294,7 @@ available (not with the card fully up), and tapping another place or pin swaps t
 - **Visits:** Scroll below the itinerary to see the places logged on the trip, with who went and when. Tap a row to
   open its activity, or the place if it has no activity. This section appears once there's a visit you can see.
 - **Add to trip:** opens the city search. A trip with no cities yet shows just this button, with no other prompt.
+- **Offline:** any trip you've opened online opens as it last loaded, Visits included; your own trips open even if you never have.
 
 ## Lists and Sent to you
 

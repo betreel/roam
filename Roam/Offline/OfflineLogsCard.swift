@@ -40,10 +40,14 @@ struct OfflineLogsCard: View {
             switch log.state {
             case .waiting:
                 Image(systemName: "wifi.slash").font(.subheadline).foregroundStyle(Roam.inkMuted).accessibilityHidden(true)
+                    // In from the edge, about where the Rank bubble's middle sits on a sent log.
+                    .padding(.trailing, Theme.Spacing.l)
             case .needsRanking:
                 Button("Rank") { rank(log) }
                     .buttonStyle(PillButtonStyle(tint: PlaceState.visited.markerColor))
+                    // Ranking compares with your list on the server, so it waits for the connection, greyed out.
                     .disabled(!connection.isOnline)
+                    .opacity(connection.isOnline ? 1 : 0.4)
                     .tapID("offline-log-rank")
             case .failed:
                 Button("Remove") { offlineLogs.remove(log.id) }
@@ -56,8 +60,8 @@ struct OfflineLogsCard: View {
 
     private func subtitle(_ log: OfflineLog) -> String {
         switch log.state {
-        case .waiting: return "Logged offline · sends when you're back online"
-        case .needsRanking: return "Logged · not ranked yet"
+        case .waiting: return "Uploads when you're back online"
+        case .needsRanking: return "Logged"
         case .failed(let message): return message
         }
     }

@@ -895,7 +895,7 @@ struct PassportView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
                 switch countries {
                 case .idle, .loading: SkeletonList(rows: 4)
-                case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
+                case .failed(let message): InlineRetryView(message: message, fillsPage: true) { Task { await load() } }
                 case .loaded(let value):
                     stats(value)
                     if value.isEmpty {
@@ -999,7 +999,7 @@ struct PassportCityView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 switch entries {
                 case .idle, .loading: SkeletonList(rows: 4)
-                case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
+                case .failed(let message): InlineRetryView(message: message, fillsPage: true) { Task { await load() } }
                 case .loaded(let value):
                     let items = value.filter { CityMatch.same($0.experience, city.city) }
                         .sorted { ($0.ownerScore?.tenths ?? -1) > ($1.ownerScore?.tenths ?? -1) }
@@ -1078,10 +1078,12 @@ struct PlacesMapScreen<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     @Environment(AppRouter.self) private var router
+    @Environment(ConnectionMonitor.self) private var connection
     @State private var detent = GlobeSheetDetent.half
 
     var body: some View {
-        GlobeSheetLayout(detent: $detent, peekHeight: 104, headerLabel: title, headerIdentifier: "places-sheet-header", onRefresh: onRefresh) {
+        GlobeSheetLayout(detent: $detent, peekHeight: 104, headerLabel: title, headerIdentifier: "places-sheet-header", onRefresh: onRefresh,
+                         locksFull: !connection.isOnline) {
             if items.isEmpty {
                 Roam.fill
             } else {
@@ -1100,10 +1102,13 @@ struct PlacesMapScreen<Content: View>: View {
         } content: {
             content()
         }
+        .onChange(of: connection.isOnline, initial: true) { _, online in
+            if !online { detent = .full }
+        }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+        .toolbar { if connection.isOnline { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } } }
     }
 }
 

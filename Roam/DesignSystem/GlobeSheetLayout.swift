@@ -48,6 +48,13 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
     var cardHidden = false
     /// Sits over a map that belongs to the screen underneath (a place's card over its city's map): no backdrop of its own.
     var seeThrough = false
+    /// Offline, with no map to show: a plain full-screen page instead of a card, like a country's (the header, then the
+    /// content, scrolling under the navigation bar).
+    var locksFull = false
+    /// On that page, what sits in the floating row between back and the offline circle (a place's name with its city
+    /// and rating; your picture and name), and any buttons just left of the offline circle (your settings cog).
+    var rowTitle: AnyView? = nil
+    var rowTrailing: AnyView? = nil
     /// Changing it scrolls the card's content back to the top (its tab's button tapped).
     var scrollToTopToken = 0
     /// How far a swipe on the tab bar has lifted a card that was swiped away: it rises with the finger from there. Read
@@ -58,6 +65,55 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
+        if locksFull { page } else { cardOverMap }
+    }
+
+    /// A plain page: the top row (the page's name at full size, then the offline circle and bug button) is part of the
+    /// page and scrolls away with it, instead of a navigation bar; back is the edge swipe.
+    private var page: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                    HStack(spacing: Theme.Spacing.s) {
+                        if let rowTitle {
+                            rowTitle.frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            Spacer(minLength: 0)
+                        }
+                        if let rowTrailing { rowTrailing }
+                        OfflineIndicator()
+                        BugReportButton()
+                    }
+                    // The header's parts stay together as on the card (a place's Log, Save and Send sit just under its name).
+                    VStack(alignment: .leading, spacing: 2) { header() }
+                }
+                content()
+            }
+            .padding(.horizontal, Theme.Spacing.l)
+            .padding(.top, Theme.Spacing.s)
+            // Clear of the tab bar floating over the bottom.
+            .padding(.bottom, Theme.Spacing.xxl + RoamTabBar.reservedHeight)
+        }
+        // Once the top row has scrolled away, the name sits small and white on the fade at the top (an overlay, so
+        // nothing moves).
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 64 } action: { _, past in
+            withAnimation(.easeOut(duration: 0.15)) { pageScrolledPastRow = past }
+        }
+        .overlay(alignment: .top) {
+            if pageScrolledPastRow { ScrolledTitleFade(title: headerLabel).transition(.opacity) }
+        }
+        // Its tab's button tapped: back to the top, as online.
+        .scrollPosition($pageScroll)
+        .onChange(of: scrollToTopToken) { _, _ in withAnimation { pageScroll.scrollTo(edge: .top) } }
+        .toolbar(.hidden, for: .navigationBar)
+        .background(Roam.paper.ignoresSafeArea())
+        .refreshable { await onRefresh() }
+    }
+
+    @State private var pageScrolledPastRow = false
+    @State private var pageScroll = ScrollPosition(edge: .top)
+
+    private var cardOverMap: some View {
         ZStack(alignment: .bottom) {
             // The card floats with a margin all round, so the map fills the whole screen behind it. The drag lives in the
             // card, so moving it doesn't rebuild the map (a MapKit update and all its pins, every frame).

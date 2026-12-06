@@ -6,8 +6,8 @@ import UniformTypeIdentifiers
 /// The beta's bug button: a red circle with a bug, dressed like the profile picture, always the right-most button at the top of every page.
 /// It snaps the screen as it is (offered as the report's screenshot), then opens Report a bug.
 struct BugReportButton: View {
-    /// The same size as your profile picture beside it.
-    private let size: CGFloat = 40
+    /// The same size as the offline circle beside it (and the search bar's height).
+    private let size: CGFloat = OfflineIndicator.size
     @State private var report: BugReportContext?
 
     var body: some View {
@@ -91,20 +91,30 @@ extension View {
     func bugReportToolbar() -> some View { modifier(TopBarTrailingItems()) }
 }
 
-/// The offline circle (the same 40pt one as Discover's and Friends'), then the bug button, right-most.
+/// The offline circle (the same 48pt one as Discover's and Friends'), then the bug button, right-most.
+/// Only there when it has something to show: an empty slot would still push the page's own buttons (a trip's bin) in
+/// from the edge.
 private struct TopBarTrailingItems: ViewModifier {
+    @Environment(ConnectionMonitor.self) private var connection
+
     func body(content: Content) -> some View {
         content.toolbar {
-            if #available(iOS 26.0, *) {
-                ToolbarSpacer(.fixed, placement: .primaryAction)
-                ToolbarItem(placement: .primaryAction) {
-                    HStack(spacing: Theme.Spacing.s) { OfflineIndicator(); BugReportButton() }
-                }
-                .sharedBackgroundVisibility(.hidden)
-            } else {
-                ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: Theme.Spacing.s) { OfflineIndicator(); BugReportButton() }
-                }
+            if !connection.isOnline || Telemetry.shared.bugReportsEnabled {
+                items
+            }
+        }
+    }
+
+    @ToolbarContentBuilder private var items: some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+            ToolbarItem(placement: .primaryAction) {
+                HStack(spacing: Theme.Spacing.s) { OfflineIndicator(); BugReportButton() }
+            }
+            .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: Theme.Spacing.s) { OfflineIndicator(); BugReportButton() }
             }
         }
     }
@@ -124,6 +134,7 @@ struct BugReportSheet: View {
     @State private var loadingAttachment = false
     @State private var sending = false
     @State private var sent = false
+    @State private var savedOffline = false
     @State private var error: String?
     @FocusState private var focused: Bool
     @State private var noteFrame: CGRect = .zero
@@ -164,7 +175,8 @@ struct BugReportSheet: View {
                 // Laid out like Send: the note in a white card, then what's attached.
                 VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                     if sent {
-                        Label("Sent. Thanks, we'll look into it.", systemImage: "checkmark.circle.fill")
+                        Label(savedOffline ? "Saved. It sends when you're back online." : "Sent. Thanks, we'll look into it.",
+                              systemImage: savedOffline ? "wifi.slash" : "checkmark.circle.fill")
                             .font(.headline)
                             .foregroundStyle(PlaceState.visited.markerColor)
                             .roamCard()
@@ -357,6 +369,23 @@ struct BugReportSheet: View {
             sent = true
             try? await Task.sleep(for: .seconds(1.2))
             dismiss()
+        } catch let failure where failure.isConnectionProblem {
+            // Offline: kept on the phone and sent when the connection is back.
+            do {
+                let files = try await prepareAttachments()
+                let telemetry = Telemetry.shared
+                try OfflineBugReports.shared.save(BugReportDraft(description: text.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                                  screen: context.screen, attachments: files,
+                                                                  sessionID: telemetry.session.id, lastSeq: telemetry.lastSeq,
+                                                                  device: telemetry.session))
+                savedOffline = true
+                sent = true
+                try? await Task.sleep(for: .seconds(1.6))
+                dismiss()
+            } catch {
+                self.error = "Couldn't keep it on the phone. Try again when you're online."
+                Log.error("bug_report.save_offline", error)
+            }
         } catch RoamError.unavailable {
             error = "Bug reports are off right now. Try again later."
             Log.error("bug_report.send", RoamError.unavailable)
