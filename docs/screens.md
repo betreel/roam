@@ -40,7 +40,7 @@ when you change a screen. `docs/design-language.md` covers how they look.
   home page, scrolled to the top. On screens with a full-screen map (city, place, Profile), the bar steps aside until
   the card is fully up.
 - **Offline:** while the phone has no connection, a glass circle with a crossed-out wifi symbol sits at the top right of
-  every page, just left of the bug button and the same size (40pt, like Profile's settings gear). Nothing to tap. When the connection
+  every page, just left of the bug button, matching the buttons beside it. Nothing to tap. When the connection
   comes back it goes, and any "Try again" card on screen reloads by itself (not ones that would redo a change, like a
   failed delete).
 - **Profile:** your profile and Settings are on the Profile tab; there's no picture at the top of the other tabs.
@@ -142,10 +142,10 @@ already shades a piece green or blue.
 - **Opens halfway.** Swiped all the way down, your own card goes away and the tab bar shows over the globe; tapping
   Profile in the tab bar, or swiping up on the tab bar, brings the card back halfway. Someone else's does the same: swiped all the way down, the tab you
   opened them from (such as Friends) shows, and swiping up on it brings the card back.
-- **Top bar:** on your own, back to Discover and recentre on the left, and Settings (gear) on the right. On someone else's,
-  back and recentre, and More (Mute or Unmute, Block, Report) on the right.
-- **Header:** their picture, name and @handle. Beside your own name, the edit icon opens Edit profile; on anyone
-  else's, their friendship button sits at the right edge (Add, Requested or Accept; once you're friends, a round
+- **Top bar:** on your own, back to Discover and recentre on the left. On someone else's, back and recentre, and More
+  (Mute or Unmute, Block, Report) on the right.
+- **Header:** their picture, name and @handle. On your own, a round grey settings cog sits at the right edge and opens
+  Settings (Edit profile is its first row); on anyone else's, their friendship button sits there (Add, Requested or Accept; once you're friends, a round
   checkmark that asks before removing them). Muted shows after their handle.
 - **Bio**, when there is one.
 - **A card of rows**, each with its icon in the colour of the round buttons:

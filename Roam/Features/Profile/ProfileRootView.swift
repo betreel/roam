@@ -234,13 +234,15 @@ struct ProfileGlobeView: View {
 
     // MARK: Toolbar
 
+    /// The same round grey button as the checkmark on a friend's card. Edit profile is the first row in Settings.
     private var settingsButton: some View {
         Button { router.push(.settings) } label: {
             Image(systemName: "gearshape")
-                .font(.body)
+                .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Roam.ink)
-                .frame(width: OfflineIndicator.size, height: OfflineIndicator.size)
-                .floatingBubble(Circle())
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(Roam.fill))
+                .frame(minWidth: Theme.minimumHitTarget, minHeight: Theme.minimumHitTarget)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -267,15 +269,7 @@ struct ProfileGlobeView: View {
             }
         }
         ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
-        if isSelf {
-            // A 40pt glass circle, the same size as the offline and bug circles beside it.
-            if #available(iOS 26.0, *) {
-                ToolbarItem(placement: .topBarTrailing) { settingsButton }
-                    .sharedBackgroundVisibility(.hidden)
-            } else {
-                ToolbarItem(placement: .topBarTrailing) { settingsButton }
-            }
-        } else if let value = profile?.profile.value {
+        if !isSelf, let value = profile?.profile.value {
             ToolbarItem(placement: .topBarTrailing) { overflow(value) }
         }
     }
@@ -331,21 +325,10 @@ struct ProfileGlobeView: View {
             HStack(spacing: Theme.Spacing.m) {
                 if let member {
                     AvatarView(member: member, size: 56)
-                    // The handle tucked close under the name; the edit icon level with the name, not the pair.
+                    // The handle tucked close under the name.
                     VStack(alignment: .leading, spacing: -4) {
-                        HStack(spacing: Theme.Spacing.s) {
-                            Text(member.displayName).font(.roamTitle()).foregroundStyle(Roam.ink).lineLimit(1)
-                                .accessibilityAddTraits(.isHeader)
-                            if isSelf {
-                                Button { router.push(.editProfile) } label: {
-                                    Image(systemName: "square.and.pencil").font(.title3.weight(.semibold)).foregroundStyle(Roam.ink)
-                                        .frame(width: 36, height: 32).contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Edit profile")
-                                .tapID("profile-edit")
-                            }
-                        }
+                        Text(member.displayName).font(.roamTitle()).foregroundStyle(Roam.ink).lineLimit(1)
+                            .accessibilityAddTraits(.isHeader)
                         HStack(spacing: Theme.Spacing.xs) {
                             Text("@\(member.handle)").lineLimit(1)
                             if profile?.profile.value?.relationship.isMuted == true {
@@ -360,8 +343,10 @@ struct ProfileGlobeView: View {
                     Circle().fill(Roam.fill).frame(width: 56, height: 56)
                 }
                 Spacer(minLength: 0)
-                // Someone else's friendship button at the right edge, level with their picture.
-                if !isSelf, let value = profile?.profile.value, let model = profile {
+                // Your settings cog, or someone else's friendship button, at the right edge, level with the picture.
+                if isSelf {
+                    settingsButton
+                } else if let value = profile?.profile.value, let model = profile {
                     FollowButton(state: FollowButtonState(value.relationship.friendState, pending: model.followPending),
                                  name: value.member.displayName, checkmarkWhenFriends: true) {
                         Task { if await model.toggleFollow() { changes.markFeedStale() } }
