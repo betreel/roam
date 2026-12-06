@@ -359,13 +359,13 @@ struct CityPageView: View {
         if let area = FriendVisitArea(city: destination), let rows = friendActivity.value, !rows.isEmpty {
             FriendAreaRows(area: area, activity: rows)
         } else if case .failed(let message) = friendActivity, !suggestionsFailed {
-            InlineRetryView(message: message) { Task { await loadFriendActivity() } }
+            InlineRetryView(message: message, hidesWhenOffline: true) { Task { await loadFriendActivity() } }
         }
         switch model?.phase ?? .loading {
         case .idle, .loading:
             SkeletonCards()
         case .failed(let message):
-            InlineRetryView(message: message) {
+            InlineRetryView(message: message, hidesWhenOffline: true) {
                 Task {
                     if case .failed = friendActivity { await loadFriendActivity() }
                     await model?.load(destination)

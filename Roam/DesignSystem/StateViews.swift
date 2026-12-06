@@ -76,12 +76,16 @@ struct InlineRetryView: View {
     let message: String
     var retryTitle = "Try again"
     var retriesOnReconnect: Bool?
+    /// For extras someone wouldn't miss (friends who've been, suggestions): offline they show nothing at all.
+    var hidesWhenOffline = false
     let retry: () -> Void
 
-    init(message: String, retryTitle: String = "Try again", retriesOnReconnect: Bool? = nil, retry: @escaping () -> Void) {
+    init(message: String, retryTitle: String = "Try again", retriesOnReconnect: Bool? = nil, hidesWhenOffline: Bool = false,
+         retry: @escaping () -> Void) {
         self.message = message
         self.retryTitle = retryTitle
         self.retriesOnReconnect = retriesOnReconnect
+        self.hidesWhenOffline = hidesWhenOffline
         self.retry = retry
     }
 
@@ -91,7 +95,7 @@ struct InlineRetryView: View {
 
     var body: some View {
         Group {
-            if isOffline { offlineLine } else { card }
+            if isOffline, hidesWhenOffline { Color.clear.frame(height: 0) } else if isOffline { offlineLine } else { card }
         }
         .onChange(of: connection.reconnects) {
             guard retriesOnReconnect ?? (retryTitle != "Dismiss") else { return }

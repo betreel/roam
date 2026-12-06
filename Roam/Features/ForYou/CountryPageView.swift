@@ -297,16 +297,23 @@ struct CountryPageView: View {
         } else {
             SkeletonList(rows: 3)
         }
+        // Friends' visits and suggestions load apart, but fail together when offline: one line, and Try again reloads both.
+        let citiesFailed: Bool = { if case .failed = suggestions?.cityPhase ?? .loading { return true }; return false }()
         if let rows = friendActivity.value, !rows.isEmpty {
             FriendAreaRows(area: friendArea, activity: rows)
-        } else if case .failed(let message) = friendActivity {
-            InlineRetryView(message: message) { Task { await loadFriendActivity() } }
+        } else if case .failed(let message) = friendActivity, !citiesFailed {
+            InlineRetryView(message: message, hidesWhenOffline: true) { Task { await loadFriendActivity() } }
         }
         switch suggestions?.cityPhase ?? .loading {
         case .idle, .loading:
             EmptyView()
         case .failed(let message):
-            InlineRetryView(message: message) { Task { await suggestions?.loadCities(countryCode: code) } }
+            InlineRetryView(message: message, hidesWhenOffline: true) {
+                Task {
+                    if case .failed = friendActivity { await loadFriendActivity() }
+                    await suggestions?.loadCities(countryCode: code)
+                }
+            }
         case .loaded:
             // A level down from a country or state: cities, not places. No heading: the cards just follow on.
             if !recommended.isEmpty {
