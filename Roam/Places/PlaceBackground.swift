@@ -145,6 +145,8 @@ struct WebImage<Placeholder: View, Failure: View>: View {
     var shownSize: CGFloat? = nil
     @ViewBuilder var placeholder: () -> Placeholder
     @ViewBuilder var failure: () -> Failure
+    /// Called once the photo shows, or once it's given up on.
+    var onSettled: (() -> Void)? = nil
     @Environment(\.displayScale) private var displayScale
     private var maxPixel: Int? { shownSize.flatMap { SmallImage.step(points: $0, scale: displayScale) } }
 
@@ -182,6 +184,7 @@ struct WebImage<Placeholder: View, Failure: View>: View {
             }
             if !Task.isCancelled { failed = true }
         }
+        .onChange(of: image != nil || failed, initial: true) { _, settled in if settled { onSettled?() } }
     }
 
 }

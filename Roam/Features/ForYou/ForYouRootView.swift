@@ -188,7 +188,11 @@ struct ForYouRootView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { TapRecorder.named("foryourootview.body"); endSearch() }
             } else {
-                ScrollView { landing.padding(.horizontal, Theme.Spacing.l).padding(.bottom, Theme.Spacing.xxl) }
+                ScrollView {
+                    landing.padding(.horizontal, Theme.Spacing.l).padding(.bottom, Theme.Spacing.xxl)
+                        // While the loading screen is up, the photos on screen hold it until they've loaded.
+                        .environment(\.launchCurtain, services.launchOrder.curtainUp ? services.launchOrder : nil)
+                }
                     .contentShape(Rectangle())
                     .onTapGesture { TapRecorder.named("foryourootview.body-2"); if searchFocused { endSearch() } }
                     .scrollPosition($scroll)

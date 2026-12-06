@@ -52,38 +52,49 @@ struct RootView: View {
                 ProfileSetupFlowView(auth: auth)
                     .id(auth.userID)
             case .ready:
-                MainTabView()
-                    .id(session.userID)
-                    .task(id: session.userID) {
-                        let owner = session.userID
-                        if let owner { Task { await settingsStore.load(userID: owner) } }
-                        await library.refresh()
-                        guard owner == session.userID else { return }
-                        if let userID = session.userID {
-                            destinations.load(userID: userID, home: session.profile?.homeCity)
-                        }
-                        if session.consumeJustCompletedSetup() {
-                            router.reset(initialTab: .myPlaces)
-                        }
-                        if let retained = session.pendingRouteAfterReauth {
-                            session.pendingRouteAfterReauth = nil
-                            router.push(retained)
-                        }
-                        #if ROAM_FIXTURES
-                        if services.options.initialRoute == "globe", let userID = session.userID {
-                            router.push(.globe(userID))
-                        }
-                        switch services.options.initialRoute {
-                        case "search": router.selectedTab = .forYou
-                        case "explore": router.openExplore()
-                        case "profile": router.selectedTab = .myPlaces
-                        case "settings": router.push(.settings)
-                        case "help-support": router.push(.settings); router.push(.help(.support))
-                        case "help-privacy": router.push(.settings); router.push(.help(.privacy))
-                        default: break
-                        }
-                        #endif
+                // The loading screen stays over the app while Discover gets its suggestions and first photos, so it's
+                // ready when the loading screen goes.
+                ZStack {
+                    MainTabView()
+                        .id(session.userID)
+                        .accessibilityHidden(services.launchOrder.curtainUp)
+                        .onAppear { services.launchOrder.appOpened(onDiscover: router.selectedTab == .forYou) }
+                    if services.launchOrder.curtainUp {
+                        LaunchView().transition(.opacity)
                     }
+                }
+                .animation(.easeOut(duration: 0.25), value: services.launchOrder.curtainUp)
+                .task(id: session.userID) {
+                    let owner = session.userID
+                    if let owner { Task { await settingsStore.load(userID: owner) } }
+                    await library.refresh()
+                    guard owner == session.userID else { return }
+                    if let userID = session.userID {
+                        destinations.load(userID: userID, home: session.profile?.homeCity)
+                    }
+                    if session.consumeJustCompletedSetup() {
+                        router.reset(initialTab: .myPlaces)
+                        services.launchOrder.liftCurtain(because: "after_setup")
+                    }
+                    if let retained = session.pendingRouteAfterReauth {
+                        session.pendingRouteAfterReauth = nil
+                        router.push(retained)
+                    }
+                    #if ROAM_FIXTURES
+                    if services.options.initialRoute == "globe", let userID = session.userID {
+                        router.push(.globe(userID))
+                    }
+                    switch services.options.initialRoute {
+                    case "search": router.selectedTab = .forYou
+                    case "explore": router.openExplore()
+                    case "profile": router.selectedTab = .myPlaces
+                    case "settings": router.push(.settings)
+                    case "help-support": router.push(.settings); router.push(.help(.support))
+                    case "help-privacy": router.push(.settings); router.push(.help(.privacy))
+                    default: break
+                    }
+                    #endif
+                }
             }
         }
     }
