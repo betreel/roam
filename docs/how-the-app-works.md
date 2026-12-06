@@ -22,6 +22,9 @@ How Roam's data model, backend and code fit together. For every screen and what 
   - A visit has a feeling (Didn't like, Neutral or Liked it; new logs start at Neutral), an optional date, a trip or
     home, photos (no limit), a note and an audience (Only me, Friends or Public; Public is the default).
   - Ranking uses comparisons, and the score is stored out of 10.
+  - Saving or unsaving a place offline shows straight away and waits on the phone (`LibraryStore.queued`, account
+    storage, latest tap per place wins); it's sent when the connection is back, and fresh library snapshots keep it on
+    top until then. Cities and countries still need the connection to save.
   - Offline, a new log or visit is kept on the phone (`OfflineLogs`, account storage) and sent unranked, with the same
     operation ID, as soon as the connection is back; new photos wait in their photo draft and upload first. A log saved
     with a feeling then shows on Profile to rank: just the comparisons, saved as a first ranking with no visit, which
@@ -56,7 +59,7 @@ How Roam's data model, backend and code fit together. For every screen and what 
     trip places on mobile data, at most hourly. It never fetches Google photos or ratings.
     After each pack, MapKit's snapshotter draws a light and a dark picture of the map around each of those places
     (`OfflineMaps`: 1.5 km wide, phone-screen tall, in black and white with Apple's marker drawn in, black (white in
-    dark mode), HEIC at 0.45, about 115 KB each), one at a time in the background, into `offline-map-pictures-3/` in
+    dark mode), HEIC at 0.45, about 115 KB each), one at a time in the background, into `offline-map-pictures-4/` in
     account storage, up to 250 places, least recently used out. Offline, place pages and photo cards that would show
     the live map show that picture instead (`OfflineMapPicture`).
   - Wikipedia blurbs are kept on the phone for a month (a page with no article for three days), in

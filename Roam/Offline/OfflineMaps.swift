@@ -37,7 +37,7 @@ final class OfflineMaps {
     }
 
     private nonisolated static func folder(_ storage: AccountStorage, userID: UUID) -> URL {
-        storage.directory(for: userID).appendingPathComponent("offline-map-pictures-3", isDirectory: true)
+        storage.directory(for: userID).appendingPathComponent("offline-map-pictures-4", isDirectory: true)
     }
 
     private nonisolated static func file(_ folder: URL, _ coordinate: CLLocationCoordinate2D, dark: Bool) -> URL {
@@ -65,7 +65,7 @@ final class OfflineMaps {
         let storage = storage
         let folder = Self.folder(storage, userID: userID)
         // Earlier versions' pictures (colour with hand-drawn pins, then red markers).
-        for old in ["offline-maps", "offline-map-pictures", "offline-map-pictures-2", "offline-map-pictures-colour-preview"] {
+        for old in ["offline-maps", "offline-map-pictures", "offline-map-pictures-2", "offline-map-pictures-3", "offline-map-pictures-colour-preview"] {
             try? FileManager.default.removeItem(at: storage.directory(for: userID).appendingPathComponent(old, isDirectory: true))
         }
         var made = 0
@@ -102,7 +102,11 @@ final class OfflineMaps {
         options.pointOfInterestFilter = .includingAll
         options.traitCollection = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
         let snapshot = try await MKMapSnapshotter(options: options).start()
-        let marker = await marker(symbol: spot.symbol, dark: dark)
+        // Never a picture without its marker: skipped now, it's drawn on the next save.
+        guard let marker = await marker(symbol: spot.symbol, dark: dark) else {
+            Log.error("offline.map_marker_blank")
+            return
+        }
         let point = snapshot.point(for: spot.coordinate)
         try await Task.detached(priority: .utility) {
             guard let picture = composite(snapshot.image, marker: marker, at: point),
@@ -124,6 +128,7 @@ final class OfflineMaps {
         // Only a handful of symbols are used, so each marker is drawn once and reused.
         let cacheKey = "\(symbol)-\(dark)"
         if let cached = markers[cacheKey] { return cached }
+        // A blank capture isn't kept, so the next picture tries again.
         guard let drawn = drawMarker(symbol: symbol, dark: dark) else { return nil }
         markers[cacheKey] = drawn
         return drawn
@@ -176,23 +181,29 @@ final class OfflineMaps {
 
     /// Drops the faint see-through parts a marker picks up when captured off the map (a pale box under it), keeping the
     /// solid marker and its white ring.
-    @MainActor private static func solidOnly(_ image: UIImage) -> UIImage {
-        guard let cgImage = image.cgImage else { return image }
+    @MainActor private static func solidOnly(_ image: UIImage) -> UIImage? {
+        guard let cgImage = image.cgImage else { return nil }
         let width = cgImage.width, height = cgImage.height
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                       space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-              let pixels = context.data?.bindMemory(to: UInt8.self, capacity: width * height * 4) else { return image }
+              let pixels = context.data?.bindMemory(to: UInt8.self, capacity: width * height * 4) else { return nil }
         context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
-        for index in stride(from: 0, to: width * height * 4, by: 4) where pixels[index + 3] < 110 {
-            pixels[index] = 0; pixels[index + 1] = 0; pixels[index + 2] = 0; pixels[index + 3] = 0
+        var solid = 0
+        for index in stride(from: 0, to: width * height * 4, by: 4) {
+            if pixels[index + 3] < 110 {
+                pixels[index] = 0; pixels[index + 1] = 0; pixels[index + 2] = 0; pixels[index + 3] = 0
+            } else {
+                solid += 1
+            }
         }
-        guard let cleaned = context.makeImage() else { return image }
+        // Next to nothing solid: the capture came out blank.
+        guard solid > width * height / 30, let cleaned = context.makeImage() else { return nil }
         return UIImage(cgImage: cleaned, scale: image.scale, orientation: .up)
     }
 
     /// The map in black and white, with the marker's tip on the place.
-    private nonisolated static func composite(_ map: UIImage, marker: UIImage?, at point: CGPoint) -> UIImage? {
+    private nonisolated static func composite(_ map: UIImage, marker: UIImage, at point: CGPoint) -> UIImage? {
         guard let input = CIImage(image: map) else { return nil }
         let mono = input.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
         guard let grey = CIContext().createCGImage(mono, from: input.extent) else { return nil }
@@ -200,7 +211,6 @@ final class OfflineMaps {
         format.scale = map.scale
         return UIGraphicsImageRenderer(size: map.size, format: format).image { context in
             UIImage(cgImage: grey, scale: map.scale, orientation: .up).draw(in: CGRect(origin: .zero, size: map.size))
-            guard let marker else { return }
             // A soft shadow so the marker sits on the map (its own was stripped with the off-map smudge).
             context.cgContext.setShadow(offset: CGSize(width: 0, height: 1.5), blur: 4, color: UIColor.black.withAlphaComponent(0.3).cgColor)
             marker.draw(at: CGPoint(x: point.x - marker.size.width / 2, y: point.y - marker.size.height))
