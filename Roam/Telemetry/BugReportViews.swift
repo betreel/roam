@@ -186,6 +186,12 @@ struct BugReportSheet: View {
                             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { noteFrame = $0 }
                             .accessibilityIdentifier("bug-report-text")
                         attachmentSection
+                        // Reports become public GitHub issues (see docs/telemetry.md), so say so before Send.
+                        Text("Reports are posted publicly on Roam's GitHub page so we can fix them. Your name and email aren't included, but screenshots show as they are.")
+                            .font(.footnote)
+                            .foregroundStyle(Roam.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("bug-report-public-note")
                         if let error { Text(error).font(.footnote).foregroundStyle(Roam.signal) }
                     }
                 }

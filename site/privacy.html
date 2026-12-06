@@ -27,7 +27,7 @@ footer{margin-top:48px;color:var(--muted);font-size:14px}
 <nav><span class="brand">Roam</span><a href="index.html">Support</a><a href="privacy.html" aria-current="page">Privacy Policy</a><a href="terms.html">Terms of Use</a></nav>
 
 <h1>Privacy Policy</h1>
-<p class="meta">Effective November 12, 2026</p>
+<p class="meta">Effective December 6, 2026</p>
 <p>Roam: Places &amp; Memories ("Roam", "we", "us") helps you remember places you've been, plan trips and share selected experiences with friends. Roam is operated by Daniel Larkin in Ontario, Canada. This policy explains what information Roam handles, why, who it's shared with, and the choices you have. Questions go to <a href="mailto:dxxxx441@gmail.com">dxxxx441@gmail.com</a>.</p>
 
 <h2>Information you give us</h2>
@@ -44,8 +44,24 @@ footer{margin-top:48px;color:var(--muted);font-size:14px}
 <li><strong>Location (optional):</strong> if you allow it, Roam uses your location while the app is open to search and sort places near you. Roam works without it. We don't track your location in the background.</li>
 <li><strong>Photos you choose:</strong> Roam uses the system photo picker, so it only sees the photos you select. Location and other embedded metadata are removed on your device before upload.</li>
 <li><strong>Technical data:</strong> like any internet service, our hosting provider receives your IP address and basic request information when the app connects to it.</li>
+<li><strong>App activity and diagnostics:</strong> see the next section.</li>
 </ul>
-<p>Roam does not include advertising or analytics SDKs, does not track you across other companies' apps or websites, and does not sell your information.</p>
+<p>Roam has no advertising or third-party analytics SDKs. It doesn't track you across other companies' apps or websites, and doesn't sell your information.</p>
+
+<h2>App activity, crashes and performance</h2>
+<p>To find bugs and keep Roam fast, the app records how it's used and how it's performing, and sends that to our own servers (hosted by Supabase). No outside analytics company receives it. It covers:</p>
+<ul>
+<li><strong>What you do in the app:</strong> the screens you open, the buttons you tap (by name, or by where on the screen for unnamed ones), moving between tabs and pages, and some actions, such as saving a log with its score or saving a place while offline.</li>
+<li><strong>Performance:</strong> how long screens, photos and requests take, which of our server functions the app called with their result and size, and daily summaries from iOS (launch time, hangs and memory use).</li>
+<li><strong>Errors and crashes:</strong> the error messages the app shows you, why a request failed, crash and hang reports from iOS with technical details of where the app stopped, and whether the app closed unexpectedly.</li>
+<li><strong>Your device and app:</strong> the app version and build, iOS version, iPhone model and language setting, and whether you're online.</li>
+</ul>
+<p>It doesn't include what you type: notes, comments, messages, search words and passwords are never recorded, and searches are recorded only by length and number of results. It doesn't include your location or your photos.</p>
+<p>This activity is linked to your account. If you sign in partway through using the app, what you did before signing in that time is linked too. If the app can't send it straight away, it stays on your phone (at most a week) until it can.</p>
+
+<h2>Bug reports</h2>
+<p>The bug button at the top of the app lets you send us a report. A report includes what you write, a screenshot of the screen you were on (you can remove it before sending), any other screenshots or recordings you choose from Photos (only when signed in), the screen's name, your app and device details, and the app activity leading up to it, linked to your account.</p>
+<p><strong>Bug reports are published.</strong> So we can track and fix them, each report is posted as an issue in Roam's public code repository on GitHub, which anyone can read. The issue shows what you wrote, your screenshots and links to your recordings, the screen, and your app version, iOS version and iPhone model. It doesn't include your name, handle or email address, and email addresses, phone numbers and internal IDs are removed from what you wrote. Your screenshots appear as they are, so check that they don't show anything you'd rather keep private, such as other people's visits or photos, before you send.</p>
 
 <h2>How we use information</h2>
 <ul>
@@ -53,6 +69,7 @@ footer{margin-top:48px;color:var(--muted);font-size:14px}
 <li>To show your travel history, rankings and plans.</li>
 <li>To personalize suggestions: Roam suggests places and cities from the places you've rated and saved, the kinds of places you tend to like, and what your friends have visited, loved, listed or sent you. Only activity you're allowed to see counts, so Only me visits and blocked people are never used. Ratings shared with Everyone can also count toward places being popular on Roam.</li>
 <li>To share what you post with the audience you choose.</li>
+<li>To find and fix bugs, crashes and slow screens, and to understand which parts of Roam are used, using the app activity and bug reports described above.</li>
 <li>To keep Roam safe: handle reports, enforce our <a href="terms.html">Terms of Use</a> and respond to misuse.</li>
 <li>To answer you when you contact support.</li>
 </ul>
@@ -64,10 +81,11 @@ footer{margin-top:48px;color:var(--muted);font-size:14px}
 <h2>Service providers</h2>
 <p>We use these providers to run Roam. They process information only to provide their service to us or to you:</p>
 <ul>
-<li><strong>Supabase</strong> hosts accounts, the database and photos (servers in the United States).</li>
+<li><strong>Supabase</strong> hosts accounts, the database, photos, app activity and bug reports (servers in the United States).</li>
 <li><strong>Apple</strong> provides Sign in with Apple, maps and place search (MapKit). Map and search requests go from your device to Apple under <a href="https://www.apple.com/legal/privacy/">Apple's privacy policy</a>.</li>
 <li><strong>Google Places</strong> supplies some place details and photos. Our server sends Google the place's name and location, not your identity.</li>
 <li><strong>Wikipedia (Wikimedia Foundation)</strong> supplies some city and place images, requested directly from your device.</li>
+<li><strong>GitHub</strong> hosts Roam's public code repository, where bug reports are published as described above.</li>
 </ul>
 <p>Your information may be processed outside your country, including in the United States.</p>
 
@@ -75,7 +93,8 @@ footer{margin-top:48px;color:var(--muted);font-size:14px}
 <p>Plan with AI builds a trip-planning prompt on your device from your taste answers and places you liked. You can edit and copy it, and open ChatGPT or Claude. Nothing is sent to those services unless you paste or submit it there yourself, under their own privacy policies.</p>
 
 <h2>Retention and deletion</h2>
-<p>We keep your information while your account exists. You can edit or delete visits, photos, lists and profile details at any time. <strong>Settings › Delete account</strong> hides your profile and signs you out immediately, then permanently deletes your account, visits, photos, lists, friends, likes, comments, posts and other data. If you used Sign in with Apple, we also revoke Roam's access to your Apple sign-in. Reports you filed are kept as moderation records without your identity. Short-lived server logs and backups held by our hosting provider expire on their normal schedule. Anything you or others already copied or shared outside Roam can't be recalled.</p>
+<p>We keep your information while your account exists. You can edit or delete visits, photos, lists and profile details at any time. <strong>Settings › Delete account</strong> hides your profile and signs you out immediately, then permanently deletes your account, visits, photos, lists, friends, likes, comments, posts and other data. If you used Sign in with Apple, we also revoke Roam's access to your Apple sign-in. Reports you filed are kept as moderation records without your identity.</p>
+<p>App activity is deleted after 30 days. The record of each app session (your device and app details) and your bug reports are kept while your account exists and are deleted with it. Screenshots and recordings you attached to bug reports, and the bug reports already published on GitHub, aren't removed automatically when you delete your account: email us and we'll delete them. Activity from while you were signed out isn't tied to an account; its session record is kept without one. Short-lived server logs and backups held by our hosting provider expire on their normal schedule. Anything you or others already copied or shared outside Roam can't be recalled.</p>
 
 <h2>Your rights</h2>
 <p>Depending on where you live, you may have the right to access, correct, delete or get a copy of your information, or to object to some uses. Most of this can be done in the app. For anything else, email <a href="mailto:dxxxx441@gmail.com">dxxxx441@gmail.com</a> and we'll respond within 30 days. You may also complain to your local privacy regulator (in Canada, the Office of the Privacy Commissioner).</p>

@@ -195,6 +195,20 @@ access token in `GITHUB_TOKEN` works in place of the app (issues then show as yo
 Issues get the `bug` and `user-reported-bug` labels. Create `user-reported-bug` in the repo once (Issues → Labels),
 because the app can only add labels that already exist.
 
+## Privacy
+
+Telemetry is disclosed in the privacy policy (`site/privacy.html`, "App activity, crashes and performance" and
+"Bug reports"), the in-app Privacy and Support pages (`HelpViews.swift`), the Report a bug sheet's footnote, the
+privacy manifest (`Roam/Support/PrivacyInfo.xcprivacy`) and the App Store privacy label (`docs/app-store-review.md`).
+When you log something new, check it still fits what those say:
+
+- Never what people type, their location or photo contents. Logging any of these needs the label, manifest and policy
+  changed first.
+- A new kind of data, or a new place it goes (another service, a public page), changes all of them together.
+- Bug report issues are public. Anything added to an issue must leave out who sent it.
+- Account deletion removes `app_sessions`, `app_events` and `bug_reports` rows (they cascade from the user), but not
+  files in the `bug-reports` bucket or published GitHub issues. The policy says so and offers removal by email.
+
 ## Why not a hosted tool
 
 Sentry (crashes, traces, breadcrumbs) or PostHog (product analytics and session replay) would give dashboards and
