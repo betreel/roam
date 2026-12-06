@@ -184,7 +184,7 @@ struct FollowListView: View {
                 EmptyStateView(systemImage: "person.2.slash", title: "Couldn't load this list", message: error,
                                primaryTitle: "Try again", primaryAction: { Task { await model.load(query: "") } })
             }
-        } else if model.rows.isEmpty {
+        } else if model.rows.allSatisfy(\.isSelf) {
             ScrollView {
                 VStack { emptyState(model) }
                     .accessibilityElement(children: .contain)
@@ -196,8 +196,9 @@ struct FollowListView: View {
                 Section {
                     if let error = model.error { InlineRetryView(message: error) { Task { await model.load(query: "") } } }
                     if let error = model.actionError { Text(error).foregroundStyle(Theme.disliked) }
-                    ForEach(model.rows) { row in
-                        MemberRowView(member: row.member, subtitle: row.friendState == .received && !row.isSelf ? "Wants to be friends" : nil,
+                    // Not you: on a friend's list you'd only be looking at yourself.
+                    ForEach(model.rows.filter { !$0.isSelf }) { row in
+                        MemberRowView(member: row.member, subtitle: row.friendState == .received ? "Wants to be friends" : nil,
                                       followState: followState(row, model: model),
                                       onOpen: { router.push(.member(row.id)) },
                                       onToggleFollow: { Task { await model.apply(row.friendState.primaryAction, to: row) } })

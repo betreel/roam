@@ -78,7 +78,7 @@ struct PlaceBrowserView: View {
             // Offline, the saved black-and-white picture of the place's map, its marker just above the card (the live map as a
             // last resort).
             if !connection.isOnline, let place = currentPlace, place.id == id {
-                OfflineMapPicture(coordinate: place.coordinate, lift: 12) { map }
+                OfflineMapPicture(coordinate: place.coordinate, lift: 12, nudgesWhenTouched: true) { map }
                     .ignoresSafeArea()
             } else {
                 map

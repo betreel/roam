@@ -49,7 +49,7 @@ when you change a screen. `docs/design-language.md` covers how they look.
     is left out until the connection is back. Screens that already have something keep it.
   - A saved place's map still shows offline: a picture of the map saved in the background (light or dark to match the
     phone), in black and white so it reads as a still picture, with Apple's black marker on the place (white in dark mode). It doesn't move or
-    zoom; the live map comes back with the connection.
+    zoom (trying gives the offline circle a brief red glow); the live map comes back with the connection.
 - **Profile:** your profile and Settings are on the Profile tab; there's no picture at the top of the other tabs.
 - **Bug button (beta):** a red circle with a bug is the right-most button at the top of every page. That covers the
   tab pages, everything pushed on them, welcome, sign-in and setup. It snaps the screen, then opens **Report a bug**
@@ -161,7 +161,7 @@ already shades a piece green or blue.
   it was logged with is kept) and adds the ranking to that visit. One the server turned down says why, with Remove.
   Tapping a row opens the place.
 - **A card of rows**, each with its icon in the colour of the round buttons:
-  - **Friends:** on your own, Add friends (requests, then your friends); on someone else's, a plain list of their friends.
+  - **Friends:** on your own, Add friends (requests, then your friends); on someone else's, a plain list of their friends (not including you).
   - **Lists** on your own (your Wishlist first, then your lists). On someone else's, Lists opens the lists they've shared
     with you ("No lists yet" when there are none).
   - **Passport:** opens their passport (see below). Anyone's opens; it counts only logs whose audience includes you.

@@ -157,14 +157,38 @@ final class OfflineMaps {
         view.setNeedsLayout()
         view.layoutIfNeeded()
         view.layer.displayIfNeeded()
+        // No shadows: captured off the map they smudge under the marker.
+        func clearShadows(_ layer: CALayer) {
+            layer.shadowOpacity = 0
+            layer.sublayers?.forEach(clearShadows)
+        }
+        clearShadows(view.layer)
         CATransaction.flush()
         let bounds = view.bounds.insetBy(dx: -6, dy: -6)
         guard !bounds.isEmpty else { return nil }
         let format = UIGraphicsImageRendererFormat()
         format.opaque = false
-        return UIGraphicsImageRenderer(bounds: bounds, format: format).image { _ in
+        let captured = UIGraphicsImageRenderer(bounds: bounds, format: format).image { _ in
             view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
         }
+        return solidOnly(captured)
+    }
+
+    /// Drops the faint see-through parts a marker picks up when captured off the map (a pale box under it), keeping the
+    /// solid marker and its white ring.
+    @MainActor private static func solidOnly(_ image: UIImage) -> UIImage {
+        guard let cgImage = image.cgImage else { return image }
+        let width = cgImage.width, height = cgImage.height
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let pixels = context.data?.bindMemory(to: UInt8.self, capacity: width * height * 4) else { return image }
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+        for index in stride(from: 0, to: width * height * 4, by: 4) where pixels[index + 3] < 110 {
+            pixels[index] = 0; pixels[index + 1] = 0; pixels[index + 2] = 0; pixels[index + 3] = 0
+        }
+        guard let cleaned = context.makeImage() else { return image }
+        return UIImage(cgImage: cleaned, scale: image.scale, orientation: .up)
     }
 
     /// The map in black and white, with the marker's tip on the place.
@@ -205,9 +229,13 @@ struct OfflineMapPicture<Fallback: View>: View {
     let coordinate: CLLocationCoordinate2D
     /// Moves the map (and its marker) up by this much, as the live map does to keep clear of a card's text.
     var lift: CGFloat = 0
+    /// Where the map would normally move (a place page): dragging or pinching it pulses the offline circle.
+    var nudgesWhenTouched = false
     @ViewBuilder var fallback: () -> Fallback
 
     @Environment(AppServices.self) private var services
+    @Environment(ConnectionMonitor.self) private var connection
+    @State private var nudged = false
     @Environment(\.colorScheme) private var scheme
     @State private var image: UIImage?
     @State private var looked = false
@@ -234,7 +262,19 @@ struct OfflineMapPicture<Fallback: View>: View {
             image = await services.offlineMaps.image(for: coordinate, dark: scheme == .dark)
             looked = true
         }
-        .allowsHitTesting(false)
+        .allowsHitTesting(nudgesWhenTouched)
+        .contentShape(Rectangle())
+        // Once per touch: a drag or a pinch says it can't move, by pulsing the offline circle.
+        .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in nudgeOnce() }.onEnded { _ in nudged = false },
+                             including: nudgesWhenTouched ? .all : .none)
+        .simultaneousGesture(MagnifyGesture().onChanged { _ in nudgeOnce() }.onEnded { _ in nudged = false },
+                             including: nudgesWhenTouched ? .all : .none)
         .accessibilityLabel("Map of where it is, saved for offline")
+    }
+
+    private func nudgeOnce() {
+        guard !nudged else { return }
+        nudged = true
+        connection.nudge()
     }
 }
