@@ -88,8 +88,9 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
                     if new <= 40 || new < old - 4 { if pageBarsHidden { withAnimation(.easeOut(duration: 0.2)) { pageBarsHidden = false } } }
                     else if new > old && !pageBarsHidden { withAnimation(.easeOut(duration: 0.2)) { pageBarsHidden = true } }
                 }
-                // As soon as the page moves, the buttons float on the fade, not on the page's text.
-                if pageScrolled && !pageBarsHidden {
+                // Scrolled back up partway, the buttons and the name float on the fade, not on the page's text. Not in the
+                // first stretch of a scroll, where the buttons are about to hide (it flashed as a band).
+                if pageScrolledPastTitle && !pageBarsHidden {
                     ScrolledTitleFade(depth: Theme.Spacing.xl).transition(.opacity).allowsHitTesting(false)
                 }
             }
@@ -97,9 +98,11 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
             .onChange(of: proxy.safeAreaInsets.top) { _, top in pageTopInset = max(pageTopInset, top) }
         }
         .toolbarVisibility(pageBarsHidden ? .hidden : .automatic, for: .navigationBar)
+        // No bar background or edge line of the system's own: the fade does that job.
+        .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(headerLabel).font(.headline).foregroundStyle(pageScrolled ? .white : Roam.ink).lineLimit(1)
+                Text(headerLabel).font(.headline).foregroundStyle(.white).lineLimit(1)
                     .opacity(pageScrolledPastTitle ? 1 : 0).accessibilityHidden(!pageScrolledPastTitle)
             }
         }
