@@ -91,20 +91,30 @@ extension View {
     func bugReportToolbar() -> some View { modifier(TopBarTrailingItems()) }
 }
 
-/// The offline circle (the same 40pt one as Discover's and Friends'), then the bug button, right-most.
+/// The offline circle (the same 48pt one as Discover's and Friends'), then the bug button, right-most.
+/// Only there when it has something to show: an empty slot would still push the page's own buttons (a trip's bin) in
+/// from the edge.
 private struct TopBarTrailingItems: ViewModifier {
+    @Environment(ConnectionMonitor.self) private var connection
+
     func body(content: Content) -> some View {
         content.toolbar {
-            if #available(iOS 26.0, *) {
-                ToolbarSpacer(.fixed, placement: .primaryAction)
-                ToolbarItem(placement: .primaryAction) {
-                    HStack(spacing: Theme.Spacing.s) { OfflineIndicator(); BugReportButton() }
-                }
-                .sharedBackgroundVisibility(.hidden)
-            } else {
-                ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: Theme.Spacing.s) { OfflineIndicator(); BugReportButton() }
-                }
+            if !connection.isOnline || Telemetry.shared.bugReportsEnabled {
+                items
+            }
+        }
+    }
+
+    @ToolbarContentBuilder private var items: some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+            ToolbarItem(placement: .primaryAction) {
+                HStack(spacing: Theme.Spacing.s) { OfflineIndicator(); BugReportButton() }
+            }
+            .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: Theme.Spacing.s) { OfflineIndicator(); BugReportButton() }
             }
         }
     }
