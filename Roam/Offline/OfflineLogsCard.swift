@@ -40,6 +40,8 @@ struct OfflineLogsCard: View {
             switch log.state {
             case .waiting:
                 Image(systemName: "wifi.slash").font(.subheadline).foregroundStyle(Roam.inkMuted).accessibilityHidden(true)
+                    // In from the edge, about where the Rank bubble's middle sits on a sent log.
+                    .padding(.trailing, Theme.Spacing.l)
             case .needsRanking:
                 Button("Rank") { rank(log) }
                     .buttonStyle(PillButtonStyle(tint: PlaceState.visited.markerColor))
