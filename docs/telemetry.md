@@ -206,8 +206,10 @@ When you log something new, check it still fits what those say:
   changed first.
 - A new kind of data, or a new place it goes (another service, a public page), changes all of them together.
 - Bug report issues are public. Anything added to an issue must leave out who sent it.
-- Account deletion removes `app_sessions`, `app_events` and `bug_reports` rows (they cascade from the user), but not
-  files in the `bug-reports` bucket or published GitHub issues. The policy says so and offers removal by email.
+- Account deletion removes `app_sessions`, `app_events` and `bug_reports` rows (they cascade from the user) and the
+  member's folder in the `bug-reports` bucket (queued for the Storage cleanup worker; the job stays open until it's
+  empty). Published GitHub issues, their committed attachments and the `issues/` copies in the bucket stay. The policy
+  says so and offers removal by email.
 
 ## Why not a hosted tool
 
