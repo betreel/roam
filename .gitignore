@@ -22,3 +22,6 @@ supabase/.temp/
 !.env.beta.example
 # MobileBuildMCP local state
 .mobilebuildmcp/
+# Python
+__pycache__/
+*.pyc
