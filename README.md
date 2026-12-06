@@ -1,11 +1,21 @@
 # Roam
 
+**[Wiki](https://github.com/betreel/roam/wiki) · [Releases](https://github.com/betreel/roam/releases) · [Project board](https://github.com/orgs/betreel/projects/1) · [Bug reports](https://github.com/betreel/roam/issues?q=label%3Auser-reported-bug) · [Docs](docs/README.md)**
+
 Roam is a social iOS travel app that helps users find places to love through their friends. Users log the places they
 go, and Roam ranks them by asking which they liked more. They can save places they want to go, plan trips with friends,
 see where their friends have been, and get suggestions based on what they and their friends love.
 
 https://github.com/user-attachments/assets/4b126b7c-cc73-4b80-8b01-2865f277be73
 
+
+## Repo organization
+
+- [Wiki](https://github.com/betreel/roam/wiki): our SE 463 deliverables and SE 490 presentations
+- Releases: [Beta](https://github.com/betreel/roam/releases/tag/v1.0.0-beta)
+- [Project board](https://github.com/orgs/betreel/projects/1): each use case, grouped by release and area, linked to its PRs
+- [Bug reports](https://github.com/betreel/roam/issues?q=label%3Auser-reported-bug): user-reported bugs that get automatically filed by our bug reporter bot
+- [Docs](docs/README.md): how the app works, its screens, design language and backend
 
 ## Key features
 
@@ -24,7 +34,3 @@ open Roam.xcodeproj
 ```
 
 Run the `Roam` scheme on any iPhone simulator. A Debug build opens with sample data, so no backend is needed.
-
-## Learn more
-
-How the app works, its screens, design language and backend setup are in [docs](docs/README.md).
