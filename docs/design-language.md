@@ -176,6 +176,10 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
 - **Coloured row icons** (Profile's rows): `SocialNavigationRow(…, tint:)` puts the symbol in a colour on that colour at
   0.15 opacity, the same colours as the round action buttons: Passport green, Trips blue, Lists yellow, Sent to you indigo
   (as Send), Friends orange (`Roam.friends`).
+- **Offline:** `OfflineIndicator`, a 48pt glass circle (as tall as the search bar) with `wifi.slash` at `.subheadline`, just before every
+  `BugReportButton`, the same on every page (navigation bars included, via `bugReportToolbar()`). It reads
+  `ConnectionMonitor` from the environment and shows nothing while online. `InlineRetryView` retries by
+  itself when the connection comes back; pass `retriesOnReconnect: false` when retrying would redo a change.
 - **Loading:** `SkeletonCards` where photo cards will appear, `SkeletonResults` (places or people) for search results, `SkeletonList` where other rows will. A placeholder has the shape of what replaces it. Errors use
   `InlineRetryView` with Try again.
 - **Reason lines:** a suggestion's card says why in a few words, built by `SuggestionReason` from the server's facts

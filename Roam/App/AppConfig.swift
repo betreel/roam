@@ -60,6 +60,8 @@ struct LaunchOptions: Equatable, Sendable {
     var showComponentCatalog = false
     var initialTab: AppTab?
     var simulateLocation: String?
+    /// Debug-only: start with the connection marked as down (`-roam-offline`), to see the offline banner.
+    var forceOffline = false
     /// Debug-only route pushed after launch (`globe`), for direct visual inspection.
     var initialRoute: String?
 
@@ -89,6 +91,7 @@ struct LaunchOptions: Equatable, Sendable {
         let startingPoint = value(after: "-roam-initial-tab")
         options.initialTab = startingPoint.flatMap(AppTab.init(rawValue:))
         options.simulateLocation = value(after: "-roam-location")
+        options.forceOffline = arguments.contains("-roam-offline")
         options.initialRoute = value(after: "-roam-initial-route")
         // Search, Explore and Profile are screens within Discover, so a test can start on one directly.
         if let startingPoint, ["search", "explore", "profile"].contains(startingPoint) { options.initialRoute = startingPoint }

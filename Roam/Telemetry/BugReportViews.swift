@@ -88,14 +88,23 @@ struct BugReportContext: Identifiable {
 extension View {
     /// Puts the bug button at the right-most end of this page's top bar. Applied once to every tab's pages; pages that
     /// draw their own top row (Discover, Friends) or no bar (welcome, setup, sheets) place a `BugReportButton` there.
-    func bugReportToolbar() -> some View {
-        toolbar {
+    func bugReportToolbar() -> some View { modifier(TopBarTrailingItems()) }
+}
+
+/// The offline circle (the same 40pt one as Discover's and Friends'), then the bug button, right-most.
+private struct TopBarTrailingItems: ViewModifier {
+    func body(content: Content) -> some View {
+        content.toolbar {
             if #available(iOS 26.0, *) {
                 ToolbarSpacer(.fixed, placement: .primaryAction)
-                ToolbarItem(placement: .primaryAction) { BugReportButton() }
-                    .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .primaryAction) {
+                    HStack(spacing: Theme.Spacing.s) { OfflineIndicator(); BugReportButton() }
+                }
+                .sharedBackgroundVisibility(.hidden)
             } else {
-                ToolbarItem(placement: .topBarTrailing) { BugReportButton() }
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: Theme.Spacing.s) { OfflineIndicator(); BugReportButton() }
+                }
             }
         }
     }

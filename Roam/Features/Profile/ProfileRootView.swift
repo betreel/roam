@@ -234,17 +234,58 @@ struct ProfileGlobeView: View {
 
     // MARK: Toolbar
 
+    /// The same round button as the checkmark on a friend's card, filled like the card of rows under it (Friends,
+    /// Lists, Passport) rather than grey. Edit profile is the first row in Settings.
+    private var settingsButton: some View {
+        Button { router.push(.settings) } label: {
+            Image(systemName: "gearshape")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Roam.ink)
+                .frame(width: 36, height: 36)
+                // As `roamCard`: nearly solid on the see-through card, solid once it's fully up.
+                .background(Circle().fill(detent == .full ? Theme.raisedCard : Theme.raisedCard.opacity(0.85)))
+                .frame(minWidth: Theme.minimumHitTarget, minHeight: Theme.minimumHitTarget)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Settings")
+        .tapID("open-settings")
+    }
+
+    private var backAndRecenter: some View {
+        HStack(spacing: 0) {
+            Button { router.selectedTab = .forYou } label: {
+                Image(systemName: "chevron.left").font(.system(size: 14, weight: .medium))
+                    .frame(width: 48, height: OfflineIndicator.size).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Back to Discover")
+            .tapID("myplaces-back")
+            Button { recenterToken += 1 } label: {
+                Image(systemName: "scope").font(.system(size: 14, weight: .medium))
+                    .frame(width: 48, height: OfflineIndicator.size).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Recenter globe")
+            .tapID("recenter-globe")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Roam.ink)
+        .padding(.horizontal, Theme.Spacing.xs)
+        .floatingBubble(Capsule())
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // Back to Discover over the globe on the tab's own page; fully up the tab bar is there instead.
-        if isTabRoot && detent == .half {
-            ToolbarItem(placement: .topBarLeading) {
-                Button { router.selectedTab = .forYou } label: { Image(systemName: "chevron.left") }
-                    .accessibilityLabel("Back to Discover")
-                    .tapID("myplaces-back")
+        // Back to Discover and recenter over the globe on the tab's own page, with the card halfway or lowered all the
+        // way; fully up the tab bar is there instead. A glass pill as tall as the offline circle.
+        if isTabRoot && detent != .full {
+            if #available(iOS 26.0, *) {
+                ToolbarItem(placement: .topBarLeading) { backAndRecenter }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .topBarLeading) { backAndRecenter }
             }
         }
         // Recentring only matters while the globe is in view.
-        if detent != .full {
+        if !isTabRoot && detent != .full {
             ToolbarItem(placement: .topBarLeading) {
                 // A square icon, so on its own (the card swiped away) its glass is a circle like the gear's.
                 Button { recenterToken += 1 } label: { Image(systemName: "scope").frame(width: 24, height: 24) }
@@ -253,13 +294,7 @@ struct ProfileGlobeView: View {
             }
         }
         ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
-        if isSelf {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { router.push(.settings) } label: { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Settings")
-                    .tapID("open-settings")
-            }
-        } else if let value = profile?.profile.value {
+        if !isSelf, let value = profile?.profile.value {
             ToolbarItem(placement: .topBarTrailing) { overflow(value) }
         }
     }
@@ -315,21 +350,10 @@ struct ProfileGlobeView: View {
             HStack(spacing: Theme.Spacing.m) {
                 if let member {
                     AvatarView(member: member, size: 56)
-                    // The handle tucked close under the name; the edit icon level with the name, not the pair.
+                    // The handle tucked close under the name.
                     VStack(alignment: .leading, spacing: -4) {
-                        HStack(spacing: Theme.Spacing.s) {
-                            Text(member.displayName).font(.roamTitle()).foregroundStyle(Roam.ink).lineLimit(1)
-                                .accessibilityAddTraits(.isHeader)
-                            if isSelf {
-                                Button { router.push(.editProfile) } label: {
-                                    Image(systemName: "square.and.pencil").font(.title3.weight(.semibold)).foregroundStyle(Roam.ink)
-                                        .frame(width: 36, height: 32).contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Edit profile")
-                                .tapID("profile-edit")
-                            }
-                        }
+                        Text(member.displayName).font(.roamTitle()).foregroundStyle(Roam.ink).lineLimit(1)
+                            .accessibilityAddTraits(.isHeader)
                         HStack(spacing: Theme.Spacing.xs) {
                             Text("@\(member.handle)").lineLimit(1)
                             if profile?.profile.value?.relationship.isMuted == true {
@@ -344,8 +368,10 @@ struct ProfileGlobeView: View {
                     Circle().fill(Roam.fill).frame(width: 56, height: 56)
                 }
                 Spacer(minLength: 0)
-                // Someone else's friendship button at the right edge, level with their picture.
-                if !isSelf, let value = profile?.profile.value, let model = profile {
+                // Your settings cog, or someone else's friendship button, at the right edge, level with the picture.
+                if isSelf {
+                    settingsButton
+                } else if let value = profile?.profile.value, let model = profile {
                     FollowButton(state: FollowButtonState(value.relationship.friendState, pending: model.followPending),
                                  name: value.member.displayName, checkmarkWhenFriends: true) {
                         Task { if await model.toggleFollow() { changes.markFeedStale() } }

@@ -187,8 +187,7 @@ final class M7ProfileSettingsUITests: RoamUITestCase {
 
     func testEditProfileValidatesKeepsAnInterruptedDraftAndSaves() {
         launch(tab: "profile")
-        waitFor(element("profile-edit"), timeout: 10).tap()
-        waitFor(element("edit-profile"))
+        openEditProfile()
         let name = waitFor(element("edit-profile-name"))
         name.tap()
         name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
@@ -206,19 +205,28 @@ final class M7ProfileSettingsUITests: RoamUITestCase {
         // M7EditProfileModelTests; a multi-line field places the cursor wherever the tap lands.)
         app.terminate()
         launch(tab: "profile", resetState: false)
-        waitFor(element("profile-edit"), timeout: 10).tap()
+        openEditProfile()
         waitFor(element("edit-profile-restored"), timeout: 8)
         XCTAssertEqual(element("edit-profile-name").value as? String, "Maya C")
         capture("m7-17-edit-profile-restored")
         waitFor(app.buttons["edit-profile-save"]).tap()
-        waitFor(element("profile-root"), timeout: 10)
+        // Saving goes back to Settings, whose first row shows the new name.
+        waitFor(element("settings"), timeout: 10)
         waitFor(app.staticTexts["Maya C"].firstMatch, timeout: 10)
-        XCTAssertTrue(text(containing: "Collecting quiet trails").exists, "The untouched bio is kept")
         capture("m7-18-profile-after-edit")
-        waitFor(element("profile-edit")).tap()
+        waitFor(element("settings-edit-profile")).tap()
+        waitFor(element("edit-profile"))
         XCTAssertFalse(element("edit-profile-restored").waitForExistence(timeout: 2), "A saved edit leaves no draft")
+        XCTAssertTrue(text(containing: "Collecting quiet trails").exists, "The untouched bio is kept")
         element("edit-profile-cancel").tap()
-        waitFor(element("profile-root"))
+        waitFor(element("settings"))
+    }
+
+    /// Your profile card's settings cog, then Settings' first row.
+    private func openEditProfile() {
+        waitFor(element("open-settings"), timeout: 10).tap()
+        waitFor(element("settings-edit-profile"), timeout: 10).tap()
+        waitFor(element("edit-profile"))
     }
 
     func testMutedAndBlockedListsUnmuteAndUnblock() {

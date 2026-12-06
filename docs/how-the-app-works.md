@@ -43,6 +43,8 @@ How Roam's data model, backend and code fit together. For every screen and what 
     first, and the Friends and Profile tabs wait for it (at most 3 s) unless they're the open tab (`LaunchOrder`). The
     Friends feed's first page and your places (Profile) are kept the same way. The feed loads once per app open and isn't
     reloaded on switching tabs: only on pull to refresh, after your own changes, or coming back after 10+ minutes.
+  - Offline: `ConnectionMonitor` watches the system's network path. While it's down a no-wifi circle shows at the top
+    right of every page, and when it's back any Try again card on screen reloads itself.
   - Wikipedia blurbs are kept on the phone for a month (a page with no article for three days), in
     `Caches/wikipedia-guides.json`; Discover looks up its first ten cities' blurbs ahead of time.
 - **Set aside, not deleted:** a friend's travel profile, "new this year" and your shared wishlist. The code is all

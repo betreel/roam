@@ -10,6 +10,7 @@ struct RoamApp: App {
     @State private var destinations: DestinationStore
     @State private var activityChanges = ActivityChangeStore()
     @State private var settingsStore: SettingsStore
+    @State private var connection: ConnectionMonitor
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -28,6 +29,7 @@ struct RoamApp: App {
         _router = State(initialValue: AppRouter(initialTab: services.options.initialTab ?? .forYou))
         _destinations = State(initialValue: DestinationStore(storage: services.storage))
         _settingsStore = State(initialValue: SettingsStore(service: services.settings, storage: services.storage))
+        _connection = State(initialValue: ConnectionMonitor(forcedOffline: services.options.forceOffline))
         let largeTitle = UIFont.preferredFont(forTextStyle: .largeTitle)
         if let rounded = largeTitle.fontDescriptor.withSymbolicTraits(.traitBold)?.withDesign(.rounded) {
             UINavigationBar.appearance().largeTitleTextAttributes = [.font: UIFont(descriptor: rounded, size: 0)]
@@ -50,6 +52,7 @@ struct RoamApp: App {
                 .environment(activityChanges)
                 .environment(settingsStore)
                 .environment(services.images)
+                .environment(connection)
                 .tint(Roam.ink)
                 .background(Roam.paper)
                 .onChange(of: scenePhase) { _, phase in

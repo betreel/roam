@@ -69,10 +69,21 @@ struct EmptyStateView: View {
 }
 
 /// Inline, non-blocking error with retry. Retry never clears filters or scroll.
+/// While it's on screen, it tries again by itself when the connection comes back, unless it only dismisses or
+/// would redo a change (`retriesOnReconnect: false`).
 struct InlineRetryView: View {
+    @Environment(ConnectionMonitor.self) private var connection
     let message: String
     var retryTitle = "Try again"
+    var retriesOnReconnect: Bool?
     let retry: () -> Void
+
+    init(message: String, retryTitle: String = "Try again", retriesOnReconnect: Bool? = nil, retry: @escaping () -> Void) {
+        self.message = message
+        self.retryTitle = retryTitle
+        self.retriesOnReconnect = retriesOnReconnect
+        self.retry = retry
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Spacing.m) {
@@ -94,6 +105,11 @@ struct InlineRetryView: View {
         .background(RoundedRectangle(cornerRadius: Theme.cornerRadius).fill(Theme.fineFill.opacity(0.6)))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("inline-error")
+        .onChange(of: connection.reconnects) {
+            guard retriesOnReconnect ?? (retryTitle != "Dismiss") else { return }
+            Log.action("connection.auto_retry")
+            retry()
+        }
     }
 }
 
