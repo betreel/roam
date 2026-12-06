@@ -45,7 +45,9 @@ struct OfflineLogsCard: View {
             case .needsRanking:
                 Button("Rank") { rank(log) }
                     .buttonStyle(PillButtonStyle(tint: PlaceState.visited.markerColor))
+                    // Ranking compares with your list on the server, so it waits for the connection, greyed out.
                     .disabled(!connection.isOnline)
+                    .opacity(connection.isOnline ? 1 : 0.4)
                     .tapID("offline-log-rank")
             case .failed:
                 Button("Remove") { offlineLogs.remove(log.id) }
