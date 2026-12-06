@@ -255,13 +255,13 @@ struct ProfileGlobeView: View {
     private var backAndRecenter: some View {
         HStack(spacing: 0) {
             Button { router.selectedTab = .forYou } label: {
-                Image(systemName: "chevron.left").font(.system(size: 16, weight: .semibold))
+                Image(systemName: "chevron.left").font(.system(size: 14, weight: .medium))
                     .frame(width: 44, height: OfflineIndicator.size).contentShape(Rectangle())
             }
             .accessibilityLabel("Back to Discover")
             .tapID("myplaces-back")
             Button { recenterToken += 1 } label: {
-                Image(systemName: "scope").font(.system(size: 16))
+                Image(systemName: "scope").font(.system(size: 14, weight: .medium))
                     .frame(width: 44, height: OfflineIndicator.size).contentShape(Rectangle())
             }
             .accessibilityLabel("Recenter globe")
