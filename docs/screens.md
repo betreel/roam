@@ -128,7 +128,7 @@ The third tab (it was My Places). There's no profile picture at the top of the t
 Anyone else's profile opens the same way from their name.
 
 A full-screen satellite globe of the person's places (been, then going on your own, then saved), with a swipe-up card
-over it. Places shade their state, province or territory green, blue or yellow (the UK by its four nations; France, Spain, Italy,
+over it. It opens facing their places; with none yet (someone new), it faces their home city. Places shade their state, province or territory green, blue or yellow (the UK by its four nations; France, Spain, Italy,
 Slovenia, Latvia, the Philippines and Azerbaijan by their bigger regions), each with its own border, from far out down to
 about city level; a country too small to have regions in the outlines shades as a whole. Each landmass
 shades on its own, so every island needs a place of its own (Oslo shades mainland Norway, not Svalbard). A whole

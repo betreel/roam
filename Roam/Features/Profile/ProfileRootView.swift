@@ -441,6 +441,13 @@ struct ProfileGlobeView: View {
 
     // MARK: Globe
 
+    /// Where the globe first faces: their places, or with none yet (someone new), their home city rather than the
+    /// middle of the map.
+    private func globeCenter(pins: [PlaceMapItem], homes: [Destination]) -> CLLocationCoordinate2D {
+        if pins.isEmpty, let home = homes.first(where: { $0.latitude != 0 || $0.longitude != 0 }) { return home.coordinate }
+        return PlaceMapItem.startingRegion(pins).center
+    }
+
     /// The Earth, with their countries filled in and their places as dots: green where they've been, blue where you're
     /// going (on your own), yellow what's saved. Spin and zoom it freely.
     @ViewBuilder private var globe: some View {
@@ -452,7 +459,7 @@ struct ProfileGlobeView: View {
                          focusRegion: nil,
                          focusToken: recenterToken,
                          onSelectPin: { pin in if let id = UUID(uuidString: pin.id) { router.push(.experience(id)) } },
-                         globeCenter: PlaceMapItem.startingRegion(pins).center,
+                         globeCenter: globeCenter(pins: pins, homes: places.homeCities),
                          countryTints: tints,
                          pinTints: Dictionary(uniqueKeysWithValues: pins.map { ($0.id.uuidString, UIColor($0.state.markerColor)) }))
                 .mapAccessibility(isSelf ? "Globe of the places you've been, planned and saved" : "Globe of their places",
