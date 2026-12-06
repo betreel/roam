@@ -345,7 +345,8 @@ struct ExperienceDetailView: View {
                                 collapsesHeaderOnScroll: true,
                                 cardHidden: !cardRisen, seeThrough: overMap, locksFull: !connection.isOnline,
                                 rowTitle: AnyView(VStack(alignment: .leading, spacing: 2) {
-                                    Text(summary.name).font(.roamTitle()).foregroundStyle(Roam.ink).lineLimit(1).minimumScaleFactor(0.8)
+                                    // The page's big title, as on a city's or country's page.
+                                    Text(summary.name).font(.roamDisplay(.title)).foregroundStyle(Roam.ink).lineLimit(2).minimumScaleFactor(0.6)
                                         .accessibilityAddTraits(.isHeader)
                                     areaLine(summary)
                                 })) {
