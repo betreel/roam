@@ -440,11 +440,6 @@ struct TripDetailView: View {
                         .tapID("trip-city-\(city.name)")
                         .swipeActions { if own { Button("Delete", role: .destructive) { removeCity(city) }.tint(.red) } }
                 }
-                if cities.isEmpty && countries.isEmpty {
-                    Text("Add a city to start.")
-                        .font(.subheadline).foregroundStyle(Roam.inkMuted)
-                        .accessibilityIdentifier("trip-places-empty")
-                }
                 if own { addCityBubble }
             }
             .listRowBackground(Color.clear)

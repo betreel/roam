@@ -275,7 +275,7 @@ tapping another place or pin swaps the card to it.
   - Swiping a city or country deletes it from the trip.
 - **Visits:** Scroll below the itinerary to see the places logged on the trip, with who went and when. Tap a row to
   open its activity, or the place if it has no activity. This section appears once there's a visit you can see.
-- **Add to trip:** opens the city search.
+- **Add to trip:** opens the city search. A trip with no cities yet shows just this button, with no other prompt.
 
 ## Lists and Sent to you
 
