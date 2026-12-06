@@ -339,6 +339,8 @@ struct TripDetailView: View {
             }
         }
         .roamCard(padding: Theme.Spacing.m)
+        // The same gap under the Visits heading as under People.
+        .padding(.top, Theme.Spacing.s)
     }
 
     /// Just the trip's name and its dates (a friend's trip says whose).
@@ -498,7 +500,24 @@ struct TripDetailView: View {
                 }
             }
         }
-        catch { if detail.value == nil { detail = .failed(error.roamMessage) } else { actionError = error.roamMessage } }
+        catch {
+            // No connection: open the copy of your trip saved with your places (no visits, which aren't kept).
+            if detail.value == nil, error.isConnectionProblem, let saved = savedTrip() {
+                detail = .loaded(saved)
+                let start = saved.summary.startDate?.date(), end = saved.summary.endDate?.date()
+                if start != tripStart || end != tripEnd {
+                    loadingTripDates = true
+                    tripStart = start
+                    tripEnd = end
+                }
+                Log.action("trip.opened_offline")
+            } else if detail.value == nil { detail = .failed(error.roamMessage) } else { actionError = error.roamMessage }
+        }
+    }
+
+    private func savedTrip() -> TripDetail? {
+        guard let me = session.userID else { return nil }
+        return services.storage.read(MyPlacesSnapshot.self, name: "my-places", userID: me)?.details[tripID]
     }
 }
 
