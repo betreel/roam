@@ -60,18 +60,27 @@ final class FeedModel {
     init(service: any FeedService, notifications: any NotificationService,
          fetchPlacePhotos: (([UUID]) async -> Bool)? = nil,
          source: ((String?) async throws -> Page<ActivityItem>)? = nil,
-         saved: SavedFeed? = nil) {
+         saved: SavedFeed? = nil, restoringSaved: Bool = true) {
         self.service = service
         self.notifications = notifications
         self.fetchPlacePhotos = fetchPlacePhotos
         self.load = source ?? { try await service.friendsActivity(cursor: $0) }
         self.saved = saved
         // Opens on last time's posts while the fresh ones load.
-        if let kept = saved?.read(), !kept.isEmpty {
-            items = kept
-            hasLoaded = true
-            Log.action("feed.opened_from_saved", ["items": "\(kept.count)"])
-        }
+        if restoringSaved, let kept = saved?.read() { show(saved: kept) }
+    }
+
+    /// Shows last time's posts, read off the main thread (the Friends tab, built behind Discover at launch).
+    func restoreSaved() async {
+        guard let saved, !hasLoaded, let kept = await saved.readInBackground(), !hasLoaded else { return }
+        show(saved: kept)
+    }
+
+    private func show(saved kept: [ActivityItem]) {
+        guard !kept.isEmpty else { return }
+        items = kept
+        hasLoaded = true
+        Log.action("feed.opened_from_saved", ["items": "\(kept.count)"])
     }
 
     /// Older than this, coming back to the app loads the feed again.
@@ -568,5 +577,6 @@ final class SharedWantsModel {
 /// Reads and writes the feed's first page in the signed-in account's storage, which signing out wipes.
 struct SavedFeed {
     let read: () -> [ActivityItem]?
+    let readInBackground: () async -> [ActivityItem]?
     let write: ([ActivityItem]) -> Void
 }

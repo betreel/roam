@@ -251,7 +251,7 @@ struct ForYouRootView: View {
                 let storage = services.storage
                 let saved = session.userID.map { me in
                     SavedDiscover(read: { storage.read(DiscoverSnapshot.self, name: "discover", userID: me) },
-                                  write: { try? storage.write($0, name: "discover", userID: me) })
+                                  write: { storage.writeInBackground($0, name: "discover", userID: me) })
                 }
                 model = ForYouModel(plans: services.plans, saved: saved)
             }
