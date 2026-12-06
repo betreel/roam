@@ -67,7 +67,8 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
     private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-                header()
+                // The header's parts stay together as on the card (a place's Log, Save and Send sit just under its name).
+                VStack(alignment: .leading, spacing: 2) { header() }
                 content()
             }
             .padding(.horizontal, Theme.Spacing.l)
