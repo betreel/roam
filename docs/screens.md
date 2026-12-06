@@ -83,7 +83,7 @@ when you change a screen. `docs/design-language.md` covers how they look.
 - **Top:** a "Search for places" bar. Scrolling down swaps them for a dark fade with "Discover" centred;
   scrolling back up brings them back.
 - **Body:** "Places we think you'd enjoy", big city photo cards (grey placeholder cards while loading), ranked by Roam
-  (see DECISIONS.md, "Suggestions").
+  (see [decisions.md](decisions.md), "Suggestions").
   - Under each name: the country, then why it's suggested, such as "Portugal · Theo sent you a place here", "On your
     Japan trip", "On Maya's Lisbon list", "Maya loved it here", "Maya has been" or "Popular on Roam".
   - Your homes, cities you've been to and cities you've hidden never show.
