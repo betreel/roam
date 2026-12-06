@@ -68,7 +68,8 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
         if locksFull { page } else { cardOverMap }
     }
 
-    /// Scrolls like Discover: a floating row of buttons instead of the navigation bar. Reading down tucks the row away and
+    /// Scrolls like Discover: a floating row (the page's name at full size, then the offline circle) instead of the
+    /// navigation bar; back is the edge swipe. Reading down tucks the row away and
     /// the name shows small and white on a fade at the top; any move back up brings the row back. The page never changes
     /// size, so nothing under your finger moves.
     private var page: some View {
@@ -89,16 +90,6 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: Theme.Spacing.s) {
-                if isPresented {
-                    Button { dismissPage() } label: {
-                        Image(systemName: "chevron.left").font(.system(size: 17, weight: .medium)).foregroundStyle(Roam.ink)
-                            .frame(width: OfflineIndicator.size, height: OfflineIndicator.size)
-                    }
-                    .buttonStyle(.plain)
-                    .floatingBubble(Circle())
-                    .accessibilityLabel("Back")
-                    .tapID("offline-page-back")
-                }
                 if let rowTitle {
                     rowTitle.frame(maxWidth: .infinity, alignment: .leading)
                 } else {
@@ -124,8 +115,6 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
     }
 
     @State private var pageBarsHidden = false
-    @Environment(\.isPresented) private var isPresented
-    @Environment(\.dismiss) private var dismissPage
 
     private var cardOverMap: some View {
         ZStack(alignment: .bottom) {

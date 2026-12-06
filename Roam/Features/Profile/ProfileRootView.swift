@@ -353,11 +353,13 @@ struct ProfileGlobeView: View {
     /// Offline, the picture and name in the floating row at the top.
     private var rowTitle: AnyView? {
         guard let member = profile?.profile.value?.member else { return nil }
-        return AnyView(HStack(spacing: Theme.Spacing.s) {
-            AvatarView(member: member, size: 36)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(member.displayName).font(.headline).foregroundStyle(Roam.ink).lineLimit(1).accessibilityAddTraits(.isHeader)
-                Text("@\(member.handle)").font(.caption).foregroundStyle(Roam.inkMuted).lineLimit(1)
+        // The same sizes as the header online.
+        return AnyView(HStack(spacing: Theme.Spacing.m) {
+            AvatarView(member: member, size: 56)
+            VStack(alignment: .leading, spacing: -4) {
+                Text(member.displayName).font(.roamTitle()).foregroundStyle(Roam.ink).lineLimit(1).minimumScaleFactor(0.8)
+                    .accessibilityAddTraits(.isHeader)
+                Text("@\(member.handle)").font(.subheadline).foregroundStyle(Roam.inkMuted).lineLimit(1)
             }
         })
     }

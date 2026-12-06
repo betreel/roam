@@ -167,8 +167,9 @@ struct CityPageView: View {
                          floatsWhenPeeking: true, floatingBottomMargin: RoamTabBar.margin, floatingSideMargin: RoamTabBar.sideMargin,
                          collapsesHeaderOnScroll: true, floatingHeight: RoamTabBar.height, headerTapToggles: detent != .peek,
                          locksFull: !connection.isOnline,
-                         rowTitle: AnyView(VStack(alignment: .leading, spacing: 2) {
-                             Text(destination.name).font(.headline).foregroundStyle(Roam.ink).lineLimit(1).accessibilityAddTraits(.isHeader)
+                         rowTitle: AnyView(VStack(alignment: .leading, spacing: 0) {
+                             Text(destination.name).font(.roamDisplay(.title)).foregroundStyle(Roam.ink).lineLimit(1).minimumScaleFactor(0.6)
+                                 .accessibilityAddTraits(.isHeader)
                              CityAreaLine(destination: destination)
                          })) {
             cityMap

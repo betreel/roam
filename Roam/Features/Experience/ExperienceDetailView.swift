@@ -345,7 +345,8 @@ struct ExperienceDetailView: View {
                                 collapsesHeaderOnScroll: true,
                                 cardHidden: !cardRisen, seeThrough: overMap, locksFull: !connection.isOnline,
                                 rowTitle: AnyView(VStack(alignment: .leading, spacing: 2) {
-                                    Text(summary.name).font(.headline).foregroundStyle(Roam.ink).lineLimit(1).accessibilityAddTraits(.isHeader)
+                                    Text(summary.name).font(.roamTitle()).foregroundStyle(Roam.ink).lineLimit(1).minimumScaleFactor(0.8)
+                                        .accessibilityAddTraits(.isHeader)
                                     areaLine(summary)
                                 })) {
             if overMap { Color.clear.allowsHitTesting(false) } else { placeMap(detail) }
