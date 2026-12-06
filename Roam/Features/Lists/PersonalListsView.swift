@@ -284,7 +284,7 @@ private struct ListsContent: View {
         case .idle, .loading:
             ScrollView { SkeletonList(rows: 6).padding(.horizontal) }
         case .failed(let message):
-            ScrollView { InlineRetryView(message: message) { Task { await model.load() } }.padding() }
+            ScrollView { InlineRetryView(message: message, fillsPage: true) { Task { await model.load() } }.padding() }
         case .loaded(let entries):
             let visible = model.visibleEntries
             if entries.isEmpty {

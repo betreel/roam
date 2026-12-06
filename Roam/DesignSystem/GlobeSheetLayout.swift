@@ -68,15 +68,25 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
         if locksFull { page } else { cardOverMap }
     }
 
-    /// Scrolls like Discover: a floating row (the page's name at full size, then the offline circle) instead of the
-    /// navigation bar; back is the edge swipe. Reading down tucks the row away and
-    /// the name shows small and white on a fade at the top; any move back up brings the row back. The page never changes
-    /// size, so nothing under your finger moves.
+    /// A plain page: the top row (the page's name at full size, then the offline circle and bug button) is part of the
+    /// page and scrolls away with it, instead of a navigation bar; back is the edge swipe.
     private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-                // The header's parts stay together as on the card (a place's Log, Save and Send sit just under its name).
-                VStack(alignment: .leading, spacing: 2) { header() }
+                VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                    HStack(spacing: Theme.Spacing.s) {
+                        if let rowTitle {
+                            rowTitle.frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            Spacer(minLength: 0)
+                        }
+                        if let rowTrailing { rowTrailing }
+                        OfflineIndicator()
+                        BugReportButton()
+                    }
+                    // The header's parts stay together as on the card (a place's Log, Save and Send sit just under its name).
+                    VStack(alignment: .leading, spacing: 2) { header() }
+                }
                 content()
             }
             .padding(.horizontal, Theme.Spacing.l)
@@ -84,37 +94,20 @@ struct GlobeSheetLayout<Globe: View, Header: View, Content: View>: View {
             // Clear of the tab bar floating over the bottom.
             .padding(.bottom, Theme.Spacing.xxl + RoamTabBar.reservedHeight)
         }
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { old, new in
-            if new <= 40 || new < old - 4 { if pageBarsHidden { withAnimation(.easeOut(duration: 0.2)) { pageBarsHidden = false } } }
-            else if new > old && !pageBarsHidden { withAnimation(.easeOut(duration: 0.2)) { pageBarsHidden = true } }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            HStack(spacing: Theme.Spacing.s) {
-                if let rowTitle {
-                    rowTitle.frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    Spacer(minLength: 0)
-                }
-                if let rowTrailing { rowTrailing }
-                OfflineIndicator()
-                BugReportButton()
-            }
-            .padding(.horizontal, Theme.Spacing.l)
-            .padding(.bottom, Theme.Spacing.s)
-            .offset(y: pageBarsHidden ? -140 : 0)
-            .opacity(pageBarsHidden ? 0 : 1)
-            .accessibilityHidden(pageBarsHidden)
-            .allowsHitTesting(!pageBarsHidden)
+        // Once the top row has scrolled away, the name sits small and white on the fade at the top (an overlay, so
+        // nothing moves).
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 64 } action: { _, past in
+            withAnimation(.easeOut(duration: 0.15)) { pageScrolledPastRow = past }
         }
         .overlay(alignment: .top) {
-            if pageBarsHidden { ScrolledTitleFade(title: headerLabel).transition(.opacity) }
+            if pageScrolledPastRow { ScrolledTitleFade(title: headerLabel).transition(.opacity) }
         }
         .toolbar(.hidden, for: .navigationBar)
         .background(Roam.paper.ignoresSafeArea())
         .refreshable { await onRefresh() }
     }
 
-    @State private var pageBarsHidden = false
+    @State private var pageScrolledPastRow = false
 
     private var cardOverMap: some View {
         ZStack(alignment: .bottom) {

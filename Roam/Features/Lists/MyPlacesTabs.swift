@@ -121,7 +121,7 @@ struct TripsView: View {
                 TripInvitationsCard()
                 switch trips {
                 case .idle, .loading: SkeletonList(rows: 3)
-                case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
+                case .failed(let message): InlineRetryView(message: message, fillsPage: true) { Task { await load() } }
                 case .loaded(let value):
                     section("Upcoming") { UpcomingTripsCard(trips: value, details: details, onNewTrip: { creating = true }) }
                     let today = MyTimeline.today()
@@ -188,7 +188,7 @@ struct WishlistView: View {
                 if let model, model.hasLoaded {
                     WishlistCountries(model: model)
                 } else if let error = model?.error {
-                    InlineRetryView(message: error) { Task { await model?.load() } }
+                    InlineRetryView(message: error, fillsPage: true) { Task { await model?.load() } }
                 } else {
                     SkeletonList(rows: 3)
                 }
@@ -440,7 +440,7 @@ struct TripsWithView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                 switch trips {
                 case .idle, .loading: SkeletonList(rows: 3)
-                case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
+                case .failed(let message): InlineRetryView(message: message, fillsPage: true) { Task { await load() } }
                 case .loaded(let value):
                     let today = MyTimeline.today()
                     let upcoming = value.filter { $0.phase(today: today) != .past }

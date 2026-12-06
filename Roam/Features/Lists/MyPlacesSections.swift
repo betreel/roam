@@ -895,7 +895,7 @@ struct PassportView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
                 switch countries {
                 case .idle, .loading: SkeletonList(rows: 4)
-                case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
+                case .failed(let message): InlineRetryView(message: message, fillsPage: true) { Task { await load() } }
                 case .loaded(let value):
                     stats(value)
                     if value.isEmpty {
@@ -999,7 +999,7 @@ struct PassportCityView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 switch entries {
                 case .idle, .loading: SkeletonList(rows: 4)
-                case .failed(let message): InlineRetryView(message: message) { Task { await load() } }
+                case .failed(let message): InlineRetryView(message: message, fillsPage: true) { Task { await load() } }
                 case .loaded(let value):
                     let items = value.filter { CityMatch.same($0.experience, city.city) }
                         .sorted { ($0.ownerScore?.tenths ?? -1) > ($1.ownerScore?.tenths ?? -1) }

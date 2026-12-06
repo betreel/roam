@@ -94,7 +94,7 @@ struct ReceivedSharesView: View {
                 switch phase {
                 case .idle, .loading: SkeletonList(rows: 3)
                 case .failed(let error):
-                    InlineRetryView(message: error) { Task { await load() } }
+                    InlineRetryView(message: error, fillsPage: true) { Task { await load() } }
                 case .loaded(let shares):
                     if shares.isEmpty {
                         EmptyStateView(systemImage: "paperplane", title: "Nothing sent yet",
@@ -421,7 +421,7 @@ struct SharedBetweenView: View {
                 Group {
                     switch phase {
                     case .idle, .loading: SkeletonList(rows: 3)
-                    case .failed(let error): InlineRetryView(message: error) { Task { await load() } }
+                    case .failed(let error): InlineRetryView(message: error, fillsPage: true) { Task { await load() } }
                     case .loaded(let shares):
                         if shares.isEmpty {
                             EmptyStateView(systemImage: "paperplane", title: "Nothing shared yet",
