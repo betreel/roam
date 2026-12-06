@@ -10,7 +10,7 @@ its original CLI-compatible history entry commit together. No fixtures or seeds 
     python3 -I scripts/deploy-beta.py check       # health, buckets, migrations, Auth and functions
     python3 -I scripts/deploy-beta.py deploy      # migrate, then functions, then check
 
-Edge function secrets (GITHUB_TOKEN, GOOGLE_PLACES_KEY, ...) are set in the dashboard, never here.
+Edge function secrets (GITHUB_APP_PRIVATE_KEY, GOOGLE_PLACES_KEY, ...) are set in the dashboard, never here.
 """
 import argparse
 import json

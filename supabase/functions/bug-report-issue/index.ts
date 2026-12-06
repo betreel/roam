@@ -1,19 +1,24 @@
 // Opens a GitHub issue for a bug report the caller just sent.
 //
 // The app calls this with the report's id right after submit_bug_report. It reads the report with the service role and
-// opens an issue in GITHUB_REPO ("owner/name") with GITHUB_TOKEN (a fine-grained token with Issues: read and write on
-// that repo only). Without those two secrets it does nothing, and the report is still saved for the team to read in SQL.
+// opens an issue in GITHUB_REPO ("owner/name") as the Roam Bug Reporter GitHub app (GITHUB_APP_ID and
+// GITHUB_APP_PRIVATE_KEY; see github-app.mjs), so the issue is the bot's, not a person's. GITHUB_TOKEN, a personal access
+// token, works in their place for local testing. Without them it does nothing, and the report is still saved for the
+// team to read in SQL.
 //
 // The repo is public, so the issue has what helps fix the bug and nothing that identifies the tester:
 //   in:  their description, the screenshots (shown inline) and recordings (linked), app, iOS and device, the screen,
 //        and the SQL that lists the steps before the report (the steps themselves stay in Supabase)
 //   out: who sent it, emails and phone numbers
 import { issueTitle, scrub } from "./scrub.mjs";
+import { githubToken } from "./github-app.mjs";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
 const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const token = Deno.env.get("GITHUB_TOKEN");
+const appId = Deno.env.get("GITHUB_APP_ID");
+const privateKey = Deno.env.get("GITHUB_APP_PRIVATE_KEY");
+const personalToken = Deno.env.get("GITHUB_TOKEN");
 const repo = Deno.env.get("GITHUB_REPO");
 // Attachment links last a year, so the pictures keep showing in the issue.
 const linkLifetime = 60 * 60 * 24 * 365;
@@ -31,8 +36,11 @@ async function rest(path: string) {
 }
 
 // Screenshots and recordings are committed here so the issue can show them. A branch of their own: it never touches
-// main. Needs the token to have Contents: read and write as well as Issues.
+// main. Needs the app (or token) to have Contents: read and write as well as Issues.
 const attachmentsBranch = Deno.env.get("GITHUB_ATTACHMENTS_BRANCH") ?? "bug-report-attachments";
+
+// Set at the start of each request: the app's installation token, which GitHub renews hourly.
+let token: string | null = null;
 
 async function github(path: string, init: RequestInit = {}) {
   return await fetch(`https://api.github.com/repos/${repo}/${path}`, {
@@ -102,7 +110,7 @@ Deno.serve(async request => {
   if (request.method !== "POST") return json({ message: "Use POST." }, 405);
   const authorization = request.headers.get("authorization");
   if (!authorization?.startsWith("Bearer ")) return json({ message: "Sign in again." }, 401);
-  if (!token || !repo) return json({ skipped: "GitHub isn't set up." });
+  if (!repo || !((appId && privateKey) || personalToken)) return json({ skipped: "GitHub isn't set up." });
 
   let reportId: unknown;
   try { reportId = (await request.json())?.reportId; } catch { return json({ message: "Invalid request." }, 400); }
@@ -117,6 +125,7 @@ Deno.serve(async request => {
     const [report] = await rest(`bug_reports?id=eq.${reportId}&select=*`);
     if (!report || report.user_id !== user.id) return json({ message: "Not found." }, 404);
     if (report.github_issue_url) return json({ url: report.github_issue_url });
+    token = await githubToken({ appId, privateKey, personalToken, repo });
 
     let attachment = "";
     const files = (report.attachments ?? []) as Array<{ path: string; kind: string }>;
