@@ -56,8 +56,8 @@ struct OfflineLogsCard: View {
 
     private func subtitle(_ log: OfflineLog) -> String {
         switch log.state {
-        case .waiting: return "Logged offline · sends when you're back online"
-        case .needsRanking: return "Logged · not ranked yet"
+        case .waiting: return "Uploads when you're back online"
+        case .needsRanking: return "Logged"
         case .failed(let message): return message
         }
     }

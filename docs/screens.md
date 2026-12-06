@@ -158,8 +158,8 @@ already shades a piece green or blue.
   checkmark that asks before removing them). Muted shows after their handle.
 - **Bio**, when there is one.
 - **Logged offline** (your own, only while there are any): each log saved with no connection, as the standard row.
-  Waiting ones say "Logged offline · sends when you're back online" with a no-wifi mark; once sent, one saved with a
-  feeling says "Logged · not ranked yet" with a green Rank bubble, which opens straight into the comparisons (the feeling
+  Waiting ones say "Uploads when you're back online" with a no-wifi mark; once sent, one saved with a
+  feeling says "Logged" with a green Rank bubble, which opens straight into the comparisons (the feeling
   it was logged with is kept) and adds the ranking to that visit. One the server turned down says why, with Remove.
   Tapping a row opens the place.
 - **A card of rows**, each with its icon in the colour of the round buttons:
