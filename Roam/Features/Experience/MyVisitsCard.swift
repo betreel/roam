@@ -109,7 +109,8 @@ struct SwipeToDelete<Content: View>: View {
                 .offset(x: offset)
         }
         .clipped()
-        .simultaneousGesture(
+        // Outranks the row once the finger moves, so a swipe never also opens the row it slid along with.
+        .highPriorityGesture(
             DragGesture(minimumDistance: 16)
                 .onChanged { value in
                     guard !disabled else { return }

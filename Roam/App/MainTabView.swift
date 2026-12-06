@@ -162,8 +162,9 @@ struct RoamTabBar: View {
         .padding(4)
         .frame(height: Self.height)
         .floatingBubble(Capsule())
-        // Swiping up on the bar asks the open tab to bring up its card (Profile, when its card is swiped away).
-        .simultaneousGesture(DragGesture(minimumDistance: 6)
+        // Swiping up on the bar asks the open tab to bring up its card (Profile, when its card is swiped away). A swipe
+        // isn't also a tap on the tab it started on.
+        .highPriorityGesture(DragGesture(minimumDistance: 6)
             .onChanged { value in
                 // The swiped-away card follows the finger up from the bar.
                 guard abs(value.translation.height) > abs(value.translation.width) else { return }
