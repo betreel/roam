@@ -92,10 +92,14 @@ extension View {
         toolbar {
             if #available(iOS 26.0, *) {
                 ToolbarSpacer(.fixed, placement: .primaryAction)
-                ToolbarItem(placement: .primaryAction) { BugReportButton() }
-                    .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .primaryAction) {
+                    HStack(spacing: Theme.Spacing.s) { OfflineIndicator(); BugReportButton() }
+                }
+                .sharedBackgroundVisibility(.hidden)
             } else {
-                ToolbarItem(placement: .topBarTrailing) { BugReportButton() }
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: Theme.Spacing.s) { OfflineIndicator(); BugReportButton() }
+                }
             }
         }
     }

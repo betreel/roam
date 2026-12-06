@@ -234,6 +234,20 @@ struct ProfileGlobeView: View {
 
     // MARK: Toolbar
 
+    private var settingsButton: some View {
+        Button { router.push(.settings) } label: {
+            Image(systemName: "gearshape")
+                .font(.body)
+                .foregroundStyle(Roam.ink)
+                .frame(width: OfflineIndicator.size, height: OfflineIndicator.size)
+                .floatingBubble(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Settings")
+        .tapID("open-settings")
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         // Back to Discover over the globe on the tab's own page; fully up the tab bar is there instead.
         if isTabRoot && detent == .half {
@@ -254,10 +268,12 @@ struct ProfileGlobeView: View {
         }
         ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
         if isSelf {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { router.push(.settings) } label: { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Settings")
-                    .tapID("open-settings")
+            // A 40pt glass circle, the same size as the offline and bug circles beside it.
+            if #available(iOS 26.0, *) {
+                ToolbarItem(placement: .topBarTrailing) { settingsButton }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .topBarTrailing) { settingsButton }
             }
         } else if let value = profile?.profile.value {
             ToolbarItem(placement: .topBarTrailing) { overflow(value) }

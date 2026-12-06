@@ -6,7 +6,6 @@ import SwiftUI
 /// and screens can step it aside (a place's card, Explore, My Places until its card is fully up).
 struct MainTabView: View {
     @Environment(AppRouter.self) private var router
-    @Environment(ConnectionMonitor.self) private var connection
     @State private var tabBar = TabBarState()
 
     var body: some View {
@@ -24,14 +23,8 @@ struct MainTabView: View {
                 // Measured from the very bottom of the screen, not the home indicator, so the gaps match.
                 VStack(spacing: Theme.Spacing.s) {
                     Spacer(minLength: 0)
-                    if !connection.isOnline {
-                        OfflineBanner()
-                            .allowsHitTesting(false)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
                     RoamTabBar(selection: $router.selectedTab)
                 }
-                .animation(.spring(duration: 0.35), value: connection.isOnline)
                 .ignoresSafeArea(edges: .bottom)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
