@@ -176,7 +176,7 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
 - **Coloured row icons** (Profile's rows): `SocialNavigationRow(…, tint:)` puts the symbol in a colour on that colour at
   0.15 opacity, the same colours as the round action buttons: Passport green, Trips blue, Lists yellow, Sent to you indigo
   (as Send), Friends orange (`Roam.friends`).
-- **Offline:** `OfflineIndicator`, a 40pt glass circle with `wifi.slash` at `.subheadline`, just before every
+- **Offline:** `OfflineIndicator`, a 48pt glass circle (as tall as the search bar) with `wifi.slash` at `.subheadline`, just before every
   `BugReportButton`, the same on every page (navigation bars included, via `bugReportToolbar()`). It reads
   `ConnectionMonitor` from the environment and shows nothing while online. `InlineRetryView` retries by
   itself when the connection comes back; pass `retriesOnReconnect: false` when retrying would redo a change.

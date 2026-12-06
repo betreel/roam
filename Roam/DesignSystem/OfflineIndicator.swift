@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// A 40pt glass circle with `wifi.slash`, at the top right beside the bug button on every page, while the phone has no
+/// A 48pt glass circle with `wifi.slash`, at the top right beside the bug button on every page, while the phone has no
 /// connection. Nothing to tap; it goes when the connection comes back.
 struct OfflineIndicator: View {
-    /// The same size as the bug button beside it.
-    static let size: CGFloat = 40
+    /// As tall as the search bar beside it (Discover's and Friends' floating rows are 48pt).
+    static let size: CGFloat = 48
 
     @Environment(ConnectionMonitor.self) private var connection
 

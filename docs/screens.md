@@ -142,7 +142,7 @@ already shades a piece green or blue.
 - **Opens halfway.** Swiped all the way down, your own card goes away and the tab bar shows over the globe; tapping
   Profile in the tab bar, or swiping up on the tab bar, brings the card back halfway. Someone else's does the same: swiped all the way down, the tab you
   opened them from (such as Friends) shows, and swiping up on it brings the card back.
-- **Top bar:** on your own, back to Discover and recentre on the left in one 40pt glass pill (the same height as the offline and bug circles), with the card halfway or lowered all the way (fully up, the tab bar is there instead). On someone else's, back and recentre, and More
+- **Top bar:** on your own, back to Discover and recentre on the left in one glass pill as tall as the offline circle, with the card halfway or lowered all the way (fully up, the tab bar is there instead). On someone else's, back and recentre, and More
   (Mute or Unmute, Block, Report) on the right.
 - **Header:** their picture, name and @handle. On your own, a round settings cog (filled like the card of rows under it) sits at the right edge and opens
   Settings (Edit profile is its first row); on anyone else's, their friendship button sits there (Add, Requested or Accept; once you're friends, a round
