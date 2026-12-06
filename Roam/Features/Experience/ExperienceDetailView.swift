@@ -323,6 +323,12 @@ struct ExperienceDetailView: View {
         .onChange(of: connection.reconnects) { _, _ in Task { await reload() } }
         .onChange(of: memoriesModel?.authError) { _, error in if let error { _ = session.handle(error) } }
         .screenIdentifier("experience-detail")
+        // Look Around beside back, while the map shows (not with the card fully up).
+        .toolbar {
+            if let lookAround, sheetDetent != .full {
+                ToolbarItem(placement: .topBarLeading) { lookAroundButton(lookAround) }
+            }
+        }
     }
 
     /// The place on a full-screen map you can move around, with everything about it on a card that swipes up over it.
@@ -330,7 +336,7 @@ struct ExperienceDetailView: View {
         let summary = detail.summary
         return GlobeSheetLayout(detent: $sheetDetent, peekHeight: 150, bottomOverlap: sheetDetent == .full ? RoamTabBar.reservedHeight + 16 : 0, headerLabel: summary.name,
                                 headerIdentifier: "detail-sheet-header", onRefresh: { await reload() }, floatsWhenPeeking: true,
-                                mapAccessory: lookAround.map { scene in AnyView(lookAroundButton(scene)) }, collapsesHeaderOnScroll: true,
+                                collapsesHeaderOnScroll: true,
                                 cardHidden: !cardRisen, seeThrough: overMap) {
             if overMap { Color.clear.allowsHitTesting(false) } else { placeMap(detail) }
         } header: {
@@ -495,16 +501,9 @@ struct ExperienceDetailView: View {
         return "Report a problem"
     }
 
-    /// Apple's street-level view of the spot, from a binoculars button on the map.
+    /// Apple's street-level view of the spot, from a binoculars button in the top bar beside back.
     private func lookAroundButton(_ scene: MKLookAroundScene) -> some View {
-        Button { showsLookAround = true } label: {
-            Image(systemName: "binoculars.fill")
-                .font(.headline)
-                .foregroundStyle(Roam.ink)
-                .frame(width: 44, height: 44)
-        }
-        .buttonStyle(.plain)
-        .floatingBubble(Circle())
+        Button { showsLookAround = true } label: { Image(systemName: "binoculars.fill") }
         .lookAroundViewer(isPresented: $showsLookAround, initialScene: scene)
         .accessibilityLabel("Look Around")
         .tapID("detail-look-around")

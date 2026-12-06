@@ -245,8 +245,8 @@ the country in view.
 
 ## Place page
 
-A map with the place's pin and a swipe-up card. On the map, Look Around (binoculars) appears when available, and
-tapping another place or pin swaps the card to it.
+A map with the place's pin and a swipe-up card. Look Around (binoculars) sits in the top bar beside back when
+available (not with the card fully up), and tapping another place or pin swaps the card to it.
 
 - **Header:**
   - The name, a grey city chip that opens the city, and Google's rating `★ 4.6 (1.2K)`.
