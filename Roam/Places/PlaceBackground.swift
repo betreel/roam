@@ -128,7 +128,7 @@ struct PlaceThumbnail: View {
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 200
         guard (200..<300).contains(status),
-              let image = maxPixel.map({ SmallImage.decode(data, maxPixel: $0) }) ?? UIImage(data: data) else {
+              let image = await SmallImage.unpack(data, maxPixel: maxPixel) else {
             span.end(["ok": "false", "status": "\(status)"])
             return nil
         }

@@ -26,4 +26,14 @@ enum SmallImage {
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         return UIImage(cgImage: image)
     }
+
+    /// A picture's data unpacked off the main thread, ready to draw: at `maxPixel` (`decode`), or in full when nil. A plain
+    /// `UIImage(data:)` would be unpacked on the main thread the first time it's drawn, holding up the screen.
+    nonisolated static func unpack(_ data: Data, maxPixel: Int?) async -> UIImage? {
+        await Task.detached(priority: .userInitiated) {
+            if let maxPixel { return decode(data, maxPixel: maxPixel) }
+            guard let image = UIImage(data: data) else { return nil }
+            return image.preparingForDisplay() ?? image
+        }.value
+    }
 }
