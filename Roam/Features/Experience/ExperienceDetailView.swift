@@ -564,6 +564,8 @@ struct ExperienceDetailView: View {
                 .accessibilityAction { Task { await openCity(summary) } }
                 .accessibilityLabel("Open \(city)")
                 .accessibilityIdentifier("detail-open-city")
+                // Its rounded end sits a touch left of the name so the two look lined up (optically, not by the pixel).
+                .padding(.leading, -3)
             }
             googleRating(summary)
         }

@@ -930,6 +930,8 @@ struct CityAreaLine: View {
                 }
                 .buttonStyle(.plain)
                 .tapID("city-open-country")
+                // Its rounded end sits a touch left of the name so the two look lined up (optically, not by the pixel).
+                .padding(.leading, -3)
                 if let region = destination.region, !region.isEmpty, region != destination.name {
                     Text(region).font(.subheadline).foregroundStyle(Roam.inkMuted).lineLimit(1)
                 }
