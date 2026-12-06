@@ -166,19 +166,23 @@ the tester:
 
 Ids in the description show as `[id]`.
 
-To turn it on for the hosted beta:
+Issues are opened by the **Roam Bug Reporter** GitHub app, so they show as the bot's, not a team member's. To turn it on
+for the hosted beta:
 
-1. On GitHub, create a fine-grained personal access token that only covers this repository, with **Issues: read and
-   write** and **Contents: read and write**. Contents is for committing attachments to their branch. Protect `main`
-   (Settings → Branches) so the token can't change it.
-2. Run `supabase secrets set GITHUB_TOKEN=… GITHUB_REPO=betreel/roam --project-ref xnjzuotytfzyppubjcfi`
-3. Deploy it with the rest: `python3 -I scripts/deploy-beta.py deploy` (see `docs/hosted-beta.md`)
+1. In the betreel org, go to Settings → Developer settings → GitHub Apps → New GitHub App. Turn the webhook off, and give
+   it **Issues: read and write** and **Contents: read and write**, nothing else. Contents is for committing attachments
+   to their branch. Protect `main` (Settings → Branches) so the app can't change it.
+2. On the app's page, note the App ID, generate a private key (a `.pem` download), and install it on `betreel/roam` only.
+3. Run `supabase secrets set GITHUB_APP_ID=… GITHUB_APP_PRIVATE_KEY="$(base64 -i <key>.pem)" GITHUB_REPO=betreel/roam --project-ref xnjzuotytfzyppubjcfi`,
+   then delete the `.pem`.
+4. Deploy it with the rest: `python3 -I scripts/deploy-beta.py deploy` (see `docs/hosted-beta.md`)
 
-Without those secrets the function does nothing, and the reports are still saved. Locally, put the two values in
+Without those secrets the function does nothing, and the reports are still saved. Locally, a fine-grained personal
+access token in `GITHUB_TOKEN` works in place of the app (issues then show as yours): put it and `GITHUB_REPO` in
 `supabase/functions/.env` and restart Supabase.
 
 Issues get the `bug` and `user-reported-bug` labels. Create `user-reported-bug` in the repo once (Issues → Labels),
-because the token can only add labels that already exist.
+because the app can only add labels that already exist.
 
 ## Why not a hosted tool
 

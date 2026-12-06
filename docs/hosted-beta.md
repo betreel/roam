@@ -83,7 +83,7 @@ python3 -I scripts/deploy-beta.py deploy      # migrate, deploy every function, 
 ```
 
 Or step by step: `migrate`, then `functions` (or `functions bug-report-issue` for just one), then `check`. Function
-secrets (`GITHUB_TOKEN`, `GITHUB_REPO`, `GOOGLE_PLACES_KEY`, the Apple keys) are set in the dashboard under Edge
+secrets (`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_REPO`, `GOOGLE_PLACES_KEY`, the Apple keys) are set in the dashboard under Edge
 Functions → Secrets, never by the script.
 
 Other commands:
