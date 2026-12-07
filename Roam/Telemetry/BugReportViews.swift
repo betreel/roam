@@ -16,9 +16,12 @@ struct BugReportButton: View {
                 report = BugReportContext(screenshot: Self.snapshot(), screen: Telemetry.shared.currentScreen)
             } label: {
                 // Dressed like the profile picture: a red circle, the same thin white ring and soft shadow.
+                // A solid shape reads bigger than a stroked symbol, so the beetle is drawn at 40% of the circle (about the
+                // weight of the offline circle's wifi symbol), lifted 1pt because its body hangs low.
                 BugGlyph()
                     .foregroundStyle(.white)
-                    .frame(width: size * 0.5, height: size * 0.5)
+                    .frame(width: size * 0.4, height: size * 0.4)
+                    .offset(y: -1)
                     .frame(width: size, height: size)
                     .background(Circle().fill(Roam.signal))
                     .overlay(Circle().strokeBorder(.white, lineWidth: 2))
