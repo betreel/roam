@@ -52,7 +52,7 @@ when you change a screen. `docs/design-language.md` covers how they look.
   - Offline there are no maps: place, city and profile pages (friends' too) and a list's map open as a plain
     full-screen page, like a country's, with no search bar on a city. The map comes back with the connection.
 - **Profile:** your profile and Settings are on the Profile tab; there's no picture at the top of the other tabs.
-- **Bug button (beta):** a red circle with a bug is the right-most button at the top of every page. That covers the
+- **Bug button (beta):** a glass circle with a red bug is the right-most button at the top of every page. That covers the
   tab pages, everything pushed on them, welcome, sign-in and setup. It snaps the screen, then opens **Report a bug**
   (its title top left, level with the ×):
   - What went wrong, in a note card.
