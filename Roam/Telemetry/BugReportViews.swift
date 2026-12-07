@@ -6,8 +6,8 @@ import UniformTypeIdentifiers
 /// The beta's bug button: a red circle with a bug, dressed like the profile picture, always the right-most button at the top of every page.
 /// It snaps the screen as it is (offered as the report's screenshot), then opens Report a bug.
 struct BugReportButton: View {
-    /// A little smaller than the offline circle and the search bar beside it, so the red reads as a quiet beta extra.
-    private let size: CGFloat = 40
+    /// The search bar's height, so its top and bottom line up with the bar beside it (and the offline circle).
+    private let size: CGFloat = OfflineIndicator.size
     @State private var report: BugReportContext?
 
     var body: some View {
