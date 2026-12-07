@@ -259,12 +259,8 @@ with rated as (
 )
 insert into public.ratings (id, owner_id, experience_id, category, sentiment, group_position, score, rank, audience, first_rated_at, updated_at)
 select rating_id, owner, experience, category, sentiment, position, rating, competition, 'public', visit_date + time '18:00', visit_date + time '18:00'
-from ranked on conflict (owner_id, experience_id) do nothing;
-insert into public.activities (author_id, type, experience_id, visit_id, rating_id, category, score_snapshot, rank_snapshot, sentiment_snapshot, published_at, source_operation_id)
-select s.owner, case when r.id is null then 'revisit' else 'rating' end::public.activity_type, s.experience, s.visit, r.id, s.category,
-       r.score, r.rank, r.sentiment, s.visit_date + time '18:00', s.visit
-from seed_spots s left join public.ratings r on r.id = s.rating_id
-on conflict (author_id, source_operation_id) do nothing;""")
+from ranked on conflict (owner_id, experience_id) do nothing;""")
+    # No posts: since logs_not_posts (November 14) a visit is the log the Friends tab shows.
     rows.append(f"""select app_private.make_friends(t.id, p.id) from public.profiles t cross join seed_people p
 where t.handle in ({', '.join(q(h) for h in TEAM_HANDLES)}) and not app_private.are_friends(t.id, p.id);""")
     rows.append("select (select count(*) from seed_people) members, (select count(*) from seed_spots) places, "
