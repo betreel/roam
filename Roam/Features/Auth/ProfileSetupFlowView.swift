@@ -116,7 +116,7 @@ private struct SetupSteps: View {
             .accessibilityValue("Step \(model.step.rawValue + 1) of \(ProfileSetupModel.Step.allCases.count)")
             // Offline shows here; the beta's bug button is always right-most.
             OfflineIndicator()
-            BugReportButton().frame(width: 48)
+            BugReportButton().frame(width: 48, alignment: .trailing)
         }
         .padding(.horizontal, Theme.Spacing.l)
         .padding(.bottom, Theme.Spacing.s)
