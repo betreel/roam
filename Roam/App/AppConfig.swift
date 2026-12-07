@@ -46,21 +46,6 @@ enum PublicLinks {
     }
 }
 
-/// Where this copy of Roam came from. The same uploaded build goes to TestFlight and then the App Store, so this is
-/// read at run time: TestFlight installs carry a sandbox receipt, App Store installs a production one.
-enum BuildChannel {
-    /// TestFlight and builds run from Xcode. Beta-only tools (the bug button) show only here.
-    static let isTestBuild: Bool = {
-        #if DEBUG
-        return true
-        #else
-        // Deprecated since iOS 18 but still answers, synchronously and without a prompt. StoreKit's AppTransaction is
-        // the replacement; it's async and can ask for an App Store sign-in, which a launch check shouldn't risk.
-        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
-        #endif
-    }()
-}
-
 /// Debug launch options. Release builds ignore every fixture flag and always use the real backend.
 struct LaunchOptions: Equatable, Sendable {
     enum Backend: String, Sendable {

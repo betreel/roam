@@ -193,10 +193,6 @@ final class Telemetry: @unchecked Sendable {
 
     var bugReportsEnabled: Bool { lock.withLock { settings.bugReportsEnabled } }
 
-    /// The bug button shows in TestFlight builds only, and only while the server switch is on. App Store builds still
-    /// send saved reports and the event trail.
-    var showsBugButton: Bool { BuildChannel.isTestBuild && bugReportsEnabled }
-
     /// The sequence number of the latest event, so a bug report can say "everything up to here".
     var lastSeq: Int { lock.withLock { seq } }
 
