@@ -11,7 +11,7 @@ https://github.com/user-attachments/assets/924d4326-0ede-432e-affe-a3f4171164e2
 ## Repo organization
 
 - [Wiki](https://github.com/betreel/roam/wiki): our SE 463 deliverables and SE 490 presentations
-- Releases: [Beta](https://github.com/betreel/roam/releases/tag/v1.0.0-beta)
+- Releases: [Beta](https://github.com/betreel/roam/releases/tag/v1.0.0-beta) · [App Store](https://github.com/betreel/roam/releases/tag/v1.0.0)
 - [Project board](https://github.com/orgs/betreel/projects/1): each use case, grouped by release and area, linked to its PRs
 - [Bug reports](https://github.com/betreel/roam/issues?q=label%3Auser-reported-bug): user-reported bugs that get automatically filed by our bug reporter bot
 - [Docs](docs/README.md): how the app works, its screens, design language and backend
