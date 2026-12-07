@@ -9,6 +9,34 @@ Review approval. The release option is currently automatic after approval;
 change it to **Manually release this version** if Daniel wants a separate
 decision before public launch.
 
+## Status — December 6, 2026
+
+Version 1.0 is ready to submit once build 11 passes a real-iPhone check. Nothing has been submitted.
+
+**Done**
+- **Build 11 is selected** for version 1.0 and is in Roam Internal on TestFlight. It's `main` at `927cce1`, with the
+  Terms line on the welcome screen. External TestFlight review approved build 8 on November 16.
+- **App Privacy label** updated by the team with usage data, diagnostics and customer support (table below).
+  `site/privacy.html`, the privacy manifest and Settings › Privacy all match it.
+- **Screenshots:** five new 6.9" ones from build 11 (Discover, a city, Friends, Profile, Your travels), fixture
+  data, in `build/app-store-screenshots/v11/`.
+- **Review notes** describe the current app (`scripts/app-store-review-details.mjs`).
+- **Demo account** (`appreview`) has completed setup and is friends with the 25 seeded beta members (126 visits on
+  its Friends tab).
+- **Account deletion works:** the `ROAM_BETA_SERVICE_ROLE_KEY` Actions secret is set on `betreel/roam`, the
+  maintenance workflow succeeds, and it completed a real deletion on December 6. Bug-report screenshots are deleted
+  with the account (migration `20261208000100`, applied).
+- **Live policy pages** match `site/`.
+
+**Left**
+1. Install build 11 from TestFlight on an iPhone: sign in, log a place, add a friend, report, send a bug report,
+   delete a spare Apple account, and sign in once as the demo account.
+2. Submit: version 1.0 › Add for Review › Submit for Review. Release is Manual.
+
+**Before or soon after launch (not blocking):** declare EU trader status; watch the report queue (the notes promise
+action within 24 hours); set up SMTP so email sign-up can come back; move to Xcode 27 before April 2027 (ITMS-90725).
+The bug button ships to everyone for now (team decision, December 6).
+
 ## Live App Store Connect check — November 12, 2026
 
 Version 1.0 is `PREPARE_FOR_SUBMISSION`. No build is selected for App Review,
@@ -39,7 +67,7 @@ declared, Roam isn't available in the EU, but submission isn't blocked.
 |---|---|---|
 | Real iPhone run | **Done (team-reported, November 12):** the team tested the TestFlight build on iPhones | Re-check only what changes in build 7: Settings › Safety/Support rows and links, and Apple account deletion once revocation is deployed |
 | iOS 18 compatibility | **Accepted (team decision, November 12):** the team considers its TestFlight testing sufficient; no iOS 18 simulator run is recorded | Raise the minimum OS if an iOS 18 problem is reported |
-| Hosted account deletion and media cleanup | Database queues jobs; the hosted worker schedule is in `.github/workflows/roam-maintenance.yml`, which only runs from `main` | Merge to `main`, add `ROAM_BETA_SERVICE_ROLE_KEY` as a GitHub Actions secret, run the workflow manually, and verify a disposable account and orphaned photo are removed |
+| Hosted account deletion and media cleanup | **Working (December 6):** `ROAM_BETA_SERVICE_ROLE_KEY` is set on `betreel/roam`; the workflow had failed every run since November 13 without it. Its first runs completed a queued deletion and removed five leftover media files | Confirm once more on build 11 with a spare Apple Account |
 | Sign in with Apple revocation | **Deployed November 12:** key `CP8L433922` stored as `APPLE_TEAM_ID`/`APPLE_SIGN_IN_KEY_ID`/`APPLE_SIGN_IN_PRIVATE_KEY` Edge secrets on roam-beta; migration `20261112000100_apple_revocation_result.sql` applied; `delete-account` deployed (rejects unsigned calls with 401). Build 7 uses it | On build 7 from TestFlight, sign in with a spare Apple Account, delete it, and confirm the job completes and Apple shows Roam's access removed |
 | Email signup and recovery | Hosted SMTP is deferred; Supabase's free sender only reaches team addresses. Review notes direct App Review to the pre-confirmed demo account and Sign in with Apple | Before wider launch: configure SMTP, apply the templates, verify confirmation and recovery from non-team addresses |
 | Public policy and support | The app now links to them: Settings › Support/Terms email `ROAM_SUPPORT_EMAIL`, Settings › Privacy opens `ROAM_PRIVACY_POLICY_URL`. Release builds fail until both are set in `Config/Beta.xcconfig`. Both are set locally: support dxxxx441@gmail.com, policy https://larkindaniel.github.io/roam-site/privacy.html. The pages are published from the public `larkindaniel/roam-site` repo (copy of `site/`) via GitHub Pages | In App Store Connect, set Privacy Policy URL to https://larkindaniel.github.io/roam-site/privacy.html and Support URL to https://larkindaniel.github.io/roam-site/ . Keep `site/` and `roam-site` in sync when the text changes |
