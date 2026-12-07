@@ -8,7 +8,8 @@ friend network.
   and Noah. Daniel and Nihal already have real accounts, so their answers aren't included.
 - **No emails and no sign-in:** each account's address is `<handle>@seed.roam.invalid`, with no password. Seeded
   accounts carry `app_metadata.roam_seed = "beta-survey"`.
-- **Friends:** every seeded member is friends with `daniellarkin`, `kieran`, `nihal` and `dhyan`. Nobody else is
+- **Friends:** every seeded member is friends with `daniellarkin`, `kieran`, `nihal`, `dhyan` and the App Review demo
+  account `appreview`, so the reviewer's Friends tab has visits in it. Nobody else is
   affected; new testers see them only after adding them as friends.
 - **Places:** 126 of 134 recommendations were found in Apple Maps (`scripts/fixtures/mapkit_lookup.swift`) and created
   through `resolve_place`, so they're the same places people find in search. Visits are public, dated before the

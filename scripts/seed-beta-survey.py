@@ -4,7 +4,7 @@
 Each respondent becomes a member with their first name and bio. They can't sign in: the account has no password and an
 undeliverable address under roam.invalid, so no email is stored. Their places are resolved through Apple Maps
 exactly as the app does (scripts/fixtures/mapkit_lookup.swift, then the app's own resolve_place), so a seeded place is
-the same place a tester finds in search. Every seeded member is made friends with the four team accounts.
+the same place a tester finds in search. Every seeded member is made friends with the four team accounts and the App Review demo account.
 
     python3 -I scripts/seed-beta-survey.py lookup   # Apple Maps lookups, cached in supabase/fixtures/beta-survey-places.json
     python3 -I scripts/seed-beta-survey.py plan     # what would be written, and the SQL, without touching the project
@@ -30,7 +30,8 @@ URL = f"https://{PROJECT}.supabase.co"
 SURVEY = ROOT / "supabase/fixtures/beta-survey.json"
 PLACES = ROOT / "supabase/fixtures/beta-survey-places.json"
 LOOKUP = ROOT / "scripts/fixtures/mapkit_lookup.swift"
-TEAM_HANDLES = ("daniellarkin", "kieran", "nihal", "dhyan")
+# appreview is the App Review demo account (scripts/create-review-account.py): its Friends tab needs friends.
+TEAM_HANDLES = ("daniellarkin", "kieran", "nihal", "dhyan", "appreview")
 SEED_DOMAIN = "seed.roam.invalid"
 NAMESPACE = uuid.UUID("5c3b0a52-6f0e-4d7b-9a51-2f1c0d6e8b11")
 # Visits fall before the survey (October 6, 2026), so the dates stay put whenever this runs.
