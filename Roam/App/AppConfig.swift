@@ -34,6 +34,11 @@ enum PublicLinks {
         return url
     }
 
+    /// The Terms of Use page, published beside the privacy policy (`site/terms.html` next to `site/privacy.html`).
+    static var termsURL: URL? {
+        privacyPolicyURL.map { $0.deletingLastPathComponent().appendingPathComponent("terms.html") }
+    }
+
     private static func string(_ key: String) -> String? {
         guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String,
               !value.isEmpty, !value.hasPrefix("<"), !value.hasPrefix("$(") else { return nil }

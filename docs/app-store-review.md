@@ -58,7 +58,7 @@ do not submit a placeholder URL to Apple.
 ## App Store Connect packet
 
 - **Name:** Roam: Places & Memories (existing app record).
-- **Version:** 1.0, **build 7** (uploaded November 12, processed VALID, selected for the version and in Roam Internal on TestFlight). The next binary needs build 8 in `project.yml`.
+- **Version:** 1.0, **build 7** (uploaded November 12, processed VALID, selected for the version and in Roam Internal on TestFlight). Builds 8 and 9 have since gone to TestFlight; the next binary is build 10 (set in `project.yml`). From build 10 the welcome screen says signing in agrees to the Terms and Privacy Policy. The bug button stays in App Store builds for now (team decision, December 6); its public GitHub issues are disclosed in the privacy policy and on the Report a bug sheet.
 - **Draft subtitle:** Keep track of where you go.
 - **Draft description:** "Save places you want to visit, plan trips by city, and keep a record of places you have been. Add notes and photos to your visits, rank your favourites, and see what friends share with you. Choose who can see each visit."
 - **Category:** select after checking the current product page; likely Travel.
