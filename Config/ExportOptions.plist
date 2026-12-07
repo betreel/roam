@@ -17,6 +17,8 @@
     </dict>
     <key>teamID</key>
     <string>H5V24G3F3D</string>
+    <key>manageAppVersionAndBuildNumber</key>
+    <false/>
     <key>uploadSymbols</key>
     <true/>
 </dict>
