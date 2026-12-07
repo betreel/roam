@@ -119,7 +119,7 @@ Every list of places, cities, trips, visits and friends uses one row anatomy:
 - **Profile:** `SettingsToolbarItem` / `ProfileAvatarButton`, your profile picture (or initials) in its own glass circle
   at the top right of each tab. It opens your profile and settings.
 - **Bug button (beta):** `BugReportButton`, dressed like the offline circle: the same 48pt glass circle
-  (`floatingBubble`) with a `Roam.signal` `BugGlyph` at 40% of the circle, lifted 1pt. It's always the right-most button at the
+  (`floatingBubble`) with a `Roam.ink` `BugGlyph` at 40% of the circle, lifted 1pt. It's always the right-most button at the
   top of a page. Tab pages get it from `.bugReportToolbar()`. Pages with their own top row place it last in that row.
 - **Button names:** give every button `.tapID("…")`. It's the UI-test identifier and the name its taps log under.
 - **Inside a swipe-up card's header,** use `onTapGesture` with `.accessibilityAddTraits(.isButton)` and an

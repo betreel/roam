@@ -3,7 +3,7 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The beta's bug button: a glass circle with a red bug, dressed like the offline circle, always the right-most button at the top of every page.
+/// The beta's bug button: a glass circle with a black bug, dressed like the offline circle, always the right-most button at the top of every page.
 /// It snaps the screen as it is (offered as the report's screenshot), then opens Report a bug.
 struct BugReportButton: View {
     /// The search bar's height, so its top and bottom line up with the bar beside it (and the offline circle).
@@ -15,11 +15,11 @@ struct BugReportButton: View {
             Button {
                 report = BugReportContext(screenshot: Self.snapshot(), screen: Telemetry.shared.currentScreen)
             } label: {
-                // Dressed like the offline circle (the same glass bubble) with a red beetle, so it's there without
+                // Dressed like the offline circle (the same glass bubble and ink), so it's there without
                 // shouting. A solid shape reads bigger than a stroked symbol, so the beetle is drawn at 40% of the circle
                 // (about the weight of the wifi symbol), lifted 1pt because its body hangs low.
                 BugGlyph()
-                    .foregroundStyle(Roam.signal)
+                    .foregroundStyle(Roam.ink)
                     .frame(width: size * 0.4, height: size * 0.4)
                     .offset(y: -1)
                     .frame(width: size, height: size)
