@@ -110,9 +110,12 @@ struct HelpView: View {
                     "To find bugs and keep Roam fast, the app sends our own servers a record of how it's used and how it's running, linked to your account: the screens you open and buttons you tap, how long things take, errors, crash reports, and your app version, iOS version and iPhone model. There's no outside analytics company.",
                     "What you type (notes, comments, searches, passwords), your location and your photos aren't part of it. It's deleted after 30 days.",
                 ]),
+            ] + (BuildChannel.isTestBuild ? [
+                // The bug button is TestFlight-only, so this is too.
                 HelpSection(title: "Bug reports", paragraphs: [
                     "A bug report sends what you write, the screenshots or recordings you attach, and what you did just before, linked to your account. Each report is also posted on Roam's public GitHub page, without your name or email, so check your screenshots don't show anything private.",
                 ]),
+            ] : []) + [
                 HelpSection(title: "Location", paragraphs: [
                     "Roam asks for your location only to sort or search near you. Everything works without it, including your globe.",
                 ]),
@@ -136,7 +139,9 @@ struct HelpView: View {
                     "Use Report on a place, post, comment, photo or profile. Your reports and their status are in Settings › Your reports. A report shows as reviewed only after someone has actually reviewed it.",
                 ]),
                 HelpSection(title: "Reporting a bug", paragraphs: [
-                    "Tap the red bug button at the top of any screen. It attaches a screenshot of where you were, which you can remove, and you can add more from Photos. Reports are posted publicly on Roam's GitHub page without your name or email.",
+                    BuildChannel.isTestBuild
+                        ? "Tap the red bug button at the top of any screen. It attaches a screenshot of where you were, which you can remove, and you can add more from Photos. Reports are posted publicly on Roam's GitHub page without your name or email."
+                        : "Email us below with what went wrong and what you were doing. A screenshot helps.",
                 ]),
                 HelpSection(title: "Account help", paragraphs: [
                     "If you use email and forget your password, sign out and choose Forgot password? on the email sign-in screen to get a reset code. Accounts that use Sign in with Apple are managed through Apple.",

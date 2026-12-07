@@ -14,7 +14,8 @@ when you change a screen. `docs/design-language.md` covers how they look.
 
 - **Welcome:** the Roam logo (the app icon, as big as the screen allows), "Roam", and "Find places you love from people
   you trust." Continue with Apple (black; new and returning
-  people both use it) and Sign in with email (grey; for accounts with a password) sit at the bottom.
+  people both use it) and Sign in with email (grey; for accounts with a password) sit at the bottom. Under them, a grey
+  footnote: "By continuing, you agree to Roam's Terms of Use and Privacy Policy", each a link to the published page.
 - **Sign in, and the email steps** (create account, code, forgot password, new password): the round glass back button,
   a big title (no line under it), grey rounded fields, quiet links under them, and the black action pinned at the bottom.
 - **Setup** (a new account), one page per step (just a title, no line under it) with a round back button and a thin
@@ -52,8 +53,9 @@ when you change a screen. `docs/design-language.md` covers how they look.
   - Offline there are no maps: place, city and profile pages (friends' too) and a list's map open as a plain
     full-screen page, like a country's, with no search bar on a city. The map comes back with the connection.
 - **Profile:** your profile and Settings are on the Profile tab; there's no picture at the top of the other tabs.
-- **Bug button (beta):** a red circle with a bug is the right-most button at the top of every page. That covers the
-  tab pages, everything pushed on them, welcome, sign-in and setup. It snaps the screen, then opens **Report a bug**
+- **Bug button (TestFlight only):** a red circle with a bug is the right-most button at the top of every page. That
+  covers the tab pages, everything pushed on them, welcome, sign-in and setup. App Store builds don't have it (it's
+  `BuildChannel.isTestBuild`: TestFlight and Xcode builds), and Settings › Privacy and Support only mention it there. It snaps the screen, then opens **Report a bug**
   (its title top left, level with the ×):
   - What went wrong, in a note card.
   - The screenshot of the screen you were on, the full width of the page, with × to remove it. More appear under it.

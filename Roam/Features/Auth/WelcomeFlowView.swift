@@ -122,6 +122,8 @@ struct WelcomeView: View {
                 Button("Sign in with email") { model.path.append(.signIn) }
                     .buttonStyle(GreyBubbleButtonStyle())
                     .tapID("existing-account")
+
+                legalLine
             }
             .padding(.horizontal, Theme.Spacing.l)
             .padding(.bottom, Theme.Spacing.l)
@@ -138,6 +140,24 @@ struct WelcomeView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .screenIdentifier("welcome")
+    }
+
+    /// Signing in or up agrees to the Terms (App Review's user-generated content rule), with both pages a tap away.
+    @ViewBuilder private var legalLine: some View {
+        if let terms = PublicLinks.termsURL, let privacy = PublicLinks.privacyPolicyURL,
+           let line = try? AttributedString(markdown: "By continuing, you agree to Roam's [Terms of Use](\(terms.absoluteString)) and [Privacy Policy](\(privacy.absoluteString)).") {
+            Text(line)
+                .font(.footnote)
+                .foregroundStyle(Roam.inkMuted)
+                .tint(Roam.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .environment(\.openURL, OpenURLAction { url in
+                    Log.tap(url.lastPathComponent == "terms.html" ? "welcome-terms" : "welcome-privacy")
+                    return .systemAction
+                })
+                .accessibilityIdentifier("welcome-legal")
+        }
     }
 
     private var showsEmailSignUp: Bool {

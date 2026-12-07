@@ -51,7 +51,7 @@ One row, read by the app at launch:
 
 ```sql
 update telemetry_settings set events_enabled = false;          -- stop the trail
-update telemetry_settings set bug_reports_enabled = false;     -- hide the bug button
+update telemetry_settings set bug_reports_enabled = false;     -- hide the bug button (it only shows in TestFlight builds anyway)
 update telemetry_settings set muted_kinds = '{network}';       -- drop one kind (screen, tap, nav, network, …)
 update telemetry_settings set event_retention_days = 14;       -- how long events are kept
 ```
