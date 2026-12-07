@@ -1,6 +1,6 @@
 # Roam
 
-**[Wiki](https://github.com/betreel/roam/wiki) · [Releases](https://github.com/betreel/roam/releases) · [Project board](https://github.com/orgs/betreel/projects/1) · [Bug reports](https://github.com/betreel/roam/issues?q=label%3Auser-reported-bug) · [Docs](docs/README.md)**
+**[Wiki](https://github.com/betreel/roam/wiki) · [Releases](https://github.com/betreel/roam/releases) · [Milestones](https://github.com/betreel/roam/milestones) · [Project board](https://github.com/orgs/betreel/projects/1) · [Bug reports](https://github.com/betreel/roam/issues?q=label%3Auser-reported-bug) · [Docs](docs/README.md)**
 
 Roam is a social iOS travel app that helps users find places they might like through their friends. Users log the places they
 go, and Roam ranks them by asking which they liked more. They can save places they want to go, plan trips with friends,
