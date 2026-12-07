@@ -57,4 +57,14 @@ These carry over from the first build and still apply.
 - **Hosted beta:** Supabase project `xnjzuotytfzyppubjcfi` (`roam-beta`) serves TestFlight. See `docs/hosted-beta.md`
   and `docs/apple-deployment-setup.md`. Don't reset its data, push its schema or deploy to it, and don't upload builds
   or submit to the App Store, unless the team asks.
+- **Uploading builds** (TestFlight or App Store): every upload needs its own build number, and it comes from
+  `project.yml`.
+  - Before you archive, bump `CURRENT_PROJECT_VERSION` in `project.yml` through a PR and merge it, so two people never
+    upload the same number. Never set the number on the command line or in Xcode instead.
+  - Archive from an up-to-date `main` with `scripts/archive-beta.sh`, then upload with `scripts/upload-beta.sh`. In
+    Xcode's Organizer, untick "Manage Version and Build Number".
+  - `Config/ExportOptions.plist` stops Xcode renumbering a build whose number is taken, so a duplicate fails the upload.
+    Bump the number and upload again; don't turn renumbering back on.
+  - Record which commit and build number went up, and which build the App Store version uses, in
+    `docs/app-store-review.md`.
 - **No debug sign-in bypass** may reach a Release build.
