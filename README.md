@@ -6,8 +6,7 @@ Roam is a social iOS travel app that helps users find places they might like thr
 go, and Roam ranks them by asking which they liked more. They can save places they want to go, plan trips with friends,
 see where their friends have been, and get suggestions based on what they and their friends love.
 
-https://github.com/user-attachments/assets/4b126b7c-cc73-4b80-8b01-2865f277be73
-
+https://github.com/user-attachments/assets/924d4326-0ede-432e-affe-a3f4171164e2
 
 ## Repo organization
 
