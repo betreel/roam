@@ -30,29 +30,32 @@ const review = existsSync('.env.review') ? Object.fromEntries(readFileSync('.env
 if (review.ROAM_REVIEW_EMAIL && review.ROAM_REVIEW_PASSWORD) {
   Object.assign(contact, { demoAccountRequired: true, demoAccountName: review.ROAM_REVIEW_EMAIL, demoAccountPassword: review.ROAM_REVIEW_PASSWORD });
 }
-contact.notes = `Roam is a social travel log: people log places they've visited, rank them, plan trips, and share visits with friends.
+contact.notes = `Roam is a social travel log: people log places they've been, rank them, plan trips, and share their visits with friends.
 
 SIGNING IN
-Tap "Continue with email" and sign in with the demo account above (it already has a profile). Sign in with Apple also works with any Apple Account.
+Tap "Sign in with email" and use the demo account above. It's already set up and has friends with shared visits. "Continue with Apple" also works with any Apple Account; new accounts are made that way, and email is for existing accounts.
 
 THINGS TO TRY
-- Discover tab: search for any place or city (e.g. "Eiffel Tower"), open it, and tap Log to record a visit with a note, photos and an audience (Only me / Friends / Everyone). Logging asks you to compare the place with your others to rank it.
-- My Places: your saved and visited places, trips, and the globe of places you've been.
-- Friends: the feed of friends' visits. It is empty for a new account until you add friends (search people from the add-friend button).
+- Discover: search for any place or city (e.g. "Eiffel Tower"), open it and tap Log to record a visit with a date, note, photos and who can see it (Only me, Friends or Everyone). Roam then asks you to compare it with a few of your other places to rank it.
+- Friends: your friends' visits, newest first, to like and comment on. "+ Log" logs a place; "Search for friends" finds people to add.
+- Profile: a globe of the places you've been, with your friends, lists, passport and trips below. The cog opens Settings.
 
 USER-GENERATED CONTENT AND SAFETY
-- Report: every post, comment, photo, place and profile has Report. Reports are reviewed by the developer, who acts within 24 hours.
-- Block and mute: on any profile. Settings > Safety lists blocked and muted people (undo there) and the status of your reports.
-- The Terms of Use (Settings > Terms of use, and https://larkindaniel.github.io/roam-site/terms.html) prohibit objectionable content and abusive users.
+- Report: places, visits, comments, photos and people can all be reported (long-press a comment, or use More on a profile). The developer reviews reports and acts within 24 hours.
+- Block and mute: More on any profile. Settings > Safety lists blocked and muted people (undo there) and the status of your reports.
+- Continuing past the welcome screen agrees to the Terms of Use, which prohibit objectionable content and abusive users. They're linked there, in Settings > Terms of use, and at https://larkindaniel.github.io/roam-site/terms.html.
 - Contact: Settings > Support emails ${contact.contactEmail}.
 
+BUG BUTTON
+The red bug button at the top of every screen sends us a bug report with a screenshot. Reports are posted as issues in our public GitHub repository without the sender's name or email; the report sheet and the privacy policy say so.
+
 ACCOUNT DELETION
-Settings > Delete account. It hides the profile immediately and deletes all data; Sign in with Apple accounts re-authenticate with Apple so the app can revoke its Apple token.
+Profile > cog > Delete account. The profile is hidden and every device is signed out at once; a server job then deletes all of the account's data. Sign in with Apple accounts sign in with Apple again so Roam can revoke its Apple access.
 
 OTHER
-- Location permission is optional and used only to search/sort near you.
-- Maps and place search use Apple MapKit; some place photos come from Google Places (via our server) and Wikipedia.
-- The app has no ads, purchases or tracking.`;
+- Location is optional and used only to search and sort near you.
+- Maps and place search use Apple MapKit; some place photos come from Google Places (through our server) and Wikipedia.
+- No ads, purchases or tracking. App activity and crash reports go only to our own server, as the privacy policy describes.`;
 
 const [version] = (await api(`/apps/${appID}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION`)).data;
 const existing = await api(`/appStoreVersions/${version.id}/appStoreReviewDetail`).catch(() => ({ data: null }));
