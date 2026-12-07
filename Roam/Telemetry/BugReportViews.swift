@@ -3,10 +3,10 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The beta's bug button: a red circle with a bug, dressed like the profile picture, always the right-most button at the top of every page.
+/// The beta's bug button: a glass circle with a black bug, dressed like the offline circle, always the right-most button at the top of every page.
 /// It snaps the screen as it is (offered as the report's screenshot), then opens Report a bug.
 struct BugReportButton: View {
-    /// The same size as the offline circle beside it (and the search bar's height).
+    /// The search bar's height, so its top and bottom line up with the bar beside it (and the offline circle).
     private let size: CGFloat = OfflineIndicator.size
     @State private var report: BugReportContext?
 
@@ -15,14 +15,15 @@ struct BugReportButton: View {
             Button {
                 report = BugReportContext(screenshot: Self.snapshot(), screen: Telemetry.shared.currentScreen)
             } label: {
-                // Dressed like the profile picture: a red circle, the same thin white ring and soft shadow.
+                // Dressed like the offline circle (the same glass bubble and ink), so it's there without
+                // shouting. A solid shape reads bigger than a stroked symbol, so the beetle is drawn at 40% of the circle
+                // (about the weight of the wifi symbol), lifted 1pt because its body hangs low.
                 BugGlyph()
-                    .foregroundStyle(.white)
-                    .frame(width: size * 0.5, height: size * 0.5)
+                    .foregroundStyle(Roam.ink)
+                    .frame(width: size * 0.4, height: size * 0.4)
+                    .offset(y: -1)
                     .frame(width: size, height: size)
-                    .background(Circle().fill(Roam.signal))
-                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                    .shadow(color: .black.opacity(0.12), radius: 6, y: 1)
+                    .floatingBubble(Circle())
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
